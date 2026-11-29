@@ -3,7 +3,7 @@ package main
 import (
 	"fmt"
 
-	"github.com/richardemate/fleetloom/internal/inventory"
+	"github.com/Rouche01/fleetloom/internal/inventory"
 	"github.com/spf13/cobra"
 )
 

@@ -3,9 +3,9 @@ package place_test
 import (
 	"testing"
 
-	"github.com/richardemate/fleetloom/internal/inventory"
-	"github.com/richardemate/fleetloom/internal/model"
-	"github.com/richardemate/fleetloom/internal/place"
+	"github.com/Rouche01/fleetloom/internal/inventory"
+	"github.com/Rouche01/fleetloom/internal/model"
+	"github.com/Rouche01/fleetloom/internal/place"
 )
 
 func ptrFloat(v float64) *float64 { return &v }

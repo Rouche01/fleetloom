@@ -8,8 +8,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/richardemate/fleetloom/internal/inventory"
-	"github.com/richardemate/fleetloom/internal/model"
+	"github.com/Rouche01/fleetloom/internal/inventory"
+	"github.com/Rouche01/fleetloom/internal/model"
 )
 
 const defaultCacheTTL = 30 * time.Second

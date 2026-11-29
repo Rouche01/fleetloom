@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/richardemate/fleetloom/internal/model"
+	"github.com/Rouche01/fleetloom/internal/model"
 )
 
 // Fleet builds a short plain-English fleet health summary.

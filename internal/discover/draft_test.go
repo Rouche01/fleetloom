@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/richardemate/fleetloom/internal/discover"
+	"github.com/Rouche01/fleetloom/internal/discover"
 )
 
 func TestParseAndBuildDraftFiltersNonLinuxAndOffline(t *testing.T) {

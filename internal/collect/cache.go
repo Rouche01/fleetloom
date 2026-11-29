@@ -4,7 +4,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/richardemate/fleetloom/internal/model"
+	"github.com/Rouche01/fleetloom/internal/model"
 )
 
 // Cache holds a short-lived fleet snapshot so repeated questions don't re-poll.

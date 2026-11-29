@@ -5,7 +5,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/richardemate/fleetloom/internal/inventory"
+	"github.com/Rouche01/fleetloom/internal/inventory"
 )
 
 var nonID = regexp.MustCompile(`[^a-zA-Z0-9._-]+`)

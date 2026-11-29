@@ -4,8 +4,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/richardemate/fleetloom/internal/model"
-	"github.com/richardemate/fleetloom/internal/summarize"
+	"github.com/Rouche01/fleetloom/internal/model"
+	"github.com/Rouche01/fleetloom/internal/summarize"
 )
 
 func TestFleetSummaryHealthy(t *testing.T) {

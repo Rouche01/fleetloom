@@ -5,11 +5,11 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/richardemate/fleetloom/internal/collect"
-	"github.com/richardemate/fleetloom/internal/inventory"
-	"github.com/richardemate/fleetloom/internal/model"
-	"github.com/richardemate/fleetloom/internal/place"
-	"github.com/richardemate/fleetloom/internal/summarize"
+	"github.com/Rouche01/fleetloom/internal/collect"
+	"github.com/Rouche01/fleetloom/internal/inventory"
+	"github.com/Rouche01/fleetloom/internal/model"
+	"github.com/Rouche01/fleetloom/internal/place"
+	"github.com/Rouche01/fleetloom/internal/summarize"
 )
 
 // App wires inventory loading, collection, placement, and summaries.

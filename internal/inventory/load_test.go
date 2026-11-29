@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/richardemate/fleetloom/internal/inventory"
+	"github.com/Rouche01/fleetloom/internal/inventory"
 )
 
 func TestParseAcceptsExample(t *testing.T) {

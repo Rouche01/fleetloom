@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/richardemate/fleetloom/internal/inventory"
+	"github.com/Rouche01/fleetloom/internal/inventory"
 )
 
 func TestWriteStarterInventory(t *testing.T) {

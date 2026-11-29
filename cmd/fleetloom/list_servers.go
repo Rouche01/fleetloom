@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/richardemate/fleetloom/internal/app"
+	"github.com/Rouche01/fleetloom/internal/app"
 	"github.com/spf13/cobra"
 )
 

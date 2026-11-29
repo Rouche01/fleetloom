@@ -6,8 +6,8 @@ import (
 	"os/exec"
 	"time"
 
-	"github.com/richardemate/fleetloom/internal/collect"
-	"github.com/richardemate/fleetloom/internal/inventory"
+	"github.com/Rouche01/fleetloom/internal/collect"
+	"github.com/Rouche01/fleetloom/internal/inventory"
 )
 
 // ProbeSSH attempts a quick BatchMode SSH command against each candidate.

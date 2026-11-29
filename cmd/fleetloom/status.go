@@ -4,7 +4,7 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/richardemate/fleetloom/internal/app"
+	"github.com/Rouche01/fleetloom/internal/app"
 	"github.com/spf13/cobra"
 )
 

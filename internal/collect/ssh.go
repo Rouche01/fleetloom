@@ -8,7 +8,7 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/richardemate/fleetloom/internal/inventory"
+	"github.com/Rouche01/fleetloom/internal/inventory"
 )
 
 // Runner executes a remote command against an SSH target.

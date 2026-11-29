@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/richardemate/fleetloom/internal/collect"
-	"github.com/richardemate/fleetloom/internal/inventory"
+	"github.com/Rouche01/fleetloom/internal/collect"
+	"github.com/Rouche01/fleetloom/internal/inventory"
 )
 
 func TestParseRemoteOutputOK(t *testing.T) {

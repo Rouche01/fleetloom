@@ -7,8 +7,8 @@ import (
 	"os"
 	"strings"
 
-	"github.com/richardemate/fleetloom/internal/app"
-	"github.com/richardemate/fleetloom/internal/model"
+	"github.com/Rouche01/fleetloom/internal/app"
+	"github.com/Rouche01/fleetloom/internal/model"
 	"github.com/spf13/cobra"
 )
 

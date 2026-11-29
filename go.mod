@@ -1,4 +1,4 @@
-module github.com/richardemate/fleetloom
+module github.com/Rouche01/fleetloom
 
 go 1.27.4
 

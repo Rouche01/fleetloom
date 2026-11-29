@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/richardemate/fleetloom/internal/discover"
+	"github.com/Rouche01/fleetloom/internal/discover"
 	"github.com/spf13/cobra"
 )
 
