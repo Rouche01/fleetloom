@@ -1,0 +1,54 @@
+package main
+
+import (
+	"fmt"
+	"os"
+
+	"github.com/spf13/cobra"
+)
+
+const version = "0.1.0-dev"
+
+var (
+	inventoryPath string
+	jsonOutput    bool
+)
+
+func newRootCmd() *cobra.Command {
+	root := &cobra.Command{
+		Use:           "fleetloom",
+		Short:         "Plain-English fleet awareness for Tailscale hosts",
+		Long:          "Fleetloom polls Tailscale/SSH hosts, summarizes health, and recommends where to place workloads.",
+		SilenceUsage:  true,
+		SilenceErrors: true,
+	}
+
+	root.PersistentFlags().StringVarP(&inventoryPath, "inventory", "i", "servers.json", "path to servers inventory JSON")
+	root.PersistentFlags().BoolVar(&jsonOutput, "json", false, "emit machine-readable JSON")
+
+	root.AddCommand(newVersionCmd())
+	root.AddCommand(newStatusCmd())
+	root.AddCommand(newPlaceCmd())
+	root.AddCommand(newListServersCmd())
+
+	return root
+}
+
+func execute() int {
+	root := newRootCmd()
+	if err := root.Execute(); err != nil {
+		fmt.Fprintf(os.Stderr, "fleetloom: %v\n", err)
+		return 1
+	}
+	return 0
+}
+
+func newVersionCmd() *cobra.Command {
+	return &cobra.Command{
+		Use:   "version",
+		Short: "Print the fleetloom version",
+		Run: func(cmd *cobra.Command, args []string) {
+			fmt.Fprintf(cmd.OutOrStdout(), "fleetloom %s\n", version)
+		},
+	}
+}

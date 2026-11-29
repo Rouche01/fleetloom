@@ -12,22 +12,29 @@ Fleetloom polls your hosts, summarizes health in human language, and recommends 
 
 ## Status
 
-Go inventory, SSH collector, placement scorer, and summarizer are in place. Full CLI wiring is next. See [`.cursor/plans/go-first_fleetloom_03423d2a.plan.md`](.cursor/plans/go-first_fleetloom_03423d2a.plan.md).
+Go core + CLI are in place. Cursor MCP wrapper is next. See [`.cursor/plans/go-first_fleetloom_03423d2a.plan.md`](.cursor/plans/go-first_fleetloom_03423d2a.plan.md).
 
 ## Quick start
 
 Requires **Go 1.22+**.
 
 ```bash
-go run ./cmd/fleetloom version
-go run ./cmd/fleetloom help
+cp servers.example.json servers.json   # edit hosts / SSH aliases
 go test ./...
-```
+go run ./cmd/fleetloom version
 
-Copy the example inventory and keep your real file out of git (`servers.json` is gitignored):
+# Poll fleet (needs working SSH aliases)
+go run ./cmd/fleetloom status --inventory servers.json
+go run ./cmd/fleetloom status --json
 
-```bash
-cp servers.example.json servers.json
+# Placement from structured fields
+go run ./cmd/fleetloom place \
+  --name batch-worker \
+  --tag cpu-heavy --tag internal-only \
+  --min-ram-mb 2048 --min-disk-gb 20
+
+go run ./cmd/fleetloom list-servers
+go run ./cmd/fleetloom list-servers --live --json
 ```
 
 ## Server inventory
