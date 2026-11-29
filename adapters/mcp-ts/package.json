@@ -1,6 +1,6 @@
 {
   "name": "@fleetloom/mcp",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Thin Cursor MCP adapter that shells out to the Fleetloom Go CLI",
   "type": "module",
   "license": "MIT",
@@ -21,7 +21,7 @@
     "model-context-protocol"
   ],
   "bin": {
-    "fleetloom-mcp": "./dist/index.js"
+    "fleetloom-mcp": "dist/index.js"
   },
   "main": "./dist/index.js",
   "exports": {
