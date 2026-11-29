@@ -35,10 +35,10 @@ After init, edit ssh.host / tags, or merge hosts from:
 			out := cmd.OutOrStdout()
 			fmt.Fprintf(out, "Wrote starter inventory to %s\n", written)
 			fmt.Fprintln(out, "Next:")
-			fmt.Fprintln(out, "  1. Edit ssh.host values to your Tailscale MagicDNS names or SSH aliases")
+			fmt.Fprintln(out, "  1. Edit ssh.host values to names your local ssh can reach")
 			fmt.Fprintln(out, "  2. Set tags / expectedServices")
 			fmt.Fprintf(out, "  3. Run: fleetloom status -i %s\n", written)
-			fmt.Fprintln(out, "  4. Optional: fleetloom discover --write discovered.servers.json")
+			fmt.Fprintln(out, "  4. Optional (Tailscale): fleetloom discover --write discovered.servers.json")
 			return nil
 		},
 	}

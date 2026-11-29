@@ -1,6 +1,6 @@
 # Fleetloom Cursor MCP
 
-Thin TypeScript adapter. Cursor’s model infers structured placement requirements; the Go CLI does scoring.
+Thin TypeScript adapter. Cursor’s model infers structured placement requirements; the Go CLI does scoring against your SSH-reachable inventory (Tailscale optional).
 
 ```text
 project/chat → Cursor LLM → place_service(WorkloadRequest)

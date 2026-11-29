@@ -6,7 +6,7 @@ You declare the hosts Fleetloom may poll in a JSON inventory file. Packaged CLI 
 fleetloom init
 # writes ~/.config/fleetloom/servers.json
 
-# or draft from Tailscale, then merge:
+# optional Tailscale draft, then merge:
 fleetloom discover --write discovered.servers.json
 
 fleetloom status -i ~/.config/fleetloom/servers.json
@@ -23,7 +23,16 @@ If `~/.config/fleetloom/servers.json` exists, commands default to it; otherwise 
 
 Local `servers.json` in this repo is gitignored so machine-specific details stay out of git.
 
-### `fleetloom discover`
+## What counts as a Fleetloom host?
+
+A useful host is one that is:
+
+1. **SSH-reachable** from the machine running Fleetloom — `ssh <host>` works (alias, MagicDNS name, VPN hostname, or IP via `~/.ssh/config`)
+2. Preferably a **Docker host** — Fleetloom collects `docker ps` / `docker stats` for service-level advice. Hosts without Docker still get CPU/RAM/disk facts; container details will be missing/degraded
+
+Tailscale is **not required**. WireGuard, LAN SSH, jump hosts, and public VPS SSH all work if `ssh` can reach them. Tailscale is only special for the optional `discover` command.
+
+### `fleetloom discover` (Tailscale-only helper)
 
 Reads `tailscale status --json`, keeps likely workload hosts (online Linux peers by default), and emits a **reviewable draft**. It never silently overwrites `servers.json` (that path requires `--force`).
 
@@ -34,16 +43,16 @@ fleetloom discover --write discovered.servers.json
 fleetloom discover --json
 ```
 
-You still add tags, `expectedServices`, and constraints before trusting the draft for placement.
+You still add tags, `expectedServices`, and constraints before trusting the draft for placement. Without Tailscale, skip `discover` and edit inventory by hand (or start from `fleetloom init`).
 
 ## How Fleetloom reaches a host
 
 1. Read `servers[].ssh` (+ `defaults`)
-2. Run the system `ssh` binary (so your `~/.ssh/config` and Tailscale setup apply)
+2. Run the system `ssh` binary (so your `~/.ssh/config`, VPN, and Tailscale setup apply)
 3. Collect `uptime` / `free` / `df` / Docker facts
 4. Score hosts for `place` using those live facts + your tags/constraints
 
-Prefer **SSH Host aliases** or **Tailscale MagicDNS names** over raw IPs.
+Prefer **SSH Host aliases** (or stable VPN/MagicDNS names) over raw IPs.
 
 Example that already works in this setup:
 

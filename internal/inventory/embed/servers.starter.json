@@ -18,7 +18,7 @@
       },
       "tags": ["public-apps"],
       "expectedServices": [],
-      "notes": "Replace ssh.host with your Tailscale MagicDNS name or SSH config Host alias."
+      "notes": "Replace ssh.host with any SSH alias, VPN/MagicDNS name, or hostname your local ssh can reach."
     },
     {
       "id": "lab-1",
@@ -28,7 +28,7 @@
       },
       "tags": ["internal-only", "cpu-heavy"],
       "expectedServices": [],
-      "notes": "Or run: fleetloom discover --write discovered.servers.json and merge reviewed hosts here."
+      "notes": "Optional with Tailscale: fleetloom discover --write discovered.servers.json, then merge reviewed hosts here."
     }
   ]
 }

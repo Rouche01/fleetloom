@@ -18,8 +18,8 @@ var (
 func newRootCmd() *cobra.Command {
 	root := &cobra.Command{
 		Use:           "fleetloom",
-		Short:         "Plain-English fleet awareness for Tailscale hosts",
-		Long:          "Fleetloom polls Tailscale/SSH hosts, summarizes health, and recommends where to place workloads.",
+		Short:         "Plain-English fleet awareness for SSH-reachable hosts",
+		Long:          "Fleetloom polls SSH-reachable hosts (Tailscale optional), summarizes health, and recommends where to place workloads.",
 		SilenceUsage:  true,
 		SilenceErrors: true,
 	}
