@@ -8,7 +8,11 @@ import (
 	"github.com/spf13/cobra"
 )
 
-const version = "0.1.0-dev"
+// Set via GoReleaser ldflags on release builds; keep defaults for local/dev.
+var (
+	version = "0.1.0-dev"
+	commit  = "none"
+)
 
 var (
 	inventoryPath string
