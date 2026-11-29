@@ -27,10 +27,9 @@ func TestParseAcceptsExample(t *testing.T) {
 	if len(inv.Servers) != 2 {
 		t.Fatalf("servers len = %d, want 2", len(inv.Servers))
 	}
-	wantTags := []string{"public-apps", "storage-heavy"}
 	got := inv.Servers[0].Tags
-	if len(got) != len(wantTags) || got[0] != wantTags[0] || got[1] != wantTags[1] {
-		t.Fatalf("tags = %#v, want %#v", got, wantTags)
+	if !containsString(got, "public-apps") || !containsString(got, "storage-heavy") {
+		t.Fatalf("tags = %#v, want public-apps and storage-heavy", got)
 	}
 	if !inv.Servers[0].Enabled {
 		t.Fatal("first server enabled = false, want true (default)")
@@ -160,6 +159,15 @@ func TestFindServerCaseInsensitive(t *testing.T) {
 	if _, ok := inventory.FindServer(inv, "missing"); ok {
 		t.Fatal("expected missing lookup to fail")
 	}
+}
+
+func containsString(items []string, want string) bool {
+	for _, item := range items {
+		if item == want {
+			return true
+		}
+	}
+	return false
 }
 
 func TestLoadFromDisk(t *testing.T) {

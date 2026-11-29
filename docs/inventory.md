@@ -1,0 +1,195 @@
+# Fleetloom inventory guide
+
+Fleetloom does not auto-discover your Tailscale network. You declare the hosts it may poll and advise on in a JSON inventory file (usually `servers.json`).
+
+```bash
+cp servers.example.json servers.json
+# edit servers.json, then:
+go run ./cmd/fleetloom list-servers -i servers.json
+go run ./cmd/fleetloom status -i servers.json
+```
+
+`servers.json` is gitignored so machine-specific details stay local.
+
+## How Fleetloom reaches a host
+
+1. Read `servers[].ssh` (+ `defaults`)
+2. Run the system `ssh` binary (so your `~/.ssh/config` and Tailscale setup apply)
+3. Collect `uptime` / `free` / `df` / Docker facts
+4. Score hosts for `place` using those live facts + your tags/constraints
+
+Prefer **SSH Host aliases** or **Tailscale MagicDNS names** over raw IPs.
+
+Example that already works in this setup:
+
+```sshconfig
+Host sovg-1
+  HostName sovg-server
+  User root
+  IdentityFile ~/.ssh/id_ed25519_hetzner
+```
+
+Then inventory only needs `"ssh": { "host": "sovg-1" }`.
+
+For hosts without an SSH config entry, MagicDNS + default user also works, e.g. `root@home-thinkpad`.
+
+Before adding a host to inventory, verify:
+
+```bash
+ssh -o BatchMode=yes <alias-or-name> 'hostname && uptime'
+```
+
+## Top-level shape
+
+```json
+{
+  "version": 1,
+  "defaults": { ... },
+  "servers": [ ... ]
+}
+```
+
+| Field | Required | What it does |
+| --- | --- | --- |
+| `version` | yes | Inventory schema version. Must be `1`. |
+| `defaults` | no | Shared SSH user/port and capacity thresholds applied to every server unless overridden. |
+| `servers` | yes | One or more host entries. At least one is required. |
+
+## `defaults`
+
+```json
+"defaults": {
+  "sshUser": "root",
+  "sshPort": 22,
+  "constraints": {
+    "minDiskFreeGb": 15,
+    "minMemoryFreeMb": 1024,
+    "maxCpuLoadPerCore": 0.85,
+    "maxDiskUsedPercent": 85
+  }
+}
+```
+
+| Field | What it does |
+| --- | --- |
+| `sshUser` | Default SSH username when a server omits `ssh.user`. |
+| `sshPort` | Default SSH port when a server omits `ssh.port`. |
+| `constraints` | Fleet-wide placement headroom rules. Merged with per-server `constraints` (server wins on conflicting keys). |
+
+### Constraint fields
+
+These are used by the placement engine as **hard rejects** when live facts miss the bar:
+
+| Field | Meaning |
+| --- | --- |
+| `minDiskFreeGb` | Reject if free disk on `/` is below this many GiB. |
+| `minMemoryFreeMb` | Reject if available memory is below this many MiB. |
+| `maxCpuLoadPerCore` | Reject if `load1 / cpuCores` is above this ratio. |
+| `maxDiskUsedPercent` | Reject if disk used percent is above this. |
+
+Workload `place` flags (for example `--min-ram-mb`) are combined with these: the **stricter** of request vs host constraints wins.
+
+## `servers[]` entries
+
+```json
+{
+  "id": "sovg-1",
+  "name": "Sovg-1",
+  "ssh": {
+    "host": "sovg-1",
+    "user": "root",
+    "port": 22,
+    "identityFile": "~/.ssh/id_ed25519_hetzner"
+  },
+  "tags": ["public-apps", "storage-heavy"],
+  "expectedServices": ["vaultwarden", "nextcloud"],
+  "constraints": { "minMemoryFreeMb": 2048 },
+  "notes": "Optional human note",
+  "enabled": true
+}
+```
+
+| Field | Required | What it does |
+| --- | --- | --- |
+| `id` | yes | Stable id in CLI/MCP output. Letters, numbers, `.`, `_`, `-`. Often matches the SSH alias. |
+| `name` | no | Display name in summaries. Defaults to `id`. |
+| `ssh.host` | yes | SSH destination: config `Host` alias or Tailscale MagicDNS name. |
+| `ssh.user` | no | Overrides `defaults.sshUser`. |
+| `ssh.port` | no | Overrides `defaults.sshPort`. |
+| `ssh.identityFile` | no | Optional key path. Prefer putting this in `~/.ssh/config` instead. |
+| `tags` | no | Role hints for placement scoring. See tag list below. |
+| `expectedServices` | no | Apps you expect on the host. Used for placement penalties/explanations (not a substitute for live `docker ps`). |
+| `constraints` | no | Per-host overrides of `defaults.constraints`. |
+| `notes` | no | Free-form operator notes. Shown in list/detail style output. |
+| `enabled` | no | Default `true`. Set `false` to skip polling and placement for this host. |
+
+## Tags
+
+Allowed values:
+
+| Tag | Intended meaning |
+| --- | --- |
+| `public-apps` | Hosts internet-facing / personal public services. |
+| `internal-only` | Prefer for private / LAN-or-Tailscale-only workloads. |
+| `storage-heavy` | Good disk headroom or intended for bulky data. |
+| `memory-heavy` | Good RAM headroom or intended for RAM-sensitive apps. |
+| `cpu-heavy` | Strong CPU / good for batch compute. |
+
+`place --tag ...` uses these for soft affinity (bonus/penalty), not as a hard filter unless capacity rules reject the host.
+
+## `expectedServices` vs live Docker
+
+- **`expectedServices`**: your declared intent (“this box runs Nextcloud”). Helps scoring even if naming differs slightly.
+- **Live Docker facts**: collected each poll (`docker ps` / `docker stats`). Drive status summaries and current CPU/mem pressure.
+
+Keep `expectedServices` short and human-meaningful (`nextcloud`, `vaultwarden`), not every sidecar container.
+
+## Current Tailscale-aligned example
+
+From this machine’s Tailscale net and working SSH:
+
+| Inventory id | Reach via | Role |
+| --- | --- | --- |
+| `sovg-1` | SSH alias `sovg-1` → `sovg-server` | Public apps VPS (Vaultwarden, Nextcloud, Stirling PDF, Beszel agent) |
+| `home-thinkpad` | MagicDNS `home-thinkpad` as `root` | Home linux box for internal apps (Beszel, Jobsync, Directus, …) |
+
+Not inventory hosts: this MacBook, phones, or other devices you do not SSH into as Docker/workload targets.
+
+## CLI cheat sheet
+
+```bash
+# Inventory only (no SSH)
+go run ./cmd/fleetloom list-servers -i servers.json
+
+# Live capacity enrichment
+go run ./cmd/fleetloom list-servers -i servers.json --live
+
+# Fleet summary
+go run ./cmd/fleetloom status -i servers.json
+go run ./cmd/fleetloom status -i servers.json --json
+
+# Placement from structured request fields
+go run ./cmd/fleetloom place -i servers.json \
+  --name 'photo-backup-worker' \
+  --tag storage-heavy --tag internal-only \
+  --min-ram-mb 2048 --min-disk-gb 40 --stateful
+```
+
+## Validation rules worth knowing
+
+- Duplicate server `id`s (case-insensitive) are rejected.
+- Unknown tags are rejected.
+- Unknown JSON keys are rejected (strict schema).
+- Omitted `enabled` defaults to `true`.
+- Omitted `tags` / `expectedServices` default to empty lists.
+
+## Suggested SSH config for new Tailscale hosts
+
+```sshconfig
+Host home-thinkpad
+  HostName home-thinkpad
+  User root
+  # IdentityFile ~/.ssh/id_ed25519   # if not using Tailscale SSH auth
+```
+
+After that, inventory can keep `"ssh": { "host": "home-thinkpad" }` and inherit `defaults.sshUser` or omit user entirely if the SSH config sets it.

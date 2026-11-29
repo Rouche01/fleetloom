@@ -39,18 +39,9 @@ go run ./cmd/fleetloom list-servers --live --json
 
 ## Server inventory
 
-Fleetloom reads a typed JSON inventory of Tailscale/SSH hosts. Load/validate with `inventory.Load` / `inventory.Parse` in `internal/inventory`.
+Fleetloom reads a typed JSON inventory of Tailscale/SSH hosts (`servers.json`).
 
-| Field | Purpose |
-| --- | --- |
-| `defaults.sshUser` / `defaults.sshPort` | Applied when a server omits them |
-| `defaults.constraints` | Fleet-wide headroom thresholds |
-| `servers[].id` | Stable id (often the SSH alias) |
-| `servers[].ssh.host` | SSH config Host / Tailscale name — prefer aliases over IPs |
-| `servers[].tags` | `storage-heavy`, `cpu-heavy`, `memory-heavy`, `public-apps`, `internal-only` |
-| `servers[].expectedServices` | Known apps for placement hints (not live discovery) |
-| `servers[].constraints` | Per-host overrides of defaults |
-| `servers[].enabled` | Set `false` to skip polling |
+Full field-by-field guide: [docs/inventory.md](docs/inventory.md).
 
 ## Planned interfaces
 

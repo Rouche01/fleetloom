@@ -16,28 +16,31 @@
       "ssh": {
         "host": "sovg-1"
       },
-      "tags": ["public-apps", "storage-heavy"],
+      "tags": ["public-apps", "storage-heavy", "memory-heavy"],
       "expectedServices": [
         "vaultwarden",
         "nextcloud",
         "stirling-pdf",
         "beszel-agent"
       ],
-      "notes": "Primary public apps host via Tailscale SSH alias sovg-1."
+      "notes": "Primary public apps host. Prefer an SSH config Host alias that points at the Tailscale MagicDNS name."
     },
     {
-      "id": "lab-cpu",
-      "name": "Lab CPU box",
+      "id": "home-thinkpad",
+      "name": "Home ThinkPad",
       "ssh": {
-        "host": "lab-cpu",
-        "user": "deploy"
+        "host": "home-thinkpad"
       },
-      "tags": ["cpu-heavy", "internal-only"],
-      "expectedServices": [],
+      "tags": ["internal-only", "cpu-heavy"],
+      "expectedServices": [
+        "beszel",
+        "jobsync",
+        "directus"
+      ],
       "constraints": {
-        "minMemoryFreeMb": 2048
+        "minMemoryFreeMb": 1536
       },
-      "notes": "Prefer for batch / CPU-bound workloads; stricter RAM headroom."
+      "notes": "Secondary internal host on Tailscale. Use the MagicDNS name or an SSH alias."
     }
   ]
 }
