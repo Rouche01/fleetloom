@@ -25,9 +25,13 @@ builds:
       - -s -w -X main.version={{.Version}} -X main.commit={{.ShortCommit}}
 
 archives:
+  # Homebrew tap uses this archive id only (one format per OS/Arch).
   - id: default
     formats:
       - tar.gz
+    name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+  - id: zip
+    formats:
       - zip
     name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
 
@@ -51,3 +55,29 @@ release:
     name: fleetloom
   draft: false
   prerelease: auto
+
+# Publishes Casks/fleetloom.rb to Rouche01/homebrew-fleetloom on tagged releases.
+# Requires TAP_GITHUB_TOKEN (PAT with write access to the tap repo) in CI.
+# Users: brew install --cask Rouche01/fleetloom/fleetloom
+homebrew_casks:
+  - name: fleetloom
+    ids:
+      - default
+    binaries:
+      - fleetloom
+    homepage: "https://github.com/Rouche01/fleetloom"
+    description: "Plain-English fleet awareness for SSH-reachable hosts"
+    directory: Casks
+    commit_msg_template: "Brew cask update for {{ .ProjectName }} version {{ .Tag }}"
+    skip_upload: auto
+    repository:
+      owner: Rouche01
+      name: homebrew-fleetloom
+      token: "{{ .Env.TAP_GITHUB_TOKEN }}"
+    # Unsigned GitHub release binaries need quarantine cleared on macOS.
+    hooks:
+      post:
+        install_steps: |
+          on_macos do
+            run "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "{{ .StagedPath }}/fleetloom"]
+          end
