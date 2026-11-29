@@ -1,0 +1,29 @@
+# Dependencies
+node_modules/
+dist/
+build/
+.coverage/
+.turbo/
+
+# Secrets / local config
+.env
+.env.*
+!.env.example
+servers.json
+*.pem
+*.key
+credentials.json
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+*~
+
+# Logs / caches
+*.log
+.cache/
+tmp/
+temp/
