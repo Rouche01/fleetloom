@@ -1,0 +1,175 @@
+package inventory_test
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/richardemate/fleetloom/internal/inventory"
+)
+
+func TestParseAcceptsExample(t *testing.T) {
+	t.Parallel()
+
+	raw, err := os.ReadFile(filepath.Join("..", "..", "servers.example.json"))
+	if err != nil {
+		t.Fatalf("read example: %v", err)
+	}
+
+	inv, err := inventory.Parse(raw)
+	if err != nil {
+		t.Fatalf("Parse: %v", err)
+	}
+	if inv.Version != 1 {
+		t.Fatalf("version = %d, want 1", inv.Version)
+	}
+	if len(inv.Servers) != 2 {
+		t.Fatalf("servers len = %d, want 2", len(inv.Servers))
+	}
+	wantTags := []string{"public-apps", "storage-heavy"}
+	got := inv.Servers[0].Tags
+	if len(got) != len(wantTags) || got[0] != wantTags[0] || got[1] != wantTags[1] {
+		t.Fatalf("tags = %#v, want %#v", got, wantTags)
+	}
+	if !inv.Servers[0].Enabled {
+		t.Fatal("first server enabled = false, want true (default)")
+	}
+}
+
+func TestParseRejectsDuplicateIDs(t *testing.T) {
+	t.Parallel()
+
+	_, err := inventory.Parse([]byte(`{
+		"version": 1,
+		"servers": [
+			{"id": "a", "ssh": {"host": "a"}},
+			{"id": "A", "ssh": {"host": "b"}}
+		]
+	}`))
+	if err == nil {
+		t.Fatal("expected error")
+	}
+	if _, ok := err.(*inventory.Error); !ok {
+		t.Fatalf("error type = %T, want *inventory.Error", err)
+	}
+	if !strings.Contains(strings.ToLower(err.Error()), "duplicate server id") {
+		t.Fatalf("error = %q, want duplicate server id", err.Error())
+	}
+}
+
+func TestParseRejectsUnknownTagsAndExtraKeys(t *testing.T) {
+	t.Parallel()
+
+	_, err := inventory.Parse([]byte(`{
+		"version": 1,
+		"servers": [
+			{
+				"id": "a",
+				"ssh": {"host": "a"},
+				"tags": ["mystery"],
+				"unexpected": true
+			}
+		]
+	}`))
+	if err == nil {
+		t.Fatal("expected error")
+	}
+	if _, ok := err.(*inventory.Error); !ok {
+		t.Fatalf("error type = %T, want *inventory.Error", err)
+	}
+}
+
+func TestParseRejectsInvalidJSON(t *testing.T) {
+	t.Parallel()
+
+	_, err := inventory.Parse([]byte("{"))
+	if err == nil {
+		t.Fatal("expected error")
+	}
+	if _, ok := err.(*inventory.Error); !ok {
+		t.Fatalf("error type = %T, want *inventory.Error", err)
+	}
+}
+
+func TestResolveServerMergesDefaults(t *testing.T) {
+	t.Parallel()
+
+	inv, err := inventory.Parse([]byte(`{
+		"version": 1,
+		"defaults": {
+			"sshUser": "root",
+			"sshPort": 22,
+			"constraints": {
+				"minDiskFreeGb": 10,
+				"minMemoryFreeMb": 512
+			}
+		},
+		"servers": [
+			{
+				"id": "box",
+				"ssh": {"host": "box"},
+				"constraints": {"minMemoryFreeMb": 2048},
+				"enabled": false
+			}
+		]
+	}`))
+	if err != nil {
+		t.Fatalf("Parse: %v", err)
+	}
+
+	resolved := inventory.ResolveServer(inv.Servers[0], inv)
+	if resolved.Name != "box" {
+		t.Fatalf("name = %q, want box", resolved.Name)
+	}
+	if resolved.SSH.User != "root" {
+		t.Fatalf("ssh.user = %q, want root", resolved.SSH.User)
+	}
+	if resolved.SSH.Port == nil || *resolved.SSH.Port != 22 {
+		t.Fatalf("ssh.port = %#v, want 22", resolved.SSH.Port)
+	}
+	if resolved.Constraints.MinDiskFreeGb == nil || *resolved.Constraints.MinDiskFreeGb != 10 {
+		t.Fatalf("minDiskFreeGb = %#v, want 10", resolved.Constraints.MinDiskFreeGb)
+	}
+	if resolved.Constraints.MinMemoryFreeMb == nil || *resolved.Constraints.MinMemoryFreeMb != 2048 {
+		t.Fatalf("minMemoryFreeMb = %#v, want 2048", resolved.Constraints.MinMemoryFreeMb)
+	}
+	if len(inventory.ResolveEnabledServers(inv)) != 0 {
+		t.Fatal("expected no enabled servers")
+	}
+}
+
+func TestFindServerCaseInsensitive(t *testing.T) {
+	t.Parallel()
+
+	inv, err := inventory.Parse([]byte(`{
+		"version": 1,
+		"servers": [{"id": "sovg-1", "ssh": {"host": "sovg-1"}}]
+	}`))
+	if err != nil {
+		t.Fatalf("Parse: %v", err)
+	}
+
+	got, ok := inventory.FindServer(inv, "Sovg-1")
+	if !ok {
+		t.Fatal("expected to find Sovg-1")
+	}
+	if got.ID != "sovg-1" {
+		t.Fatalf("id = %q, want sovg-1", got.ID)
+	}
+	if _, ok := inventory.FindServer(inv, "missing"); ok {
+		t.Fatal("expected missing lookup to fail")
+	}
+}
+
+func TestLoadFromDisk(t *testing.T) {
+	t.Parallel()
+
+	inv, err := inventory.Load(filepath.Join("..", "..", "servers.example.json"))
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	if len(inv.Servers) != 2 {
+		t.Fatalf("servers len = %d, want 2", len(inv.Servers))
+	}
+}

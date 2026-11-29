@@ -1,9 +1,11 @@
-# Dependencies
-node_modules/
-dist/
-build/
-.coverage/
-.turbo/
+# Go
+/bin/
+/dist/
+*.exe
+*.test
+*.out
+coverage.out
+coverage.html
 
 # Secrets / local config
 .env
@@ -27,3 +29,5 @@ Thumbs.db
 .cache/
 tmp/
 temp/
+
+.cursor/

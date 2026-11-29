@@ -1,0 +1,105 @@
+package inventory
+
+import (
+	"fmt"
+	"regexp"
+	"strings"
+)
+
+var serverIDPattern = regexp.MustCompile(`(?i)^[a-z0-9][a-z0-9._-]*$`)
+
+func validate(inv *Inventory) error {
+	if inv.Version != 1 {
+		return inventoryErrorf("invalid inventory: version: must be 1")
+	}
+	if len(inv.Servers) < 1 {
+		return inventoryErrorf("invalid inventory: servers: must contain at least one server")
+	}
+	if inv.Defaults != nil {
+		if err := validateDefaults(inv.Defaults); err != nil {
+			return err
+		}
+	}
+
+	seen := make(map[string]struct{}, len(inv.Servers))
+	for i, server := range inv.Servers {
+		if err := validateServer(server, i); err != nil {
+			return err
+		}
+		key := strings.ToLower(server.ID)
+		if _, ok := seen[key]; ok {
+			return inventoryErrorf("invalid inventory: servers.%d.id: duplicate server id: %s", i, server.ID)
+		}
+		seen[key] = struct{}{}
+	}
+	return nil
+}
+
+func validateDefaults(d *InventoryDefaults) error {
+	if d.SSHUser != "" && strings.TrimSpace(d.SSHUser) == "" {
+		return inventoryErrorf("invalid inventory: defaults.sshUser: must not be empty")
+	}
+	if d.SSHPort != nil {
+		if *d.SSHPort < 1 || *d.SSHPort > 65535 {
+			return inventoryErrorf("invalid inventory: defaults.sshPort: must be between 1 and 65535")
+		}
+	}
+	return validateConstraints(d.Constraints, "defaults.constraints")
+}
+
+func validateServer(server ServerConfig, index int) error {
+	prefix := fmt.Sprintf("servers.%d", index)
+
+	if server.ID == "" || !serverIDPattern.MatchString(server.ID) {
+		return inventoryErrorf("invalid inventory: %s.id: id must be alphanumeric with . _ -", prefix)
+	}
+	if server.Name != "" && strings.TrimSpace(server.Name) == "" {
+		return inventoryErrorf("invalid inventory: %s.name: must not be empty when set", prefix)
+	}
+	if strings.TrimSpace(server.SSH.Host) == "" {
+		return inventoryErrorf("invalid inventory: %s.ssh.host: is required", prefix)
+	}
+	if server.SSH.User != "" && strings.TrimSpace(server.SSH.User) == "" {
+		return inventoryErrorf("invalid inventory: %s.ssh.user: must not be empty when set", prefix)
+	}
+	if server.SSH.Port != nil {
+		if *server.SSH.Port < 1 || *server.SSH.Port > 65535 {
+			return inventoryErrorf("invalid inventory: %s.ssh.port: must be between 1 and 65535", prefix)
+		}
+	}
+	if server.SSH.IdentityFile != "" && strings.TrimSpace(server.SSH.IdentityFile) == "" {
+		return inventoryErrorf("invalid inventory: %s.ssh.identityFile: must not be empty when set", prefix)
+	}
+
+	for ti, tag := range server.Tags {
+		if _, ok := KnownServerTags[tag]; !ok {
+			return inventoryErrorf("invalid inventory: %s.tags.%d: unknown tag %q", prefix, ti, tag)
+		}
+	}
+	for si, svc := range server.ExpectedServices {
+		if strings.TrimSpace(svc) == "" {
+			return inventoryErrorf("invalid inventory: %s.expectedServices.%d: must not be empty", prefix, si)
+		}
+	}
+
+	return validateConstraints(server.Constraints, prefix+".constraints")
+}
+
+func validateConstraints(c ResourceConstraints, prefix string) error {
+	if c.MinDiskFreeGb != nil && *c.MinDiskFreeGb < 0 {
+		return inventoryErrorf("invalid inventory: %s.minDiskFreeGb: must be >= 0", prefix)
+	}
+	if c.MinMemoryFreeMb != nil && *c.MinMemoryFreeMb < 0 {
+		return inventoryErrorf("invalid inventory: %s.minMemoryFreeMb: must be >= 0", prefix)
+	}
+	if c.MaxCpuLoadPerCore != nil && *c.MaxCpuLoadPerCore <= 0 {
+		return inventoryErrorf("invalid inventory: %s.maxCpuLoadPerCore: must be > 0", prefix)
+	}
+	if c.MaxDiskUsedPercent != nil {
+		v := *c.MaxDiskUsedPercent
+		if v < 0 || v > 100 {
+			return inventoryErrorf("invalid inventory: %s.maxDiskUsedPercent: must be between 0 and 100", prefix)
+		}
+	}
+	return nil
+}

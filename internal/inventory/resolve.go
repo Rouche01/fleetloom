@@ -1,0 +1,86 @@
+package inventory
+
+import "strings"
+
+// ResolveServer applies fleet defaults to one server entry.
+func ResolveServer(server ServerConfig, inv *Inventory) ResolvedServer {
+	name := server.Name
+	if name == "" {
+		name = server.ID
+	}
+
+	ssh := server.SSH
+	constraints := server.Constraints
+	if inv.Defaults != nil {
+		if ssh.User == "" {
+			ssh.User = inv.Defaults.SSHUser
+		}
+		if ssh.Port == nil {
+			ssh.Port = inv.Defaults.SSHPort
+		}
+		constraints = mergeConstraints(inv.Defaults.Constraints, server.Constraints)
+	}
+
+	tags := append([]string(nil), server.Tags...)
+	services := append([]string(nil), server.ExpectedServices...)
+
+	return ResolvedServer{
+		ID:               server.ID,
+		Name:             name,
+		SSH:              ssh,
+		Tags:             tags,
+		ExpectedServices: services,
+		Constraints:      constraints,
+		Notes:            server.Notes,
+		Enabled:          server.Enabled,
+	}
+}
+
+// ResolveServers resolves all servers, including disabled ones.
+func ResolveServers(inv *Inventory) []ResolvedServer {
+	out := make([]ResolvedServer, 0, len(inv.Servers))
+	for _, server := range inv.Servers {
+		out = append(out, ResolveServer(server, inv))
+	}
+	return out
+}
+
+// ResolveEnabledServers resolves only enabled servers for collectors.
+func ResolveEnabledServers(inv *Inventory) []ResolvedServer {
+	all := ResolveServers(inv)
+	out := make([]ResolvedServer, 0, len(all))
+	for _, server := range all {
+		if server.Enabled {
+			out = append(out, server)
+		}
+	}
+	return out
+}
+
+// FindServer looks up a resolved server by id (case-insensitive).
+func FindServer(inv *Inventory, id string) (ResolvedServer, bool) {
+	needle := strings.ToLower(id)
+	for _, server := range inv.Servers {
+		if strings.ToLower(server.ID) == needle {
+			return ResolveServer(server, inv), true
+		}
+	}
+	return ResolvedServer{}, false
+}
+
+func mergeConstraints(defaults, overrides ResourceConstraints) ResourceConstraints {
+	out := defaults
+	if overrides.MinDiskFreeGb != nil {
+		out.MinDiskFreeGb = overrides.MinDiskFreeGb
+	}
+	if overrides.MinMemoryFreeMb != nil {
+		out.MinMemoryFreeMb = overrides.MinMemoryFreeMb
+	}
+	if overrides.MaxCpuLoadPerCore != nil {
+		out.MaxCpuLoadPerCore = overrides.MaxCpuLoadPerCore
+	}
+	if overrides.MaxDiskUsedPercent != nil {
+		out.MaxDiskUsedPercent = overrides.MaxDiskUsedPercent
+	}
+	return out
+}

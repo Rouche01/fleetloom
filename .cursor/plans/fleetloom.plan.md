@@ -4,7 +4,7 @@ overview: Build Fleetloom, a central core that polls Tailscale-connected servers
 todos:
   - id: inventory-model
     content: Define a server inventory/config format using Tailscale/SSH aliases, tags, and optional resource constraints.
-    status: pending
+    status: completed
   - id: status-collector
     content: Build an SSH-based collector that gathers host facts and Docker stats from each server in parallel.
     status: pending
@@ -158,12 +158,11 @@ Why not start here permanently:
 
 This repository is the home for Fleetloom.
 
-Recommended layout:
-- `package.json`
-- `src/core/` shared inventory, collector, analyzer, summarizer
-- `src/cli.ts` CLI entrypoint (`fleetloom`)
-- `src/mcp.ts` MCP entrypoint
-- `servers.example.json`
+Recommended layout (Go-first):
+- `cmd/fleetloom/` CLI entrypoint
+- `internal/inventory|collect|place|summarize|app/` shared core
+- `adapters/mcp-ts/` thin Cursor MCP wrapper later
+- `servers.example.json` / `testdata/`
 - `README.md` with Tailscale/SSH setup and Cursor MCP wiring
 
 ## Implementation Notes

@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "defaults": {
+    "sshUser": "root",
+    "constraints": {
+      "minDiskFreeGb": 15,
+      "minMemoryFreeMb": 1024,
+      "maxCpuLoadPerCore": 0.85,
+      "maxDiskUsedPercent": 85
+    }
+  },
+  "servers": [
+    {
+      "id": "sovg-1",
+      "name": "Sovg-1",
+      "ssh": {
+        "host": "sovg-1"
+      },
+      "tags": ["public-apps", "storage-heavy"],
+      "expectedServices": [
+        "vaultwarden",
+        "nextcloud",
+        "stirling-pdf",
+        "beszel-agent"
+      ],
+      "notes": "Primary public apps host via Tailscale SSH alias sovg-1."
+    },
+    {
+      "id": "lab-cpu",
+      "name": "Lab CPU box",
+      "ssh": {
+        "host": "lab-cpu",
+        "user": "deploy"
+      },
+      "tags": ["cpu-heavy", "internal-only"],
+      "expectedServices": [],
+      "constraints": {
+        "minMemoryFreeMb": 2048
+      },
+      "notes": "Prefer for batch / CPU-bound workloads; stricter RAM headroom."
+    }
+  ]
+}
