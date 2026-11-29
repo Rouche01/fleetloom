@@ -12,7 +12,7 @@ Fleetloom polls your hosts, summarizes health in human language, and recommends 
 
 ## Status
 
-Go core + CLI are in place. Cursor MCP wrapper is next. See [`.cursor/plans/go-first_fleetloom_03423d2a.plan.md`](.cursor/plans/go-first_fleetloom_03423d2a.plan.md).
+Go core + CLI + Cursor MCP adapter are in place. See [docs/mcp.md](docs/mcp.md) and [`.cursor/plans/go-first_fleetloom_03423d2a.plan.md`](.cursor/plans/go-first_fleetloom_03423d2a.plan.md).
 
 ## Quick start
 
@@ -43,10 +43,10 @@ Fleetloom reads a typed JSON inventory of Tailscale/SSH hosts (`servers.json`).
 
 Full field-by-field guide: [docs/inventory.md](docs/inventory.md).
 
-## Planned interfaces
+## Interfaces
 
 - **CLI:** `fleetloom status`, `fleetloom place`, `fleetloom list-servers`
-- **Cursor MCP:** `fleet_status`, `place_service`, `list_servers`
+- **Cursor MCP:** `fleet_status`, `place_service`, `list_servers` — setup in [docs/mcp.md](docs/mcp.md)
 
 ## Design principles
 

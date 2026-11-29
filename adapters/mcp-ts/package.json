@@ -1,0 +1,28 @@
+{
+  "name": "@fleetloom/mcp",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Thin Cursor MCP adapter that shells out to the Fleetloom Go CLI",
+  "bin": {
+    "fleetloom-mcp": "./dist/index.js"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "start": "node dist/index.js",
+    "dev": "tsx src/index.ts",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.22.0",
+    "zod": "^3.25.28"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.21",
+    "tsx": "^4.19.4",
+    "typescript": "^5.8.3"
+  }
+}
