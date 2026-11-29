@@ -1,6 +1,6 @@
 # Fleetloom Cursor MCP
 
-Thin TypeScript adapter. Cursor’s model infers structured placement requirements; the Go CLI does scoring against your SSH-reachable inventory (Tailscale optional).
+Thin TypeScript adapter ([`@fleetloom/mcp`](https://www.npmjs.com/package/@fleetloom/mcp)). Cursor’s model infers structured placement requirements; the Go CLI does scoring against your SSH-reachable inventory (Tailscale optional).
 
 ```text
 project/chat → Cursor LLM → place_service(WorkloadRequest)
@@ -42,7 +42,7 @@ Typical workflow in a deployable project:
 
 ## Setup
 
-The MCP adapter still builds from this repo (`adapters/mcp-ts`). The Go CLI should be a **released/installed binary** — you do not need `go build` for normal use. CLI install options: [install.md](install.md).
+No Fleetloom git clone required. Install the CLI, then point Cursor at the published MCP package.
 
 ### 1. Install the Go CLI
 
@@ -51,7 +51,7 @@ brew install --cask Rouche01/fleetloom/fleetloom
 fleetloom init   # ~/.config/fleetloom/servers.json — edit your hosts
 ```
 
-Or install from [GitHub Releases](https://github.com/Rouche01/fleetloom/releases) / `go install` and put `fleetloom` on your `PATH`.
+Or install from [GitHub Releases](https://github.com/Rouche01/fleetloom/releases) / `go install` and put `fleetloom` on your `PATH`. Full options: [install.md](install.md).
 
 Resolve the binary path for Cursor env:
 
@@ -59,29 +59,18 @@ Resolve the binary path for Cursor env:
 # Homebrew
 echo "$(brew --prefix)/bin/fleetloom"
 
-# Manual / go install (examples)
+# Manual / go install
 which fleetloom
 ```
 
-### 2. Build the MCP adapter
+### 2. Wire Cursor (`~/.cursor/mcp.json`)
 
-Still from a checkout of this repo (npm publish is not required yet):
-
-```bash
-git clone https://github.com/Rouche01/fleetloom.git
-cd fleetloom/adapters/mcp-ts
-npm install
-npm run build
-```
-
-### 3. Wire Cursor (`~/.cursor/mcp.json`)
-
-Merge an entry like [adapters/mcp-ts/mcp.example.json](../adapters/mcp-ts/mcp.example.json). Packaged-CLI example (Apple Silicon Homebrew paths):
+Merge an entry like [adapters/mcp-ts/mcp.example.json](../adapters/mcp-ts/mcp.example.json):
 
 ```json
 "fleetloom": {
-  "command": "node",
-  "args": ["/ABSOLUTE/PATH/TO/fleetloom/adapters/mcp-ts/dist/index.js"],
+  "command": "npx",
+  "args": ["-y", "@fleetloom/mcp"],
   "env": {
     "FLEETLOOM_BIN": "/opt/homebrew/bin/fleetloom",
     "FLEETLOOM_INVENTORY": "/Users/YOU/.config/fleetloom/servers.json"
@@ -91,9 +80,8 @@ Merge an entry like [adapters/mcp-ts/mcp.example.json](../adapters/mcp-ts/mcp.ex
 
 Notes:
 
-- Use **absolute** paths. Expand `YOU` and the MCP `dist/index.js` path for your machine.
-- Intel Mac Homebrew is often `/usr/local/bin/fleetloom`; Linuxbrew varies — prefer `$(brew --prefix)/bin/fleetloom`.
-- Manual installs commonly use `/usr/local/bin/fleetloom`.
+- Expand `YOU` and use your real brew prefix (`$(brew --prefix)/bin/fleetloom`).
+- Intel Mac Homebrew is often `/usr/local/bin/fleetloom`.
 - Restart Cursor / reload MCP after editing.
 
 ### Environment
@@ -105,33 +93,42 @@ Notes:
 
 Each tool also accepts an optional `inventory` argument to override the path for one call.
 
-### Develop from a repo checkout
-
-If you are hacking on the CLI itself:
-
-```bash
-mkdir -p bin
-go build -o bin/fleetloom ./cmd/fleetloom
-# then set FLEETLOOM_BIN to that absolute path
-```
-
 ## Smoke test without Cursor
 
-```bash
-export FLEETLOOM_BIN="$(brew --prefix)/bin/fleetloom"   # or which fleetloom
-export FLEETLOOM_INVENTORY="$HOME/.config/fleetloom/servers.json"
-# From adapters/mcp-ts after build:
-node -e '
-import { loadConfig, runFleetloom } from "./dist/cli.js";
-const cfg = loadConfig();
-console.log(JSON.stringify(await runFleetloom(cfg, ["list-servers"]), null, 2));
-'
-```
-
-Or exercise placement via the CLI the MCP uses under the hood:
+Exercise placement via the CLI the MCP uses under the hood:
 
 ```bash
 fleetloom place -i ~/.config/fleetloom/servers.json --json \
   --name nextcloud --tag storage-heavy --tag memory-heavy \
   --min-ram-mb 4096 --min-disk-gb 50 --stateful
+```
+
+Or start the MCP process (stdio; Ctrl+C after it stays up cleanly):
+
+```bash
+FLEETLOOM_BIN="$(brew --prefix)/bin/fleetloom" \
+FLEETLOOM_INVENTORY="$HOME/.config/fleetloom/servers.json" \
+npx -y @fleetloom/mcp
+```
+
+## Develop the adapter from source
+
+For contributors hacking on `adapters/mcp-ts`:
+
+```bash
+git clone https://github.com/Rouche01/fleetloom.git
+cd fleetloom/adapters/mcp-ts
+npm install
+npm run build
+npm start
+```
+
+Point Cursor at `node` + the absolute path to `dist/index.js` instead of `npx` while iterating.
+
+If you are also hacking on the Go CLI:
+
+```bash
+mkdir -p bin
+go build -o bin/fleetloom ./cmd/fleetloom
+# set FLEETLOOM_BIN to that absolute path
 ```

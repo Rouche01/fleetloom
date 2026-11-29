@@ -14,7 +14,7 @@ Fleetloom polls your hosts, summarizes health in human language, and recommends 
 
 ## Status
 
-Go core + CLI + Cursor MCP adapter are in place. Packaging targets GitHub Releases + Homebrew. See [docs/install.md](docs/install.md), [docs/mcp.md](docs/mcp.md), and [`.cursor/plans/go-first_fleetloom_03423d2a.plan.md`](.cursor/plans/go-first_fleetloom_03423d2a.plan.md).
+Go core + CLI + Cursor MCP (`@fleetloom/mcp` on npm) are in place. Packaging: GitHub Releases, Homebrew, and npx. See [docs/install.md](docs/install.md), [docs/mcp.md](docs/mcp.md), and [`.cursor/plans/go-first_fleetloom_03423d2a.plan.md`](.cursor/plans/go-first_fleetloom_03423d2a.plan.md).
 
 ## Install
 
@@ -26,6 +26,20 @@ fleetloom init          # ~/.config/fleetloom/servers.json — edit your hosts
 fleetloom status        # needs working SSH to inventory hosts
 ```
 
+Cursor MCP (no clone):
+
+```json
+"fleetloom": {
+  "command": "npx",
+  "args": ["-y", "@fleetloom/mcp"],
+  "env": {
+    "FLEETLOOM_BIN": "/opt/homebrew/bin/fleetloom",
+    "FLEETLOOM_INVENTORY": "/Users/YOU/.config/fleetloom/servers.json"
+  }
+}
+```
+
+Details: [docs/mcp.md](docs/mcp.md).
 ## Quick start
 
 ```bash
@@ -66,7 +80,7 @@ Full field-by-field guide: [docs/inventory.md](docs/inventory.md).
 ## Interfaces
 
 - **CLI:** `fleetloom status`, `fleetloom place`, `fleetloom list-servers`, `discover`, `init` — install in [docs/install.md](docs/install.md)
-- **Cursor MCP:** `fleet_status`, `place_service`, `list_servers` — setup in [docs/mcp.md](docs/mcp.md)
+- **Cursor MCP:** `npx -y @fleetloom/mcp` → `fleet_status`, `place_service`, `list_servers` — [docs/mcp.md](docs/mcp.md)
 
 ## Design principles
 

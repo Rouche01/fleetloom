@@ -1,10 +1,8 @@
 {
   "mcpServers": {
     "fleetloom": {
-      "command": "node",
-      "args": [
-        "/ABSOLUTE/PATH/TO/fleetloom/adapters/mcp-ts/dist/index.js"
-      ],
+      "command": "npx",
+      "args": ["-y", "@fleetloom/mcp"],
       "env": {
         "FLEETLOOM_BIN": "/opt/homebrew/bin/fleetloom",
         "FLEETLOOM_INVENTORY": "/Users/YOU/.config/fleetloom/servers.json"

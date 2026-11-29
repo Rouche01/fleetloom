@@ -74,12 +74,16 @@ Inventory field guide: [inventory.md](inventory.md).
 
 ## Cursor MCP (optional)
 
-The MCP adapter still runs from source (`adapters/mcp-ts`). Point it at your installed CLI:
+No clone required. Install the CLI (above), then add to `~/.cursor/mcp.json`:
 
 ```json
-"env": {
-  "FLEETLOOM_BIN": "/opt/homebrew/bin/fleetloom",
-  "FLEETLOOM_INVENTORY": "/Users/YOU/.config/fleetloom/servers.json"
+"fleetloom": {
+  "command": "npx",
+  "args": ["-y", "@fleetloom/mcp"],
+  "env": {
+    "FLEETLOOM_BIN": "/opt/homebrew/bin/fleetloom",
+    "FLEETLOOM_INVENTORY": "/Users/YOU/.config/fleetloom/servers.json"
+  }
 }
 ```
 
