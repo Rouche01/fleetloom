@@ -14,36 +14,47 @@ Fleetloom polls your hosts, summarizes health in human language, and recommends 
 
 ## Status
 
-Go core + CLI + Cursor MCP adapter are in place. See [docs/mcp.md](docs/mcp.md) and [`.cursor/plans/go-first_fleetloom_03423d2a.plan.md`](.cursor/plans/go-first_fleetloom_03423d2a.plan.md).
+Go core + CLI + Cursor MCP adapter are in place. Packaging targets GitHub Releases + Homebrew. See [docs/install.md](docs/install.md), [docs/mcp.md](docs/mcp.md), and [`.cursor/plans/go-first_fleetloom_03423d2a.plan.md`](.cursor/plans/go-first_fleetloom_03423d2a.plan.md).
+
+## Install
+
+Full options (Homebrew, Release binary, `go install`): [docs/install.md](docs/install.md).
+
+```bash
+brew install --cask Rouche01/fleetloom/fleetloom
+fleetloom init          # ~/.config/fleetloom/servers.json — edit your hosts
+fleetloom status        # needs working SSH to inventory hosts
+```
 
 ## Quick start
 
-Requires **Go 1.22+**.
-
 ```bash
-go test ./...
-go run ./cmd/fleetloom version
+fleetloom init
+# edit ~/.config/fleetloom/servers.json
 
-# Packaged-style inventory bootstrap
-go run ./cmd/fleetloom init                 # ~/.config/fleetloom/servers.json
-# or in-repo: cp servers.example.json servers.json
+fleetloom status
+fleetloom status --json
 
-# Poll fleet (needs working SSH)
-go run ./cmd/fleetloom status -i servers.json
-go run ./cmd/fleetloom status --json
-
-# Placement from structured fields
-go run ./cmd/fleetloom place -i servers.json \
+fleetloom place \
   --name batch-worker \
   --tag cpu-heavy --tag internal-only \
   --min-ram-mb 2048 --min-disk-gb 20
 
-go run ./cmd/fleetloom list-servers -i servers.json
-go run ./cmd/fleetloom list-servers -i servers.json --live --json
+fleetloom list-servers
+fleetloom list-servers --live --json
 
 # Optional: draft inventory from Tailscale (review before adopting)
-go run ./cmd/fleetloom discover
-go run ./cmd/fleetloom discover --write discovered.servers.json
+fleetloom discover
+fleetloom discover --write discovered.servers.json
+```
+
+From a repo checkout (dev):
+
+```bash
+go test ./...
+go run ./cmd/fleetloom version
+go run ./cmd/fleetloom init
+go run ./cmd/fleetloom status -i servers.json
 ```
 
 ## Server inventory
@@ -54,7 +65,7 @@ Full field-by-field guide: [docs/inventory.md](docs/inventory.md).
 
 ## Interfaces
 
-- **CLI:** `fleetloom status`, `fleetloom place`, `fleetloom list-servers`, `discover`, `init`
+- **CLI:** `fleetloom status`, `fleetloom place`, `fleetloom list-servers`, `discover`, `init` — install in [docs/install.md](docs/install.md)
 - **Cursor MCP:** `fleet_status`, `place_service`, `list_servers` — setup in [docs/mcp.md](docs/mcp.md)
 
 ## Design principles
