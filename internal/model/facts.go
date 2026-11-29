@@ -1,0 +1,54 @@
+package model
+
+import "time"
+
+// ContainerFacts is normalized Docker container state from a single poll.
+type ContainerFacts struct {
+	ID            string  `json:"id"`
+	Name          string  `json:"name"`
+	Image         string  `json:"image,omitempty"`
+	Status        string  `json:"status,omitempty"`
+	CPUPercent    float64 `json:"cpuPercent"`
+	MemoryUsedMB  float64 `json:"memoryUsedMb"`
+	MemoryLimitMB float64 `json:"memoryLimitMb,omitempty"`
+	MemoryPercent float64 `json:"memoryPercent"`
+}
+
+// HostFacts is normalized capacity and service state for one server.
+type HostFacts struct {
+	ServerID         string           `json:"serverId"`
+	Name             string           `json:"name"`
+	Hostname         string           `json:"hostname,omitempty"`
+	Tags             []string         `json:"tags,omitempty"`
+	ExpectedServices []string         `json:"expectedServices,omitempty"`
+	Reachable        bool             `json:"reachable"`
+	CPUCores         int              `json:"cpuCores,omitempty"`
+	Load1            float64          `json:"load1,omitempty"`
+	Load5            float64          `json:"load5,omitempty"`
+	Load15           float64          `json:"load15,omitempty"`
+	MemoryTotalMB    int64            `json:"memoryTotalMb,omitempty"`
+	MemoryUsedMB     int64            `json:"memoryUsedMb,omitempty"`
+	MemoryAvailMB    int64            `json:"memoryAvailMb,omitempty"`
+	SwapTotalMB      int64            `json:"swapTotalMb,omitempty"`
+	SwapUsedMB       int64            `json:"swapUsedMb,omitempty"`
+	DiskTotalGB      float64          `json:"diskTotalGb,omitempty"`
+	DiskFreeGB       float64          `json:"diskFreeGb,omitempty"`
+	DiskUsedPercent  float64          `json:"diskUsedPercent,omitempty"`
+	Containers       []ContainerFacts `json:"containers,omitempty"`
+	CollectedAt      time.Time        `json:"collectedAt"`
+	CollectionErrors []string         `json:"collectionErrors,omitempty"`
+}
+
+// FleetSnapshot is one parallel poll across the inventory.
+type FleetSnapshot struct {
+	CollectedAt time.Time   `json:"collectedAt"`
+	Hosts       []HostFacts `json:"hosts"`
+}
+
+// LoadPerCore returns 1-minute load divided by CPU cores when cores are known.
+func (h HostFacts) LoadPerCore() float64 {
+	if h.CPUCores <= 0 {
+		return h.Load1
+	}
+	return h.Load1 / float64(h.CPUCores)
+}

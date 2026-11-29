@@ -12,7 +12,7 @@ Fleetloom polls your hosts, summarizes health in human language, and recommends 
 
 ## Status
 
-Go inventory loader is in place (`internal/inventory`). Collector / placement / full CLI still to come. See [`.cursor/plans/go-first_fleetloom_03423d2a.plan.md`](.cursor/plans/go-first_fleetloom_03423d2a.plan.md).
+Go inventory + SSH collector are in place (`internal/inventory`, `internal/collect`). Placement / full CLI still to come. See [`.cursor/plans/go-first_fleetloom_03423d2a.plan.md`](.cursor/plans/go-first_fleetloom_03423d2a.plan.md).
 
 ## Quick start
 

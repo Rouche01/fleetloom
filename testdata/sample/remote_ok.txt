@@ -1,0 +1,20 @@
+__FLEETLOOM_HOSTNAME__
+sovg-1
+__FLEETLOOM_UPTIME__
+ 14:22:01 up 12 days,  4:03,  1 user,  load average: 0.42, 0.38, 0.35
+__FLEETLOOM_NPROC__
+4
+__FLEETLOOM_FREE__
+               total        used        free      shared  buff/cache   available
+Mem:     16461922304  8489271296  1234567890   234567890  6738083118  6789123456
+Swap:     2147483648           0  2147483648
+__FLEETLOOM_DF__
+Filesystem     1024-blocks      Used Available Capacity Mounted on
+/dev/sda1        104857600  52428800  47185920      53% /
+__FLEETLOOM_DOCKER_PS__
+abc123def456	vaultwarden	vaultwarden/server:latest	Up 2 days
+def456abc789	nextcloud	nextcloud:stable	Up 2 days
+__FLEETLOOM_DOCKER_STATS__
+abc123def456	vaultwarden	1.20%	256MiB / 2GiB	12.50%
+def456abc789	nextcloud	8.40%	1.10GiB / 4GiB	27.50%
+__FLEETLOOM_END__

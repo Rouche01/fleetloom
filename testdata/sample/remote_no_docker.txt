@@ -1,0 +1,16 @@
+__FLEETLOOM_HOSTNAME__
+lab-cpu
+__FLEETLOOM_UPTIME__
+ 09:01:00 up 1 day,  0:10,  2 users,  load average: 1.10, 0.90, 0.80
+__FLEETLOOM_NPROC__
+8
+__FLEETLOOM_FREE__
+               total        used        free      shared  buff/cache   available
+Mem:     32883343360  4194304000  8388608000           0 20290431360 25000000000
+Swap:              0           0           0
+__FLEETLOOM_DF__
+Filesystem     1024-blocks      Used Available Capacity Mounted on
+/dev/nvme0n1p2   209715200  31457280 168034304      16% /
+__FLEETLOOM_DOCKER_PS__
+__FLEETLOOM_DOCKER_STATS__
+__FLEETLOOM_END__

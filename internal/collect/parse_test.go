@@ -1,0 +1,92 @@
+package collect_test
+
+import (
+	"os"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"github.com/richardemate/fleetloom/internal/collect"
+	"github.com/richardemate/fleetloom/internal/inventory"
+)
+
+func TestParseRemoteOutputOK(t *testing.T) {
+	t.Parallel()
+
+	raw, err := os.ReadFile(filepath.Join("..", "..", "testdata", "sample", "remote_ok.txt"))
+	if err != nil {
+		t.Fatalf("read fixture: %v", err)
+	}
+
+	server := inventory.ResolvedServer{
+		ID:   "sovg-1",
+		Name: "Sovg-1",
+		Tags: []string{"public-apps"},
+		SSH:  inventory.SSHTarget{Host: "sovg-1"},
+	}
+	now := time.Date(2026, 11, 29, 15, 0, 0, 0, time.UTC)
+	facts := collect.ParseRemoteOutput(server, string(raw), now)
+
+	if !facts.Reachable {
+		t.Fatal("expected reachable")
+	}
+	if facts.Hostname != "sovg-1" {
+		t.Fatalf("hostname = %q", facts.Hostname)
+	}
+	if facts.CPUCores != 4 {
+		t.Fatalf("cpuCores = %d, want 4", facts.CPUCores)
+	}
+	if facts.Load1 != 0.42 {
+		t.Fatalf("load1 = %v, want 0.42", facts.Load1)
+	}
+	if facts.MemoryTotalMB != 15700 { // 16461922304 / 1024 / 1024
+		// allow exact integer division
+		want := int64(16461922304 / (1024 * 1024))
+		if facts.MemoryTotalMB != want {
+			t.Fatalf("memoryTotalMb = %d, want %d", facts.MemoryTotalMB, want)
+		}
+	}
+	wantAvail := int64(6789123456 / (1024 * 1024))
+	if facts.MemoryAvailMB != wantAvail {
+		t.Fatalf("memoryAvailMb = %d, want %d", facts.MemoryAvailMB, wantAvail)
+	}
+	if facts.DiskUsedPercent != 53 {
+		t.Fatalf("diskUsedPercent = %v, want 53", facts.DiskUsedPercent)
+	}
+	if len(facts.Containers) != 2 {
+		t.Fatalf("containers = %d, want 2", len(facts.Containers))
+	}
+
+	byName := map[string]float64{}
+	for _, c := range facts.Containers {
+		byName[c.Name] = c.CPUPercent
+	}
+	if byName["vaultwarden"] != 1.2 {
+		t.Fatalf("vaultwarden cpu = %v, want 1.2", byName["vaultwarden"])
+	}
+	if byName["nextcloud"] != 8.4 {
+		t.Fatalf("nextcloud cpu = %v, want 8.4", byName["nextcloud"])
+	}
+}
+
+func TestParseRemoteOutputNoDocker(t *testing.T) {
+	t.Parallel()
+
+	raw, err := os.ReadFile(filepath.Join("..", "..", "testdata", "sample", "remote_no_docker.txt"))
+	if err != nil {
+		t.Fatalf("read fixture: %v", err)
+	}
+
+	server := inventory.ResolvedServer{ID: "lab-cpu", Name: "Lab CPU box"}
+	facts := collect.ParseRemoteOutput(server, string(raw), time.Now().UTC())
+
+	if facts.CPUCores != 8 {
+		t.Fatalf("cpuCores = %d, want 8", facts.CPUCores)
+	}
+	if len(facts.Containers) != 0 {
+		t.Fatalf("containers = %d, want 0", len(facts.Containers))
+	}
+	if len(facts.CollectionErrors) == 0 {
+		t.Fatal("expected docker collection error")
+	}
+}
