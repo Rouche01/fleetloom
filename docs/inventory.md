@@ -1,18 +1,27 @@
 # Fleetloom inventory guide
 
-You declare the hosts Fleetloom may poll in a JSON inventory file (usually `servers.json`). You can start from the example, or draft candidates from Tailscale:
+You declare the hosts Fleetloom may poll in a JSON inventory file. Packaged CLI users typically start with:
+
+```bash
+fleetloom init
+# writes ~/.config/fleetloom/servers.json
+
+# or draft from Tailscale, then merge:
+fleetloom discover --write discovered.servers.json
+
+fleetloom status -i ~/.config/fleetloom/servers.json
+```
+
+From a repo checkout you can also:
 
 ```bash
 cp servers.example.json servers.json
-# or:
-go run ./cmd/fleetloom discover --write discovered.servers.json
-# review/edit tags, then adopt into servers.json
-
-go run ./cmd/fleetloom list-servers -i servers.json
 go run ./cmd/fleetloom status -i servers.json
 ```
 
-`servers.json` is gitignored so machine-specific details stay local.
+If `~/.config/fleetloom/servers.json` exists, commands default to it; otherwise they use `./servers.json`.
+
+Local `servers.json` in this repo is gitignored so machine-specific details stay out of git.
 
 ### `fleetloom discover`
 

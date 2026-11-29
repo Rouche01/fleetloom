@@ -19,22 +19,25 @@ Go core + CLI + Cursor MCP adapter are in place. See [docs/mcp.md](docs/mcp.md) 
 Requires **Go 1.22+**.
 
 ```bash
-cp servers.example.json servers.json   # edit hosts / SSH aliases
 go test ./...
 go run ./cmd/fleetloom version
 
+# Packaged-style inventory bootstrap
+go run ./cmd/fleetloom init                 # ~/.config/fleetloom/servers.json
+# or in-repo: cp servers.example.json servers.json
+
 # Poll fleet (needs working SSH aliases)
-go run ./cmd/fleetloom status --inventory servers.json
+go run ./cmd/fleetloom status -i servers.json
 go run ./cmd/fleetloom status --json
 
 # Placement from structured fields
-go run ./cmd/fleetloom place \
+go run ./cmd/fleetloom place -i servers.json \
   --name batch-worker \
   --tag cpu-heavy --tag internal-only \
   --min-ram-mb 2048 --min-disk-gb 20
 
-go run ./cmd/fleetloom list-servers
-go run ./cmd/fleetloom list-servers --live --json
+go run ./cmd/fleetloom list-servers -i servers.json
+go run ./cmd/fleetloom list-servers -i servers.json --live --json
 
 # Draft inventory from Tailscale (review before adopting)
 go run ./cmd/fleetloom discover

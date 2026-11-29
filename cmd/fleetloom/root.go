@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 
+	"github.com/richardemate/fleetloom/internal/inventory"
 	"github.com/spf13/cobra"
 )
 
@@ -23,10 +24,17 @@ func newRootCmd() *cobra.Command {
 		SilenceErrors: true,
 	}
 
-	root.PersistentFlags().StringVarP(&inventoryPath, "inventory", "i", "servers.json", "path to servers inventory JSON")
+	root.PersistentFlags().StringVarP(
+		&inventoryPath,
+		"inventory",
+		"i",
+		inventory.ResolveDefaultInventoryPath(),
+		"path to servers inventory JSON (defaults to ~/.config/fleetloom/servers.json if present, else ./servers.json)",
+	)
 	root.PersistentFlags().BoolVar(&jsonOutput, "json", false, "emit machine-readable JSON")
 
 	root.AddCommand(newVersionCmd())
+	root.AddCommand(newInitCmd())
 	root.AddCommand(newStatusCmd())
 	root.AddCommand(newPlaceCmd())
 	root.AddCommand(newListServersCmd())

@@ -75,6 +75,8 @@ Merge an entry like [adapters/mcp-ts/mcp.example.json](../adapters/mcp-ts/mcp.ex
 
 Use absolute paths. Restart Cursor / reload MCP after editing.
 
+Packaged CLI users can create an inventory with `fleetloom init` (default `~/.config/fleetloom/servers.json`) and point `FLEETLOOM_INVENTORY` at that path.
+
 ### Environment
 
 | Variable | Default | Meaning |
