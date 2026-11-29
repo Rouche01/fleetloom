@@ -61,7 +61,14 @@ func newVersionCmd() *cobra.Command {
 		Use:   "version",
 		Short: "Print the fleetloom version",
 		Run: func(cmd *cobra.Command, args []string) {
-			fmt.Fprintf(cmd.OutOrStdout(), "fleetloom %s\n", version)
+			fmt.Fprint(cmd.OutOrStdout(), formatVersionLine(version, commit))
 		},
 	}
+}
+
+func formatVersionLine(ver, rev string) string {
+	if rev == "" || rev == "none" {
+		return fmt.Sprintf("fleetloom %s\n", ver)
+	}
+	return fmt.Sprintf("fleetloom %s (%s)\n", ver, rev)
 }
