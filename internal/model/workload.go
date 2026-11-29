@@ -1,0 +1,59 @@
+package model
+
+// WorkloadRequest is the only input the placement scorer accepts.
+// Natural-language intent must be reduced to these fields first.
+type WorkloadRequest struct {
+	Name            string   `json:"name"`
+	Tags            []string `json:"tags,omitempty"`
+	MinMemoryFreeMB int64    `json:"minMemoryFreeMb,omitempty"`
+	MinDiskFreeGB   float64  `json:"minDiskFreeGb,omitempty"`
+	MaxLoadPerCore  float64  `json:"maxLoadPerCore,omitempty"` // 0 means unset
+	Stateful        bool     `json:"stateful,omitempty"`
+	Notes           string   `json:"notes,omitempty"`
+}
+
+// PlacementCandidate is one scored host for a workload.
+type PlacementCandidate struct {
+	ServerID      string   `json:"serverId"`
+	Name          string   `json:"name"`
+	Score         float64  `json:"score"`
+	Eligible      bool     `json:"eligible"`
+	RejectReasons []string `json:"rejectReasons,omitempty"`
+	Pros          []string `json:"pros,omitempty"`
+	Cons          []string `json:"cons,omitempty"`
+}
+
+// PlacementDecision ranks hosts for a workload and explains the choice.
+type PlacementDecision struct {
+	Request             WorkloadRequest      `json:"request"`
+	RecommendedServerID string               `json:"recommendedServerId,omitempty"`
+	Summary             string               `json:"summary"`
+	Candidates          []PlacementCandidate `json:"candidates"`
+	NeedsNewServer      bool                 `json:"needsNewServer"`
+}
+
+// FleetStatus is the structured + human status output.
+type FleetStatus struct {
+	Summary  string        `json:"summary"`
+	Snapshot FleetSnapshot `json:"snapshot"`
+}
+
+// ServerListing is inventory metadata optionally enriched with live facts.
+type ServerListing struct {
+	ID               string   `json:"id"`
+	Name             string   `json:"name"`
+	SSHHost          string   `json:"sshHost"`
+	Tags             []string `json:"tags,omitempty"`
+	ExpectedServices []string `json:"expectedServices,omitempty"`
+	Enabled          bool     `json:"enabled"`
+	Notes            string   `json:"notes,omitempty"`
+	Reachable        *bool    `json:"reachable,omitempty"`
+	MemoryAvailMB    *int64   `json:"memoryAvailMb,omitempty"`
+	DiskFreeGB       *float64 `json:"diskFreeGb,omitempty"`
+}
+
+// ListServersResult is the list-servers command/MCP payload.
+type ListServersResult struct {
+	Summary string          `json:"summary"`
+	Servers []ServerListing `json:"servers"`
+}

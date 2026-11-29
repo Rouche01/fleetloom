@@ -1,0 +1,104 @@
+package summarize
+
+import (
+	"fmt"
+	"strings"
+
+	"github.com/richardemate/fleetloom/internal/model"
+)
+
+// Fleet builds a short plain-English fleet health summary.
+func Fleet(snap model.FleetSnapshot) string {
+	if len(snap.Hosts) == 0 {
+		return "No servers were polled."
+	}
+
+	var healthy, pressure, unreachable []string
+	var heaviestName string
+	var heaviestCPU float64
+
+	for _, h := range snap.Hosts {
+		label := displayName(h)
+		if !h.Reachable {
+			unreachable = append(unreachable, label)
+			continue
+		}
+		underPressure := false
+		if h.MemoryAvailMB > 0 && h.MemoryAvailMB < 1024 {
+			underPressure = true
+		}
+		if h.DiskUsedPercent >= 85 {
+			underPressure = true
+		}
+		if h.CPUCores > 0 && h.LoadPerCore() >= 0.85 {
+			underPressure = true
+		}
+		if underPressure {
+			pressure = append(pressure, label)
+		} else {
+			healthy = append(healthy, label)
+		}
+		for _, c := range h.Containers {
+			if c.CPUPercent > heaviestCPU {
+				heaviestCPU = c.CPUPercent
+				heaviestName = c.Name
+			}
+		}
+	}
+
+	parts := []string{}
+	switch {
+	case len(healthy) == 1:
+		parts = append(parts, fmt.Sprintf("%s is healthy", healthy[0]))
+	case len(healthy) > 1:
+		parts = append(parts, fmt.Sprintf("%s are healthy", joinNames(healthy)))
+	}
+	if len(pressure) == 1 {
+		parts = append(parts, fmt.Sprintf("%s is under pressure", pressure[0]))
+	} else if len(pressure) > 1 {
+		parts = append(parts, fmt.Sprintf("%s are under pressure", joinNames(pressure)))
+	}
+	if len(unreachable) == 1 {
+		parts = append(parts, fmt.Sprintf("%s is unreachable", unreachable[0]))
+	} else if len(unreachable) > 1 {
+		parts = append(parts, fmt.Sprintf("%s are unreachable", joinNames(unreachable)))
+	}
+	if heaviestName != "" {
+		parts = append(parts, fmt.Sprintf("%s is the heaviest running service (%.1f%% CPU)", heaviestName, heaviestCPU))
+	}
+	if len(pressure) == 0 && len(unreachable) == 0 {
+		parts = append(parts, "no host is under immediate pressure")
+	}
+
+	if len(parts) == 0 {
+		return "Fleet status collected, but no hosts reported usable facts."
+	}
+	return capitalize(strings.Join(parts, "; ")) + "."
+}
+
+func displayName(h model.HostFacts) string {
+	if h.Name != "" {
+		return h.Name
+	}
+	return h.ServerID
+}
+
+func joinNames(names []string) string {
+	if len(names) == 0 {
+		return ""
+	}
+	if len(names) == 1 {
+		return names[0]
+	}
+	if len(names) == 2 {
+		return names[0] + " and " + names[1]
+	}
+	return strings.Join(names[:len(names)-1], ", ") + ", and " + names[len(names)-1]
+}
+
+func capitalize(s string) string {
+	if s == "" {
+		return s
+	}
+	return strings.ToUpper(s[:1]) + s[1:]
+}
