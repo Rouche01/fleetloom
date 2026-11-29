@@ -35,6 +35,10 @@ go run ./cmd/fleetloom place \
 
 go run ./cmd/fleetloom list-servers
 go run ./cmd/fleetloom list-servers --live --json
+
+# Draft inventory from Tailscale (review before adopting)
+go run ./cmd/fleetloom discover
+go run ./cmd/fleetloom discover --write discovered.servers.json
 ```
 
 ## Server inventory

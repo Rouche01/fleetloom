@@ -1,15 +1,31 @@
 # Fleetloom inventory guide
 
-Fleetloom does not auto-discover your Tailscale network. You declare the hosts it may poll and advise on in a JSON inventory file (usually `servers.json`).
+You declare the hosts Fleetloom may poll in a JSON inventory file (usually `servers.json`). You can start from the example, or draft candidates from Tailscale:
 
 ```bash
 cp servers.example.json servers.json
-# edit servers.json, then:
+# or:
+go run ./cmd/fleetloom discover --write discovered.servers.json
+# review/edit tags, then adopt into servers.json
+
 go run ./cmd/fleetloom list-servers -i servers.json
 go run ./cmd/fleetloom status -i servers.json
 ```
 
 `servers.json` is gitignored so machine-specific details stay local.
+
+### `fleetloom discover`
+
+Reads `tailscale status --json`, keeps likely workload hosts (online Linux peers by default), and emits a **reviewable draft**. It never silently overwrites `servers.json` (that path requires `--force`).
+
+```bash
+fleetloom discover
+fleetloom discover --probe-ssh
+fleetloom discover --write discovered.servers.json
+fleetloom discover --json
+```
+
+You still add tags, `expectedServices`, and constraints before trusting the draft for placement.
 
 ## How Fleetloom reaches a host
 

@@ -1,0 +1,36 @@
+{
+  "Self": {
+    "HostName": "Richards-MacBook-Pro",
+    "DNSName": "richards-macbook-pro.tail988bc1.ts.net.",
+    "OS": "macOS",
+    "Online": true
+  },
+  "Peer": {
+    "nodekey:a": {
+      "HostName": "sovg-server",
+      "DNSName": "sovg-server.tail988bc1.ts.net.",
+      "OS": "linux",
+      "Online": true,
+      "sshHostKeys": ["ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFake"]
+    },
+    "nodekey:b": {
+      "HostName": "richard-ThinkPad-E480",
+      "DNSName": "home-thinkpad.tail988bc1.ts.net.",
+      "OS": "linux",
+      "Online": true,
+      "sshHostKeys": ["ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFake2"]
+    },
+    "nodekey:c": {
+      "HostName": "localhost",
+      "DNSName": "iphone-13-pro.tail988bc1.ts.net.",
+      "OS": "iOS",
+      "Online": true
+    },
+    "nodekey:d": {
+      "HostName": "offline-box",
+      "DNSName": "offline-box.tail988bc1.ts.net.",
+      "OS": "linux",
+      "Online": false
+    }
+  }
+}
