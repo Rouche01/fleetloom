@@ -6,8 +6,8 @@
         "/ABSOLUTE/PATH/TO/fleetloom/adapters/mcp-ts/dist/index.js"
       ],
       "env": {
-        "FLEETLOOM_BIN": "/ABSOLUTE/PATH/TO/fleetloom/bin/fleetloom",
-        "FLEETLOOM_INVENTORY": "/ABSOLUTE/PATH/TO/fleetloom/servers.json"
+        "FLEETLOOM_BIN": "/opt/homebrew/bin/fleetloom",
+        "FLEETLOOM_INVENTORY": "/Users/YOU/.config/fleetloom/servers.json"
       }
     }
   }

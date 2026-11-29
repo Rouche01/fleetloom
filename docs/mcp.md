@@ -42,40 +42,59 @@ Typical workflow in a deployable project:
 
 ## Setup
 
-### 1. Build the Go CLI
+The MCP adapter still builds from this repo (`adapters/mcp-ts`). The Go CLI should be a **released/installed binary** — you do not need `go build` for normal use. CLI install options: [install.md](install.md).
+
+### 1. Install the Go CLI
 
 ```bash
-cd /path/to/fleetloom
-mkdir -p bin
-go build -o bin/fleetloom ./cmd/fleetloom
+brew install --cask Rouche01/fleetloom/fleetloom
+fleetloom init   # ~/.config/fleetloom/servers.json — edit your hosts
+```
+
+Or install from [GitHub Releases](https://github.com/Rouche01/fleetloom/releases) / `go install` and put `fleetloom` on your `PATH`.
+
+Resolve the binary path for Cursor env:
+
+```bash
+# Homebrew
+echo "$(brew --prefix)/bin/fleetloom"
+
+# Manual / go install (examples)
+which fleetloom
 ```
 
 ### 2. Build the MCP adapter
 
+Still from a checkout of this repo (npm publish is not required yet):
+
 ```bash
-cd adapters/mcp-ts
+git clone https://github.com/Rouche01/fleetloom.git
+cd fleetloom/adapters/mcp-ts
 npm install
 npm run build
 ```
 
 ### 3. Wire Cursor (`~/.cursor/mcp.json`)
 
-Merge an entry like [adapters/mcp-ts/mcp.example.json](../adapters/mcp-ts/mcp.example.json):
+Merge an entry like [adapters/mcp-ts/mcp.example.json](../adapters/mcp-ts/mcp.example.json). Packaged-CLI example (Apple Silicon Homebrew paths):
 
 ```json
 "fleetloom": {
   "command": "node",
   "args": ["/ABSOLUTE/PATH/TO/fleetloom/adapters/mcp-ts/dist/index.js"],
   "env": {
-    "FLEETLOOM_BIN": "/ABSOLUTE/PATH/TO/fleetloom/bin/fleetloom",
-    "FLEETLOOM_INVENTORY": "/ABSOLUTE/PATH/TO/fleetloom/servers.json"
+    "FLEETLOOM_BIN": "/opt/homebrew/bin/fleetloom",
+    "FLEETLOOM_INVENTORY": "/Users/YOU/.config/fleetloom/servers.json"
   }
 }
 ```
 
-Use absolute paths. Restart Cursor / reload MCP after editing.
+Notes:
 
-Packaged CLI users can create an inventory with `fleetloom init` (default `~/.config/fleetloom/servers.json`) and point `FLEETLOOM_INVENTORY` at that path.
+- Use **absolute** paths. Expand `YOU` and the MCP `dist/index.js` path for your machine.
+- Intel Mac Homebrew is often `/usr/local/bin/fleetloom`; Linuxbrew varies — prefer `$(brew --prefix)/bin/fleetloom`.
+- Manual installs commonly use `/usr/local/bin/fleetloom`.
+- Restart Cursor / reload MCP after editing.
 
 ### Environment
 
@@ -86,14 +105,24 @@ Packaged CLI users can create an inventory with `fleetloom init` (default `~/.co
 
 Each tool also accepts an optional `inventory` argument to override the path for one call.
 
+### Develop from a repo checkout
+
+If you are hacking on the CLI itself:
+
+```bash
+mkdir -p bin
+go build -o bin/fleetloom ./cmd/fleetloom
+# then set FLEETLOOM_BIN to that absolute path
+```
+
 ## Smoke test without Cursor
 
 ```bash
-export FLEETLOOM_BIN="$PWD/bin/fleetloom"
-export FLEETLOOM_INVENTORY="$PWD/servers.json"
-# From adapters/mcp-ts after build, or use tsx during dev:
+export FLEETLOOM_BIN="$(brew --prefix)/bin/fleetloom"   # or which fleetloom
+export FLEETLOOM_INVENTORY="$HOME/.config/fleetloom/servers.json"
+# From adapters/mcp-ts after build:
 node -e '
-import { loadConfig, runFleetloom } from "./adapters/mcp-ts/dist/cli.js";
+import { loadConfig, runFleetloom } from "./dist/cli.js";
 const cfg = loadConfig();
 console.log(JSON.stringify(await runFleetloom(cfg, ["list-servers"]), null, 2));
 '
@@ -102,7 +131,7 @@ console.log(JSON.stringify(await runFleetloom(cfg, ["list-servers"]), null, 2));
 Or exercise placement via the CLI the MCP uses under the hood:
 
 ```bash
-./bin/fleetloom place -i servers.json --json \
+fleetloom place -i ~/.config/fleetloom/servers.json --json \
   --name nextcloud --tag storage-heavy --tag memory-heavy \
   --min-ram-mb 4096 --min-disk-gb 50 --stateful
 ```
