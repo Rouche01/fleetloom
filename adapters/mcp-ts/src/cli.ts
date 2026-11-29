@@ -1,6 +1,6 @@
 import { spawn } from "node:child_process";
 import { mkdtemp, writeFile, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 
 export type FleetloomConfig = {
@@ -8,12 +8,22 @@ export type FleetloomConfig = {
   inventory: string;
 };
 
+/** Expand a leading ~/ to the user home directory (for MCP env / deeplinks). */
+export function expandUserPath(p: string): string {
+  if (p === "~") return homedir();
+  if (p.startsWith("~/") || p.startsWith("~\\")) {
+    return join(homedir(), p.slice(2));
+  }
+  return p;
+}
+
 export function loadConfig(): FleetloomConfig {
   return {
-    bin: process.env.FLEETLOOM_BIN?.trim() || "fleetloom",
-    inventory:
+    bin: expandUserPath(process.env.FLEETLOOM_BIN?.trim() || "fleetloom"),
+    inventory: expandUserPath(
       process.env.FLEETLOOM_INVENTORY?.trim() ||
-      join(process.cwd(), "servers.json"),
+        join(process.cwd(), "servers.json"),
+    ),
   };
 }
 

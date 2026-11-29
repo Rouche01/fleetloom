@@ -26,20 +26,21 @@ fleetloom init          # ~/.config/fleetloom/servers.json — edit your hosts
 fleetloom status        # needs working SSH to inventory hosts
 ```
 
-Cursor MCP (no clone):
+### Cursor MCP
 
-```json
-"fleetloom": {
-  "command": "npx",
-  "args": ["-y", "@fleetloom/mcp"],
-  "env": {
-    "FLEETLOOM_BIN": "/opt/homebrew/bin/fleetloom",
-    "FLEETLOOM_INVENTORY": "/Users/YOU/.config/fleetloom/servers.json"
-  }
-}
+1. Install the CLI (above) and ensure `fleetloom` is on your `PATH`
+2. Click **Add to Cursor**:
+
+[![Add to Cursor](https://cursor.com/deeplink/mcp-install-dark.svg)](https://cursor.com/en/install-mcp?name=fleetloom&config=eyJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsIkBmbGVldGxvb20vbWNwIl0sImVudiI6eyJGTEVFVExPT01fQklOIjoiZmxlZXRsb29tIiwiRkxFRVRMT09NX0lOVkVOVE9SWSI6In4vLmNvbmZpZy9mbGVldGxvb20vc2VydmVycy5qc29uIn19)
+
+Or paste this deeplink into your browser:
+
+```text
+cursor://anysphere.cursor-deeplink/mcp/install?name=fleetloom&config=eyJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsIkBmbGVldGxvb20vbWNwIl0sImVudiI6eyJGTEVFVExPT01fQklOIjoiZmxlZXRsb29tIiwiRkxFRVRMT09NX0lOVkVOVE9SWSI6In4vLmNvbmZpZy9mbGVldGxvb20vc2VydmVycy5qc29uIn19
 ```
 
-Details: [docs/mcp.md](docs/mcp.md).
+Manual JSON and more detail: [docs/mcp.md](docs/mcp.md).
+
 ## Quick start
 
 ```bash

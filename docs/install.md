@@ -74,20 +74,11 @@ Inventory field guide: [inventory.md](inventory.md).
 
 ## Cursor MCP (optional)
 
-No clone required. Install the CLI (above), then add to `~/.cursor/mcp.json`:
+No clone required. Install the CLI (above), then click:
 
-```json
-"fleetloom": {
-  "command": "npx",
-  "args": ["-y", "@fleetloom/mcp"],
-  "env": {
-    "FLEETLOOM_BIN": "/opt/homebrew/bin/fleetloom",
-    "FLEETLOOM_INVENTORY": "/Users/YOU/.config/fleetloom/servers.json"
-  }
-}
-```
+[![Add to Cursor](https://cursor.com/deeplink/mcp-install-dark.svg)](https://cursor.com/en/install-mcp?name=fleetloom&config=eyJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsIkBmbGVldGxvb20vbWNwIl0sImVudiI6eyJGTEVFVExPT01fQklOIjoiZmxlZXRsb29tIiwiRkxFRVRMT09NX0lOVkVOVE9SWSI6In4vLmNvbmZpZy9mbGVldGxvb20vc2VydmVycy5qc29uIn19)
 
-Use `$(brew --prefix)/bin/fleetloom` on your machine (often `/opt/homebrew/bin` on Apple Silicon, `/usr/local/bin` on Intel). Full setup: [mcp.md](mcp.md).
+Full setup / manual JSON: [mcp.md](mcp.md).
 
 ## Develop from source
 

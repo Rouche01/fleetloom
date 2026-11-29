@@ -2,7 +2,7 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
-import { loadConfig, placeService, runFleetloom } from "./cli.js";
+import { expandUserPath, loadConfig, placeService, runFleetloom } from "./cli.js";
 
 const TAGS = [
   "storage-heavy",
@@ -63,7 +63,7 @@ async function main() {
       try {
         const cfg = {
           ...config,
-          inventory: inventory?.trim() || config.inventory,
+          inventory: expandUserPath(inventory?.trim() || config.inventory),
         };
         const payload = await runFleetloom(cfg, ["status"]);
         return textResult(payload);
@@ -95,7 +95,7 @@ async function main() {
       try {
         const cfg = {
           ...config,
-          inventory: inventory?.trim() || config.inventory,
+          inventory: expandUserPath(inventory?.trim() || config.inventory),
         };
         const args = ["list-servers"];
         if (live) {
@@ -160,7 +160,7 @@ async function main() {
       try {
         const cfg = {
           ...config,
-          inventory: args.inventory?.trim() || config.inventory,
+          inventory: expandUserPath(args.inventory?.trim() || config.inventory),
         };
         const payload = await placeService(cfg, {
           name: args.name,

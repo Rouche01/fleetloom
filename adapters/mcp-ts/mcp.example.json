@@ -4,8 +4,8 @@
       "command": "npx",
       "args": ["-y", "@fleetloom/mcp"],
       "env": {
-        "FLEETLOOM_BIN": "/opt/homebrew/bin/fleetloom",
-        "FLEETLOOM_INVENTORY": "/Users/YOU/.config/fleetloom/servers.json"
+        "FLEETLOOM_BIN": "fleetloom",
+        "FLEETLOOM_INVENTORY": "~/.config/fleetloom/servers.json"
       }
     }
   }

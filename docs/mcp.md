@@ -53,17 +53,15 @@ fleetloom init   # ~/.config/fleetloom/servers.json — edit your hosts
 
 Or install from [GitHub Releases](https://github.com/Rouche01/fleetloom/releases) / `go install` and put `fleetloom` on your `PATH`. Full options: [install.md](install.md).
 
-Resolve the binary path for Cursor env:
+### 2. Add to Cursor (one click)
 
-```bash
-# Homebrew
-echo "$(brew --prefix)/bin/fleetloom"
+Ensure `fleetloom` is on your `PATH`, then click:
 
-# Manual / go install
-which fleetloom
-```
+[![Add to Cursor](https://cursor.com/deeplink/mcp-install-dark.svg)](https://cursor.com/en/install-mcp?name=fleetloom&config=eyJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsIkBmbGVldGxvb20vbWNwIl0sImVudiI6eyJGTEVFVExPT01fQklOIjoiZmxlZXRsb29tIiwiRkxFRVRMT09NX0lOVkVOVE9SWSI6In4vLmNvbmZpZy9mbGVldGxvb20vc2VydmVycy5qc29uIn19)
 
-### 2. Wire Cursor (`~/.cursor/mcp.json`)
+That installs an MCP entry using `npx -y @fleetloom/mcp`, `FLEETLOOM_BIN=fleetloom`, and `FLEETLOOM_INVENTORY=~/.config/fleetloom/servers.json` (`~` is expanded by the adapter).
+
+### 3. Or wire Cursor manually (`~/.cursor/mcp.json`)
 
 Merge an entry like [adapters/mcp-ts/mcp.example.json](../adapters/mcp-ts/mcp.example.json):
 
@@ -72,16 +70,15 @@ Merge an entry like [adapters/mcp-ts/mcp.example.json](../adapters/mcp-ts/mcp.ex
   "command": "npx",
   "args": ["-y", "@fleetloom/mcp"],
   "env": {
-    "FLEETLOOM_BIN": "/opt/homebrew/bin/fleetloom",
-    "FLEETLOOM_INVENTORY": "/Users/YOU/.config/fleetloom/servers.json"
+    "FLEETLOOM_BIN": "fleetloom",
+    "FLEETLOOM_INVENTORY": "~/.config/fleetloom/servers.json"
   }
 }
 ```
 
 Notes:
 
-- Expand `YOU` and use your real brew prefix (`$(brew --prefix)/bin/fleetloom`).
-- Intel Mac Homebrew is often `/usr/local/bin/fleetloom`.
+- Prefer `fleetloom` on `PATH` after Homebrew; or set `FLEETLOOM_BIN` to `$(brew --prefix)/bin/fleetloom`.
 - Restart Cursor / reload MCP after editing.
 
 ### Environment
