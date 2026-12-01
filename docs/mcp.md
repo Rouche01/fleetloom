@@ -17,6 +17,8 @@ project/chat → Cursor LLM → place_service(WorkloadRequest)
 | `fleet_status` | `fleetloom status --json` | Fleet health summary + host facts |
 | `list_servers` | `fleetloom list-servers --json` | Configured hosts (optional `--live`) |
 | `fleet_doctor` | `fleetloom doctor --json` | Inventory/SSH/tools/Docker diagnostics |
+| `fleet_headroom` | `fleetloom headroom --json` | Usable capacity above constraints + next-server sizing |
+| `suggest_rebalance` | `fleetloom rebalance --json` | One advisory move to relieve pressure |
 | `place_service` | `fleetloom place --request-file … --json` | Placement from structured infra requirements |
 | `place_workloads` | `fleetloom place --plan … --json` | Sequential what-if multi-workload plan |
 | `explain_host` | `fleetloom host <id> --json` | Deep-dive one host |

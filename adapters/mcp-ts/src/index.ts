@@ -356,6 +356,60 @@ async function main() {
   );
 
   server.registerTool(
+    "fleet_headroom",
+    {
+      description:
+        "Report usable capacity above configured constraints per host and tag profile, plus next-server sizing when profiles are saturated.",
+      inputSchema: {
+        inventory: z.string().optional(),
+      },
+    },
+    async ({ inventory }) => {
+      try {
+        const cfg = {
+          ...config,
+          inventory: resolveInventory(config.inventory, inventory),
+        };
+        const payload = await runFleetloom(cfg, ["headroom"]);
+        return textResult(payload);
+      } catch (err) {
+        return errorResult(err);
+      }
+    },
+  );
+
+  server.registerTool(
+    "suggest_rebalance",
+    {
+      description:
+        "Suggest one read-only container move that best relieves pressure on a stressed host. Never executes changes.",
+      inputSchema: {
+        includeStateful: z
+          .boolean()
+          .optional()
+          .describe("Allow suggesting moves of likely-stateful services"),
+        inventory: z.string().optional(),
+      },
+    },
+    async ({ includeStateful, inventory }) => {
+      try {
+        const cfg = {
+          ...config,
+          inventory: resolveInventory(config.inventory, inventory),
+        };
+        const args = ["rebalance"];
+        if (includeStateful) {
+          args.push("--include-stateful");
+        }
+        const payload = await runFleetloom(cfg, args);
+        return textResult(payload);
+      } catch (err) {
+        return errorResult(err);
+      }
+    },
+  );
+
+  server.registerTool(
     "explain_host",
     {
       description:

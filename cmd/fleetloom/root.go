@@ -57,6 +57,8 @@ func newRootCmd() *cobra.Command {
 	root.AddCommand(newFindCmd())
 	root.AddCommand(newCompareCmd())
 	root.AddCommand(newInventoryCmd())
+	root.AddCommand(newHeadroomCmd())
+	root.AddCommand(newRebalanceCmd())
 	root.AddCommand(newDoctorCmd())
 	root.AddCommand(newPlaceCmd())
 	root.AddCommand(newListServersCmd())

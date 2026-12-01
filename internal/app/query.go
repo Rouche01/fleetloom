@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/Rouche01/fleetloom/internal/advise"
 	"github.com/Rouche01/fleetloom/internal/analyze"
 	"github.com/Rouche01/fleetloom/internal/inventory"
 	"github.com/Rouche01/fleetloom/internal/model"
@@ -60,7 +61,7 @@ func (a *App) Host(ctx context.Context, serverID string) (*model.HostDetail, err
 		Notes:         server.Notes,
 		Constraints:   constraintsMap(server.Constraints),
 		Facts:         facts,
-		Headroom:      computeHeadroom(facts, server.Constraints),
+		Headroom:      advise.HostHeadroom(facts, server.Constraints),
 		Drift:         driftAll,
 		ComposeGroups: groupByCompose(facts.Containers),
 	}
@@ -212,7 +213,7 @@ func (a *App) Compare(ctx context.Context, ids []string) (*model.CompareResult, 
 			MemoryAvailMB:  facts.MemoryAvailMB,
 			DiskFreeGB:     facts.DiskFreeGB,
 			ContainerCount: len(facts.Containers),
-			Headroom:       computeHeadroom(facts, server.Constraints),
+			Headroom:       advise.HostHeadroom(facts, server.Constraints),
 			ActiveStacks:   activeStacks(facts.Containers),
 		})
 	}
@@ -264,27 +265,6 @@ func toListings(resolved []inventory.ResolvedServer) []model.ServerListing {
 		})
 	}
 	return out
-}
-
-func computeHeadroom(facts model.HostFacts, c inventory.ResourceConstraints) model.HostHeadroom {
-	h := model.HostHeadroom{LoadPerCore: facts.LoadPerCore()}
-	if c.MinMemoryFreeMb != nil {
-		h.MinMemoryFreeMB = int64(*c.MinMemoryFreeMb)
-	}
-	if c.MinDiskFreeGb != nil {
-		h.MinDiskFreeGB = *c.MinDiskFreeGb
-	}
-	if c.MaxCpuLoadPerCore != nil {
-		h.MaxCpuLoadPerCore = *c.MaxCpuLoadPerCore
-	}
-	if c.MaxDiskUsedPercent != nil {
-		h.MaxDiskUsedPercent = *c.MaxDiskUsedPercent
-	}
-	if facts.Reachable {
-		h.MemoryAboveMinMB = facts.MemoryAvailMB - h.MinMemoryFreeMB
-		h.DiskAboveMinGB = facts.DiskFreeGB - h.MinDiskFreeGB
-	}
-	return h
 }
 
 func constraintsMap(c inventory.ResourceConstraints) map[string]float64 {

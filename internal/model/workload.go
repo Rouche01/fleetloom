@@ -211,3 +211,68 @@ type InventoryViewHost struct {
 	Enabled          bool     `json:"enabled"`
 	Notes            string   `json:"notes,omitempty"`
 }
+
+// HostHeadroomRow is one host line in a fleet headroom report.
+type HostHeadroomRow struct {
+	ServerID        string       `json:"serverId"`
+	Name            string       `json:"name"`
+	Tags            []string     `json:"tags,omitempty"`
+	Reachable       bool         `json:"reachable"`
+	MemoryAvailMB   int64        `json:"memoryAvailMb,omitempty"`
+	DiskFreeGB      float64      `json:"diskFreeGb,omitempty"`
+	CPUCores        int          `json:"cpuCores,omitempty"`
+	Headroom        HostHeadroom `json:"headroom"`
+	UnderPressure   bool         `json:"underPressure,omitempty"`
+	PressureReasons []string     `json:"pressureReasons,omitempty"`
+}
+
+// TagProfileHeadroom aggregates usable headroom for hosts sharing a tag.
+type TagProfileHeadroom struct {
+	Tag                   string  `json:"tag"`
+	HostCount             int     `json:"hostCount"`
+	TotalMemoryAboveMinMB int64   `json:"totalMemoryAboveMinMb"`
+	TotalDiskAboveMinGB   float64 `json:"totalDiskAboveMinGb"`
+	MinMemoryAboveMinMB   int64   `json:"minMemoryAboveMinMb"`
+	MinDiskAboveMinGB     float64 `json:"minDiskAboveMinGb"`
+	Saturated             bool    `json:"saturated"`
+}
+
+// NextServerAdvice is concrete sizing guidance when the fleet is tight.
+type NextServerAdvice struct {
+	Needed            bool     `json:"needed"`
+	SaturatedProfiles []string `json:"saturatedProfiles,omitempty"`
+	SuggestedTags     []string `json:"suggestedTags,omitempty"`
+	MinMemoryMB       int64    `json:"minMemoryMb,omitempty"`
+	MinDiskGB         float64  `json:"minDiskGb,omitempty"`
+	MinCPUCores       int      `json:"minCpuCores,omitempty"`
+	Reason            string   `json:"reason,omitempty"`
+}
+
+// HeadroomReport is the fleetloom headroom / fleet_headroom payload.
+type HeadroomReport struct {
+	Summary    string               `json:"summary"`
+	Hosts      []HostHeadroomRow    `json:"hosts"`
+	Profiles   []TagProfileHeadroom `json:"profiles,omitempty"`
+	NextServer *NextServerAdvice    `json:"nextServer,omitempty"`
+}
+
+// RebalanceSuggestion is one advisory container move.
+type RebalanceSuggestion struct {
+	ContainerName  string  `json:"containerName"`
+	ContainerID    string  `json:"containerId,omitempty"`
+	FromServerID   string  `json:"fromServerId"`
+	FromHostName   string  `json:"fromHostName"`
+	ToServerID     string  `json:"toServerId"`
+	ToHostName     string  `json:"toHostName"`
+	Stateful       bool    `json:"stateful,omitempty"`
+	PressureRelief float64 `json:"pressureRelief"`
+	Reason         string  `json:"reason"`
+}
+
+// RebalanceResult is the fleetloom rebalance / suggest_rebalance payload.
+type RebalanceResult struct {
+	Summary              string               `json:"summary"`
+	StressedHosts        []string             `json:"stressedHosts,omitempty"`
+	Suggestion           *RebalanceSuggestion `json:"suggestion,omitempty"`
+	CandidatesConsidered int                  `json:"candidatesConsidered"`
+}
