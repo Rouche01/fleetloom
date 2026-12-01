@@ -84,6 +84,7 @@ type HostFacts struct {
 	MemoryAvailMB     int64               `json:"memoryAvailMb,omitempty"`
 	SwapTotalMB       int64               `json:"swapTotalMb,omitempty"`
 	SwapUsedMB        int64               `json:"swapUsedMb,omitempty"`
+	MemoryPSI         *PSIMemoryFacts     `json:"memoryPsi,omitempty"`
 	DiskTotalGB       float64             `json:"diskTotalGb,omitempty"`
 	DiskFreeGB        float64             `json:"diskFreeGb,omitempty"`
 	DiskUsedPercent   float64             `json:"diskUsedPercent,omitempty"`
@@ -100,6 +101,16 @@ type HostFacts struct {
 	TailscaleServe    bool                `json:"tailscaleServe,omitempty"`
 	CollectedAt       time.Time           `json:"collectedAt"`
 	CollectionErrors  []string            `json:"collectionErrors,omitempty"`
+}
+
+// PSIMemoryFacts holds /proc/pressure/memory averages when the kernel exposes PSI.
+type PSIMemoryFacts struct {
+	SomeAvg10  float64 `json:"someAvg10,omitempty"`
+	SomeAvg60  float64 `json:"someAvg60,omitempty"`
+	SomeAvg300 float64 `json:"someAvg300,omitempty"`
+	FullAvg10  float64 `json:"fullAvg10,omitempty"`
+	FullAvg60  float64 `json:"fullAvg60,omitempty"`
+	FullAvg300 float64 `json:"fullAvg300,omitempty"`
 }
 
 // FleetSnapshot is one parallel poll across the inventory.
@@ -125,8 +136,10 @@ func (h HostFacts) SwapUsedPercent() float64 {
 	return 100 * float64(h.SwapUsedMB) / float64(h.SwapTotalMB)
 }
 
-// HighSwapPressure is true when swap is meaningfully in use.
-func (h HostFacts) HighSwapPressure() bool {
+// SwapOccupied is true when swap holds a meaningful number of pages.
+// This is informational: stale cold pages after reclaim are common and
+// do not by themselves mean active memory pressure.
+func (h HostFacts) SwapOccupied() bool {
 	if h.SwapTotalMB <= 0 {
 		return false
 	}
@@ -134,4 +147,43 @@ func (h HostFacts) HighSwapPressure() bool {
 		return true
 	}
 	return h.SwapUsedPercent() >= 25
+}
+
+// AbsoluteMemoryPressureFloorMB is the hard MemAvailable floor used when
+// inventory constraints are absent or already satisfied.
+const AbsoluteMemoryPressureFloorMB int64 = 1024
+
+// PSI "some" averages are percent of time tasks stalled; treat ≥5% as elevated.
+const (
+	psiSomeElevated = 5.0
+)
+
+// MemoryPSIElevated is true when /proc/pressure/memory shows recent stalls.
+func (h HostFacts) MemoryPSIElevated() bool {
+	psi := h.MemoryPSI
+	if psi == nil {
+		return false
+	}
+	if psi.SomeAvg10 >= psiSomeElevated || psi.SomeAvg60 >= psiSomeElevated {
+		return true
+	}
+	return psi.FullAvg10 > 0 || psi.FullAvg60 > 0
+}
+
+// LowMemoryAvailable is true when MemAvailable is known and below the absolute floor.
+func (h HostFacts) LowMemoryAvailable() bool {
+	return h.MemoryAvailMB > 0 && h.MemoryAvailMB < AbsoluteMemoryPressureFloorMB
+}
+
+// MemoryPressureActive is true for reclaim/refault-style pressure (low available
+// memory and/or elevated memory PSI). Swap occupancy alone is not enough.
+func (h HostFacts) MemoryPressureActive() bool {
+	return h.LowMemoryAvailable() || h.MemoryPSIElevated()
+}
+
+// HighSwapPressure is deprecated: historically true for swap occupancy alone.
+// Prefer SwapOccupied (informational) or MemoryPressureActive (real pressure).
+// Kept as an alias of MemoryPressureActive so older call sites stop false-positiving.
+func (h HostFacts) HighSwapPressure() bool {
+	return h.MemoryPressureActive()
 }

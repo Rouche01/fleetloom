@@ -8,6 +8,39 @@ import (
 	"github.com/Rouche01/fleetloom/internal/summarize"
 )
 
+func TestFleetSummaryStaleSwapNotUnderPressure(t *testing.T) {
+	t.Parallel()
+
+	summary := summarize.Fleet(model.FleetSnapshot{
+		Hosts: []model.HostFacts{
+			{
+				ServerID:        "home-thinkpad",
+				Name:            "home-thinkpad",
+				Reachable:       true,
+				CPUCores:        8,
+				Load1:           0.3,
+				MemoryAvailMB:   4800,
+				DiskUsedPercent: 35,
+				SwapTotalMB:     8192,
+				SwapUsedMB:      718,
+				MemoryPSI: &model.PSIMemoryFacts{
+					SomeAvg10: 0, SomeAvg60: 0, SomeAvg300: 0,
+					FullAvg10: 0, FullAvg60: 0, FullAvg300: 0,
+				},
+			},
+		},
+	})
+	if strings.Contains(summary, "is under pressure") {
+		t.Fatalf("stale swap must not mark under pressure: %q", summary)
+	}
+	if !strings.Contains(summary, "swap occupied (informational)") {
+		t.Fatalf("expected informational swap note in %q", summary)
+	}
+	if strings.Contains(summary, "significant swap") {
+		t.Fatalf("old significant-swap wording should be gone: %q", summary)
+	}
+}
+
 func TestFleetSummaryHealthy(t *testing.T) {
 	t.Parallel()
 

@@ -17,6 +17,7 @@ const (
 	markerUptimeSec         = "__FLEETLOOM_UPTIME_SEC__"
 	markerNproc             = "__FLEETLOOM_NPROC__"
 	markerFree              = "__FLEETLOOM_FREE__"
+	markerMemoryPSI         = "__FLEETLOOM_MEMORY_PSI__"
 	markerDF                = "__FLEETLOOM_DF__"
 	markerReboot            = "__FLEETLOOM_REBOOT__"
 	markerFailedUnits       = "__FLEETLOOM_FAILED_UNITS__"
@@ -86,6 +87,14 @@ func ParseRemoteOutput(server inventory.ResolvedServer, raw string, collectedAt 
 		}
 	} else {
 		facts.CollectionErrors = append(facts.CollectionErrors, "free: missing")
+	}
+
+	if v := strings.TrimSpace(sections[markerMemoryPSI]); v != "" {
+		if psi, err := parseMemoryPSI(v); err != nil {
+			facts.CollectionErrors = append(facts.CollectionErrors, "memory_psi: "+err.Error())
+		} else {
+			facts.MemoryPSI = psi
+		}
 	}
 
 	if v := strings.TrimSpace(sections[markerUptimeSec]); v != "" {
@@ -191,6 +200,7 @@ func splitSections(raw string) map[string]string {
 		markerUptimeSec,
 		markerNproc,
 		markerFree,
+		markerMemoryPSI,
 		markerDF,
 		markerReboot,
 		markerFailedUnits,
@@ -281,6 +291,51 @@ func parseUptime(raw string) (float64, float64, float64, error) {
 		return 0, 0, 0, err
 	}
 	return load1, load5, load15, nil
+}
+
+func parseMemoryPSI(raw string) (*model.PSIMemoryFacts, error) {
+	psi := &model.PSIMemoryFacts{}
+	saw := false
+	scanner := bufio.NewScanner(strings.NewReader(raw))
+	for scanner.Scan() {
+		line := strings.TrimSpace(scanner.Text())
+		if line == "" {
+			continue
+		}
+		fields := strings.Fields(line)
+		if len(fields) < 2 {
+			continue
+		}
+		kind := strings.ToLower(fields[0])
+		avgs := map[string]float64{}
+		for _, field := range fields[1:] {
+			key, val, ok := strings.Cut(field, "=")
+			if !ok {
+				continue
+			}
+			f, err := strconv.ParseFloat(val, 64)
+			if err != nil {
+				return nil, fmt.Errorf("psi %s %s: %w", kind, key, err)
+			}
+			avgs[key] = f
+		}
+		switch kind {
+		case "some":
+			psi.SomeAvg10 = avgs["avg10"]
+			psi.SomeAvg60 = avgs["avg60"]
+			psi.SomeAvg300 = avgs["avg300"]
+			saw = true
+		case "full":
+			psi.FullAvg10 = avgs["avg10"]
+			psi.FullAvg60 = avgs["avg60"]
+			psi.FullAvg300 = avgs["avg300"]
+			saw = true
+		}
+	}
+	if !saw {
+		return nil, fmt.Errorf("no some/full lines found")
+	}
+	return psi, nil
 }
 
 func parseFree(raw string, facts *model.HostFacts) error {

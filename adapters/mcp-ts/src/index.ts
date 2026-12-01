@@ -476,7 +476,7 @@ async function main() {
     "explain_host",
     {
       description:
-        "Deep-dive one host: mounts, swap, containers by Compose project, expected-service drift, usable headroom, and constraints.",
+        "Deep-dive one host: mounts, swap, memory PSI, containers by Compose project, expected-service drift, usable headroom, and constraints.",
       inputSchema: {
         serverId: z.string().min(1).describe("Inventory server id"),
         inventory: z.string().optional(),

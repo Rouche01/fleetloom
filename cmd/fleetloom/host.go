@@ -45,6 +45,10 @@ func writeHost(out io.Writer, detail *model.HostDetail) error {
 		fmt.Fprintf(w, "Capacity: memAvail=%dMiB diskFree=%.1fGiB load1=%.2f cores=%d swap=%d/%dMiB\n",
 			detail.Facts.MemoryAvailMB, detail.Facts.DiskFreeGB, detail.Facts.Load1, detail.Facts.CPUCores,
 			detail.Facts.SwapUsedMB, detail.Facts.SwapTotalMB)
+		if psi := detail.Facts.MemoryPSI; psi != nil {
+			fmt.Fprintf(w, "Memory PSI: some.avg10=%.2f avg60=%.2f  full.avg10=%.2f avg60=%.2f\n",
+				psi.SomeAvg10, psi.SomeAvg60, psi.FullAvg10, psi.FullAvg60)
+		}
 		fmt.Fprintf(w, "Headroom: mem %+dMiB above floor, disk %+.1fGiB above floor\n",
 			detail.Headroom.MemoryAboveMinMB, detail.Headroom.DiskAboveMinGB)
 		if len(detail.Facts.Mounts) > 0 {

@@ -7,6 +7,26 @@ import (
 	"github.com/Rouche01/fleetloom/internal/model"
 )
 
+// hostPressureSignals mirrors the active-pressure side of advise.UnderPressure
+// without inventory constraints: MemAvailable floor, memory PSI, disk, and load.
+// Swap occupancy alone is informational and does not mark a host under pressure.
+func hostPressureSignals(h model.HostFacts) (underPressure bool, swapOccupied bool) {
+	if !h.Reachable {
+		return false, false
+	}
+	swapOccupied = h.SwapOccupied()
+	if h.LowMemoryAvailable() || h.MemoryPSIElevated() {
+		underPressure = true
+	}
+	if h.DiskUsedPercent >= 85 {
+		underPressure = true
+	}
+	if h.CPUCores > 0 && h.LoadPerCore() >= 0.85 {
+		underPressure = true
+	}
+	return underPressure, swapOccupied
+}
+
 // Fleet builds a short plain-English fleet health summary.
 func Fleet(snap model.FleetSnapshot) string {
 	if len(snap.Hosts) == 0 {
@@ -24,18 +44,8 @@ func Fleet(snap model.FleetSnapshot) string {
 			unreachable = append(unreachable, label)
 			continue
 		}
-		underPressure := false
-		if h.MemoryAvailMB > 0 && h.MemoryAvailMB < 1024 {
-			underPressure = true
-		}
-		if h.DiskUsedPercent >= 85 {
-			underPressure = true
-		}
-		if h.CPUCores > 0 && h.LoadPerCore() >= 0.85 {
-			underPressure = true
-		}
-		if h.HighSwapPressure() {
-			underPressure = true
+		underPressure, swapOccupied := hostPressureSignals(h)
+		if swapOccupied {
 			swapHosts = append(swapHosts, label)
 		}
 		if underPressure {
@@ -78,9 +88,9 @@ func Fleet(snap model.FleetSnapshot) string {
 		parts = append(parts, fmt.Sprintf("%s is the heaviest running service (%.1f%% CPU)", heaviestName, heaviestCPU))
 	}
 	if len(swapHosts) == 1 {
-		parts = append(parts, fmt.Sprintf("%s is using significant swap", swapHosts[0]))
+		parts = append(parts, fmt.Sprintf("%s has swap occupied (informational)", swapHosts[0]))
 	} else if len(swapHosts) > 1 {
-		parts = append(parts, fmt.Sprintf("%s are using significant swap", joinNames(swapHosts)))
+		parts = append(parts, fmt.Sprintf("%s have swap occupied (informational)", joinNames(swapHosts)))
 	}
 	if len(rebootHosts) == 1 {
 		parts = append(parts, fmt.Sprintf("%s needs a reboot", rebootHosts[0]))

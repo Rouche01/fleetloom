@@ -10,6 +10,63 @@ import (
 
 func ptrFloat(v float64) *float64 { return &v }
 
+func TestUnderPressureIgnoresStaleSwapWhenHealthy(t *testing.T) {
+	t.Parallel()
+
+	facts := model.HostFacts{
+		ServerID:        "home-thinkpad",
+		Name:            "home-thinkpad",
+		Reachable:       true,
+		CPUCores:        8,
+		Load1:           0.4,
+		MemoryAvailMB:   4800,
+		DiskFreeGB:      80,
+		DiskUsedPercent: 40,
+		SwapTotalMB:     8192,
+		SwapUsedMB:      718,
+		MemoryPSI: &model.PSIMemoryFacts{
+			SomeAvg10: 0, SomeAvg60: 0, SomeAvg300: 0,
+			FullAvg10: 0, FullAvg60: 0, FullAvg300: 0,
+		},
+	}
+	c := inventory.ResourceConstraints{
+		MinMemoryFreeMb: ptrFloat(1024),
+		MinDiskFreeGb:   ptrFloat(10),
+	}
+	ok, reasons := advise.UnderPressure(facts, c)
+	if ok {
+		t.Fatalf("stale swap with healthy MemAvailable must not be under pressure; reasons=%v", reasons)
+	}
+}
+
+func TestUnderPressureFromElevatedMemoryPSI(t *testing.T) {
+	t.Parallel()
+
+	facts := model.HostFacts{
+		ServerID:        "hot",
+		Name:            "Hot",
+		Reachable:       true,
+		CPUCores:        4,
+		Load1:           0.2,
+		MemoryAvailMB:   6000,
+		DiskFreeGB:      100,
+		DiskUsedPercent: 20,
+		SwapTotalMB:     2048,
+		SwapUsedMB:      0,
+		MemoryPSI: &model.PSIMemoryFacts{
+			SomeAvg10: 9.5,
+			SomeAvg60: 6.0,
+		},
+	}
+	ok, reasons := advise.UnderPressure(facts, inventory.ResourceConstraints{})
+	if !ok {
+		t.Fatal("elevated memory PSI must mark under pressure")
+	}
+	if len(reasons) == 0 {
+		t.Fatal("expected PSI reason")
+	}
+}
+
 func TestBuildHeadroomReportNextServer(t *testing.T) {
 	t.Parallel()
 

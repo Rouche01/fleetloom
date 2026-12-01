@@ -42,14 +42,21 @@ func HostHeadroom(facts model.HostFacts, c inventory.ResourceConstraints) model.
 }
 
 // UnderPressure reports whether a host is past safe capacity signals.
+// Swap occupancy alone is not treated as pressure when MemAvailable is healthy
+// and memory PSI is quiet (stale cold pages after reclaim are common).
 func UnderPressure(facts model.HostFacts, c inventory.ResourceConstraints) (bool, []string) {
 	if !facts.Reachable {
 		return false, nil
 	}
 	var reasons []string
 	h := HostHeadroom(facts, c)
-	if h.MemoryAboveMinMB < 0 || (facts.MemoryAvailMB > 0 && facts.MemoryAvailMB < 1024) {
+	if h.MemoryAboveMinMB < 0 || facts.LowMemoryAvailable() {
 		reasons = append(reasons, fmt.Sprintf("memory headroom %d MiB", h.MemoryAboveMinMB))
+	}
+	if facts.MemoryPSIElevated() {
+		psi := facts.MemoryPSI
+		reasons = append(reasons, fmt.Sprintf(
+			"memory PSI some.avg10=%.2f full.avg10=%.2f", psi.SomeAvg10, psi.FullAvg10))
 	}
 	if h.DiskAboveMinGB < 0 || facts.DiskUsedPercent >= 85 {
 		reasons = append(reasons, fmt.Sprintf("disk headroom %.1f GiB (used %.0f%%)", h.DiskAboveMinGB, facts.DiskUsedPercent))
@@ -62,9 +69,6 @@ func UnderPressure(facts model.HostFacts, c inventory.ResourceConstraints) (bool
 		if facts.LoadPerCore() >= maxLoad {
 			reasons = append(reasons, fmt.Sprintf("load/core %.2f", facts.LoadPerCore()))
 		}
-	}
-	if facts.HighSwapPressure() {
-		reasons = append(reasons, fmt.Sprintf("swap %d/%d MiB", facts.SwapUsedMB, facts.SwapTotalMB))
 	}
 	return len(reasons) > 0, reasons
 }

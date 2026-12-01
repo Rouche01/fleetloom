@@ -13,6 +13,8 @@ printf '%s\n' '__FLEETLOOM_NPROC__'
 nproc 2>/dev/null
 printf '%s\n' '__FLEETLOOM_FREE__'
 free -b 2>/dev/null
+printf '%s\n' '__FLEETLOOM_MEMORY_PSI__'
+cat /proc/pressure/memory 2>/dev/null
 printf '%s\n' '__FLEETLOOM_DF__'
 df -P -x tmpfs -x devtmpfs -x overlay -x squashfs 2>/dev/null
 printf '%s\n' '__FLEETLOOM_REBOOT__'

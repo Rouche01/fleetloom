@@ -50,6 +50,12 @@ func TestParseRemoteOutputOK(t *testing.T) {
 	if facts.MemoryAvailMB != wantAvail {
 		t.Fatalf("memoryAvailMb = %d, want %d", facts.MemoryAvailMB, wantAvail)
 	}
+	if facts.MemoryPSI == nil {
+		t.Fatal("expected memory PSI")
+	}
+	if facts.MemoryPSI.SomeAvg10 != 0 || facts.MemoryPSI.FullAvg10 != 0 {
+		t.Fatalf("memoryPSI = %#v", facts.MemoryPSI)
+	}
 	if facts.DiskUsedPercent != 53 {
 		t.Fatalf("diskUsedPercent = %v, want 53", facts.DiskUsedPercent)
 	}

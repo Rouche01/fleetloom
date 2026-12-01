@@ -301,10 +301,19 @@ func scoreOne(req model.WorkloadRequest, server inventory.ResolvedServer, facts 
 		c.Cons = append(c.Cons, fmt.Sprintf("already hosts %d memory-sensitive service(s)", heavyCount))
 	}
 
-	if facts.HighSwapPressure() {
+	if facts.MemoryPressureActive() {
 		score -= 15
-		add("swap", -15, fmt.Sprintf("%d/%d MiB swap used", facts.SwapUsedMB, facts.SwapTotalMB))
-		c.Cons = append(c.Cons, fmt.Sprintf("swap pressure (%d/%d MiB used)", facts.SwapUsedMB, facts.SwapTotalMB))
+		add("memory-pressure", -15, "active memory pressure")
+		if facts.MemoryPSIElevated() {
+			c.Cons = append(c.Cons, fmt.Sprintf(
+				"memory PSI elevated (some.avg10=%.2f)", facts.MemoryPSI.SomeAvg10))
+		} else {
+			c.Cons = append(c.Cons, fmt.Sprintf("low memory available (%d MiB)", facts.MemoryAvailMB))
+		}
+	} else if facts.SwapOccupied() {
+		score -= 5
+		add("swap", -5, fmt.Sprintf("%d/%d MiB swap occupied", facts.SwapUsedMB, facts.SwapTotalMB))
+		c.Cons = append(c.Cons, fmt.Sprintf("swap occupied (%d/%d MiB; not active pressure)", facts.SwapUsedMB, facts.SwapTotalMB))
 	}
 	if facts.RebootRequired {
 		score -= 5
