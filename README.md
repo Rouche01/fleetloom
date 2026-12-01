@@ -2,6 +2,8 @@
 
 Plain-English fleet awareness for SSH-reachable servers.
 
+**Website:** [fleetloom.theemate.com](https://fleetloom.theemate.com)
+
 Fleetloom polls your hosts, summarizes health in human language, and recommends where to place new services — or whether you need another machine.
 
 **Requirements:** hosts you can reach with local `ssh`, ideally running Docker (for container inventory/stats). **Tailscale is optional** — great for access + `discover`, but not required for `status` / `place`.
@@ -14,7 +16,7 @@ Fleetloom polls your hosts, summarizes health in human language, and recommends 
 
 ## Status
 
-Go core + CLI + Cursor MCP (`@fleetloom/mcp` on npm) are in place. Packaging: GitHub Releases, Homebrew, and npx. See [docs/install.md](docs/install.md), [docs/mcp.md](docs/mcp.md), and [`.cursor/plans/go-first_fleetloom_03423d2a.plan.md`](.cursor/plans/go-first_fleetloom_03423d2a.plan.md).
+Go core + CLI + Cursor MCP (`@fleetloom/mcp` on npm) are in place. Packaging: GitHub Releases, Homebrew, and npx. Site: [fleetloom.theemate.com](https://fleetloom.theemate.com). See [docs/install.md](docs/install.md), [docs/mcp.md](docs/mcp.md), and [`.cursor/plans/go-first_fleetloom_03423d2a.plan.md`](.cursor/plans/go-first_fleetloom_03423d2a.plan.md).
 
 ## Install
 

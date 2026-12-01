@@ -1,0 +1,49 @@
+name: deploy-site
+
+# Deploys the Cloudflare Workers static site (fleetloom-web → fleetloom.theemate.com).
+#
+# One-time secrets (repo → Settings → Secrets and variables → Actions):
+#   CLOUDFLARE_API_TOKEN   — token with Workers Scripts Edit (+ Workers Routes Edit if needed)
+#   CLOUDFLARE_ACCOUNT_ID  — Cloudflare account ID (Workers overview / account home)
+#
+# Create the token at: https://dash.cloudflare.com/profile/api-tokens
+# Prefer the "Edit Cloudflare Workers" template, scoped to this account.
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "site/**"
+      - "brand/logo/**"
+      - ".github/workflows/deploy-site.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: site
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: site/package-lock.json
+
+      - name: Install
+        run: npm ci
+
+      - name: Deploy
+        run: npm run deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
