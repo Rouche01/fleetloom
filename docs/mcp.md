@@ -17,6 +17,7 @@ project/chat → Cursor LLM → place_service(WorkloadRequest)
 | `fleet_status` | `fleetloom status --json` | Fleet health summary + host facts |
 | `list_servers` | `fleetloom list-servers --json` | Configured hosts (optional `--live`) |
 | `fleet_doctor` | `fleetloom doctor --json` | Inventory/SSH/tools/Docker diagnostics |
+| `fleet_maintenance` | `fleetloom maintenance --json` | Pending reboot/kernel/failed units/needrestart (read-only) |
 | `fleet_headroom` | `fleetloom headroom --json` | Usable capacity above constraints + next-server sizing |
 | `suggest_rebalance` | `fleetloom rebalance --json` | One advisory move to relieve pressure |
 | `place_service` | `fleetloom place --request-file … --json` | Placement from structured infra requirements |
@@ -40,6 +41,7 @@ Use these so Cursor translates chat intent into Fleetloom tool calls **without i
 | Prompt | Use when |
 | --- | --- |
 | `fleet_health_review` | “How’s my fleet?” / pressure & drift review |
+| `fleet_maintenance_review` | “What maintenance is pending?” / reboot & units |
 | `placement_check` | “Where should I deploy X?” → `place_service` |
 | `capacity_planning` | Headroom / compare hosts for planning |
 | (follow-up) | After placement: `advise_deploy` for proxy/stack/memory checklist |
@@ -48,6 +50,7 @@ Use these so Cursor translates chat intent into Fleetloom tool calls **without i
 
 Ask Cursor things like:
 
+- “What maintenance is pending on my fleet?” / “Does home-thinkpad need a reboot?”
 - “Where should I put a stateful Postgres that needs 2 GiB RAM and shouldn’t sit next to Nextcloud?”
 - “Place this Compose stack (`./docker-compose.yml`) on the fleet.”
 - “Use the `jellyfin` preset and forbid `internal-only` hosts.”
@@ -148,6 +151,8 @@ fleetloom place -i ~/.config/fleetloom/servers.json --json \
   --min-ram-mb 4096 --min-disk-gb 50 --stateful
 
 fleetloom host sovg-1 --json
+fleetloom maintenance --json
+fleetloom maintenance --server home-thinkpad --format table
 fleetloom find nextcloud --json
 fleetloom compare sovg-1 home-thinkpad --format table
 ```

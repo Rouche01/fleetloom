@@ -41,6 +41,30 @@ func TestFleetSummaryStaleSwapNotUnderPressure(t *testing.T) {
 	}
 }
 
+func TestMaintenanceSummaryNeedsReboot(t *testing.T) {
+	t.Parallel()
+
+	summary := summarize.Maintenance([]model.HostMaintenanceRow{
+		{
+			ServerID:       "home-thinkpad",
+			Name:           "home-thinkpad",
+			Reachable:      true,
+			RebootRequired: true,
+			Actions: []model.MaintenanceAction{
+				{Kind: model.MaintenanceActionReboot, Priority: model.MaintenancePriorityRecommended},
+			},
+		},
+		{
+			ServerID:  "sovg-1",
+			Name:      "Sovg-1",
+			Reachable: true,
+		},
+	})
+	if !strings.Contains(strings.ToLower(summary), "home-thinkpad needs a reboot") {
+		t.Fatalf("summary = %q", summary)
+	}
+}
+
 func TestFleetSummaryHealthy(t *testing.T) {
 	t.Parallel()
 

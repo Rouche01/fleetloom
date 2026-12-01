@@ -19,6 +19,12 @@ Filesystem     1024-blocks      Used Available Capacity Mounted on
 /dev/sdb1        209715200  52428800 146800640      27% /mnt/data
 __FLEETLOOM_REBOOT__
 no
+__FLEETLOOM_REBOOT_PKGS__
+__FLEETLOOM_KERNEL__
+6.8.0-40-generic
+__FLEETLOOM_KERNEL_LATEST__
+6.8.0-40-generic
+__FLEETLOOM_NEEDRESTART__
 __FLEETLOOM_FAILED_UNITS__
 __FLEETLOOM_PORTS__
 LISTEN 0      128          0.0.0.0:22         0.0.0.0:*

@@ -195,6 +195,7 @@ Allowed values:
 - **Live Docker facts**: collected each poll (`docker ps` / `docker stats`). Drive status summaries and current CPU/mem pressure.
 - **Memory pressure vs swap**: “under pressure” uses MemAvailable floors and recent `/proc/pressure/memory` PSI (`some`/`full` **avg10** with floors). Swap occupancy alone (cold pages left after reclaim) is informational only.
 - **Disk / load hardening**: high disk used% only counts with scarce free GiB; CPU pressure prefers sustained **load5**/core so brief load1 spikes do not flag the host.
+- **Maintenance vs capacity**: use `fleetloom maintenance` / `fleet_maintenance` for reboot packages, kernel drift, failed units, and needrestart hints. Keep `status`/`headroom` for live fitness — do not treat stale swap as reboot-required.
 
 Keep `expectedServices` short and human-meaningful (`nextcloud`, `vaultwarden`), not every sidecar container.
 

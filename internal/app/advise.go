@@ -9,6 +9,7 @@ import (
 	"github.com/Rouche01/fleetloom/internal/inventory"
 	"github.com/Rouche01/fleetloom/internal/model"
 	"github.com/Rouche01/fleetloom/internal/place"
+	"github.com/Rouche01/fleetloom/internal/summarize"
 )
 
 // Headroom polls the fleet and reports usable capacity above constraints.
@@ -36,6 +37,28 @@ func (a *App) Rebalance(ctx context.Context, includeStateful bool) (*model.Rebal
 		PlaceOpts:       place.OptionsFromInventory(inv),
 	})
 	return &result, nil
+}
+
+// Maintenance polls the fleet and reports pending reboot/kernel/unit/restart work.
+// Optional serverID limits the report to one inventory host.
+func (a *App) Maintenance(ctx context.Context, serverID string) (*model.MaintenanceReport, error) {
+	inv, err := a.loadInventory()
+	if err != nil {
+		return nil, err
+	}
+	servers := inventory.ResolveEnabledServers(inv)
+	serverID = strings.TrimSpace(serverID)
+	if serverID != "" {
+		server, ok := inventory.FindServer(inv, serverID)
+		if !ok {
+			return nil, fmt.Errorf("unknown server id %q", serverID)
+		}
+		servers = []inventory.ResolvedServer{server}
+	}
+	snap := a.collector().CollectFleet(ctx, servers)
+	report := advise.BuildMaintenanceReport(servers, snap)
+	report.Summary = summarize.Maintenance(report.Hosts)
+	return &report, nil
 }
 
 // AdviseDeploy polls the fleet and returns a host-grounded deployment brief.

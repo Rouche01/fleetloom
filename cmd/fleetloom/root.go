@@ -61,6 +61,7 @@ func newRootCmd() *cobra.Command {
 	root.AddCommand(newRebalanceCmd())
 	root.AddCommand(newAdviseDeployCmd())
 	root.AddCommand(newDoctorCmd())
+	root.AddCommand(newMaintenanceCmd())
 	root.AddCommand(newPlaceCmd())
 	root.AddCommand(newListServersCmd())
 	root.AddCommand(newDiscoverCmd())

@@ -20,6 +20,10 @@ const (
 	markerMemoryPSI         = "__FLEETLOOM_MEMORY_PSI__"
 	markerDF                = "__FLEETLOOM_DF__"
 	markerReboot            = "__FLEETLOOM_REBOOT__"
+	markerRebootPkgs        = "__FLEETLOOM_REBOOT_PKGS__"
+	markerKernel            = "__FLEETLOOM_KERNEL__"
+	markerKernelLatest      = "__FLEETLOOM_KERNEL_LATEST__"
+	markerNeedrestart       = "__FLEETLOOM_NEEDRESTART__"
 	markerFailedUnits       = "__FLEETLOOM_FAILED_UNITS__"
 	markerPorts             = "__FLEETLOOM_PORTS__"
 	markerGPU               = "__FLEETLOOM_GPU__"
@@ -119,6 +123,25 @@ func ParseRemoteOutput(server inventory.ResolvedServer, raw string, collectedAt 
 		facts.RebootRequired = strings.EqualFold(firstLine(v), "yes")
 	}
 
+	if v := strings.TrimSpace(sections[markerRebootPkgs]); v != "" {
+		facts.RebootPackages = parseLineList(v)
+	}
+
+	if v := strings.TrimSpace(sections[markerKernel]); v != "" {
+		facts.KernelRunning = firstLine(v)
+	}
+	if v := strings.TrimSpace(sections[markerKernelLatest]); v != "" {
+		facts.KernelInstalledLatest = firstLine(v)
+	}
+	if facts.KernelRunning != "" && facts.KernelInstalledLatest != "" &&
+		facts.KernelRunning != facts.KernelInstalledLatest {
+		facts.KernelUpdatePending = true
+	}
+
+	if v := strings.TrimSpace(sections[markerNeedrestart]); v != "" {
+		facts.ServiceRestartsSuggested = parseNeedrestartServices(v)
+	}
+
 	if v := strings.TrimSpace(sections[markerFailedUnits]); v != "" {
 		facts.FailedUnits = parseFailedUnits(v)
 	}
@@ -203,6 +226,10 @@ func splitSections(raw string) map[string]string {
 		markerMemoryPSI,
 		markerDF,
 		markerReboot,
+		markerRebootPkgs,
+		markerKernel,
+		markerKernelLatest,
+		markerNeedrestart,
 		markerFailedUnits,
 		markerPorts,
 		markerGPU,
@@ -504,6 +531,53 @@ func parseFailedUnits(raw string) []string {
 			continue
 		}
 		out = append(out, fields[0])
+	}
+	return out
+}
+
+func parseLineList(raw string) []string {
+	var out []string
+	seen := map[string]struct{}{}
+	scanner := bufio.NewScanner(strings.NewReader(raw))
+	for scanner.Scan() {
+		line := strings.TrimSpace(scanner.Text())
+		if line == "" {
+			continue
+		}
+		if _, ok := seen[line]; ok {
+			continue
+		}
+		seen[line] = struct{}{}
+		out = append(out, line)
+	}
+	return out
+}
+
+func parseNeedrestartServices(raw string) []string {
+	var out []string
+	seen := map[string]struct{}{}
+	scanner := bufio.NewScanner(strings.NewReader(raw))
+	for scanner.Scan() {
+		line := strings.TrimSpace(scanner.Text())
+		if line == "" {
+			continue
+		}
+		key, val, ok := strings.Cut(line, ":")
+		if !ok {
+			continue
+		}
+		if !strings.EqualFold(strings.TrimSpace(key), "NEEDRESTART-SVC") {
+			continue
+		}
+		svc := strings.TrimSpace(val)
+		if svc == "" {
+			continue
+		}
+		if _, exists := seen[svc]; exists {
+			continue
+		}
+		seen[svc] = struct{}{}
+		out = append(out, svc)
 	}
 	return out
 }

@@ -56,6 +56,12 @@ func TestParseRemoteOutputOK(t *testing.T) {
 	if facts.MemoryPSI.SomeAvg10 != 0 || facts.MemoryPSI.FullAvg10 != 0 {
 		t.Fatalf("memoryPSI = %#v", facts.MemoryPSI)
 	}
+	if facts.KernelRunning != "6.8.0-40-generic" {
+		t.Fatalf("kernelRunning = %q", facts.KernelRunning)
+	}
+	if facts.KernelUpdatePending {
+		t.Fatal("expected no kernel update pending when running matches latest")
+	}
 	if facts.DiskUsedPercent != 53 {
 		t.Fatalf("diskUsedPercent = %v, want 53", facts.DiskUsedPercent)
 	}
@@ -125,6 +131,12 @@ func TestParseRemoteOutputNoDocker(t *testing.T) {
 	}
 	if len(facts.CollectionErrors) == 0 {
 		t.Fatal("expected docker collection error")
+	}
+	if !facts.KernelUpdatePending {
+		t.Fatal("expected kernel update pending when latest differs from running")
+	}
+	if len(facts.ServiceRestartsSuggested) != 1 || facts.ServiceRestartsSuggested[0] != "docker.service" {
+		t.Fatalf("serviceRestartsSuggested = %#v", facts.ServiceRestartsSuggested)
 	}
 }
 

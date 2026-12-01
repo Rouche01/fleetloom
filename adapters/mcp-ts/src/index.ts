@@ -247,6 +247,42 @@ async function main() {
   );
 
   server.registerTool(
+    "fleet_maintenance",
+    {
+      description:
+        "Report pending host maintenance: reboot-required packages, kernel running vs newest installed, failed systemd units, and optional needrestart service hints. Read-only — never reboots or restarts. Use when the user asks what maintenance is pending; do not conflate this with capacity/pressure.",
+      inputSchema: {
+        serverId: z
+          .string()
+          .optional()
+          .describe("Optional inventory server id to limit the report to one host"),
+        inventory: z
+          .string()
+          .optional()
+          .describe(
+            "Optional path to servers.json. Defaults to FLEETLOOM_INVENTORY or the Go CLI default (~/.config/fleetloom/servers.json).",
+          ),
+      },
+    },
+    async ({ serverId, inventory }) => {
+      try {
+        const cfg = {
+          ...config,
+          inventory: resolveInventory(config.inventory, inventory),
+        };
+        const args = ["maintenance"];
+        if (serverId?.trim()) {
+          args.push("--server", serverId.trim());
+        }
+        const payload = await runFleetloom(cfg, args);
+        return textResult(payload);
+      } catch (err) {
+        return errorResult(err);
+      }
+    },
+  );
+
+  server.registerTool(
     "place_service",
     {
       description:
@@ -607,7 +643,38 @@ async function main() {
 1) which hosts are healthy vs under pressure
 2) drift / unhealthy containers
 3) concrete follow-up checks
-Do not invent host capacity.`,
+Do not invent host capacity.
+For reboot/kernel/failed-unit maintenance, prefer fleet_maintenance instead of reinterpreting pressure.`,
+          },
+        },
+      ],
+    }),
+  );
+
+  server.registerPrompt(
+    "fleet_maintenance_review",
+    {
+      description:
+        "Review pending host maintenance (reboot, kernel drift, failed units, service restarts) using Fleetloom — not capacity/pressure.",
+      argsSchema: {
+        serverId: z
+          .string()
+          .optional()
+          .describe("Optional inventory server id to focus on one host"),
+      },
+    },
+    ({ serverId }) => ({
+      messages: [
+        {
+          role: "user",
+          content: {
+            type: "text",
+            text: `Use fleet_maintenance${serverId?.trim() ? ` with serverId=${serverId.trim()}` : ""} for facts.
+Summarize:
+1) which hosts need reboot / have kernel update pending
+2) failed systemd units
+3) optional needrestart service restarts
+Do not reboot or restart anything. Do not treat swap occupancy or capacity pressure as maintenance.`,
           },
         },
       ],

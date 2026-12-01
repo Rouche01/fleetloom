@@ -287,6 +287,45 @@ type RebalanceResult struct {
 	CandidatesConsidered int                  `json:"candidatesConsidered"`
 }
 
+// Maintenance action kinds and priorities (read-only advisory).
+const (
+	MaintenanceActionReboot          = "reboot"
+	MaintenanceActionRestartServices = "restart-services"
+	MaintenanceActionFixUnits        = "fix-units"
+
+	MaintenancePriorityRecommended = "recommended"
+	MaintenancePriorityOptional    = "optional"
+)
+
+// MaintenanceAction is one advisory maintenance step for a host.
+type MaintenanceAction struct {
+	Kind     string `json:"kind"`
+	Priority string `json:"priority"`
+	Reason   string `json:"reason"`
+}
+
+// HostMaintenanceRow is per-host maintenance state for fleetloom maintenance.
+type HostMaintenanceRow struct {
+	ServerID                 string              `json:"serverId"`
+	Name                     string              `json:"name"`
+	Reachable                bool                `json:"reachable"`
+	RebootRequired           bool                `json:"rebootRequired,omitempty"`
+	RebootPackages           []string            `json:"rebootPackages,omitempty"`
+	KernelRunning            string              `json:"kernelRunning,omitempty"`
+	KernelInstalledLatest    string              `json:"kernelInstalledLatest,omitempty"`
+	KernelUpdatePending      bool                `json:"kernelUpdatePending,omitempty"`
+	FailedUnits              []string            `json:"failedUnits,omitempty"`
+	ServiceRestartsSuggested []string            `json:"serviceRestartsSuggested,omitempty"`
+	UptimeSeconds            float64             `json:"uptimeSeconds,omitempty"`
+	Actions                  []MaintenanceAction `json:"actions,omitempty"`
+}
+
+// MaintenanceReport is the fleetloom maintenance / fleet_maintenance payload.
+type MaintenanceReport struct {
+	Summary string               `json:"summary"`
+	Hosts   []HostMaintenanceRow `json:"hosts"`
+}
+
 // ResolvedDeployTopology is host-grounded deploy conventions after profile overlay.
 type ResolvedDeployTopology struct {
 	Proxy            string            `json:"proxy,omitempty"`

@@ -83,7 +83,7 @@ Full field-by-field guide: [docs/inventory.md](docs/inventory.md).
 ## Interfaces
 
 - **CLI:** `fleetloom status`, `fleetloom place`, `fleetloom list-servers`, `discover`, `init` — install in [docs/install.md](docs/install.md)
-- **Cursor MCP:** `npx -y @fleetloom/mcp@0.2.0` → status/place/doctor/headroom/rebalance/advise-deploy and more — [docs/mcp.md](docs/mcp.md)
+- **Cursor MCP:** `npx -y @fleetloom/mcp@0.2.0` → status/place/doctor/maintenance/headroom/rebalance/advise-deploy and more — [docs/mcp.md](docs/mcp.md)
 
 ## Design principles
 

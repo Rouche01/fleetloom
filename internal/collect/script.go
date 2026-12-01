@@ -19,6 +19,16 @@ printf '%s\n' '__FLEETLOOM_DF__'
 df -P -x tmpfs -x devtmpfs -x overlay -x squashfs 2>/dev/null
 printf '%s\n' '__FLEETLOOM_REBOOT__'
 if [ -f /var/run/reboot-required ]; then echo yes; else echo no; fi
+printf '%s\n' '__FLEETLOOM_REBOOT_PKGS__'
+cat /var/run/reboot-required.pkgs 2>/dev/null
+printf '%s\n' '__FLEETLOOM_KERNEL__'
+uname -r 2>/dev/null
+printf '%s\n' '__FLEETLOOM_KERNEL_LATEST__'
+ls -1 /boot/vmlinuz-* 2>/dev/null | sed 's|.*/vmlinuz-||' | sort -V | tail -n 1
+printf '%s\n' '__FLEETLOOM_NEEDRESTART__'
+if command -v needrestart >/dev/null 2>&1; then
+  needrestart -b 2>/dev/null
+fi
 printf '%s\n' '__FLEETLOOM_FAILED_UNITS__'
 systemctl --failed --no-legend 2>/dev/null
 printf '%s\n' '__FLEETLOOM_PORTS__'
