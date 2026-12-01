@@ -194,15 +194,21 @@ func pressureScore(facts model.HostFacts, c inventory.ResourceConstraints) float
 	if h.DiskAboveMinGB < 0 {
 		score += -h.DiskAboveMinGB * 100 // rough GiB→score weight
 	}
-	if facts.DiskUsedPercent >= 85 {
+	if facts.HighDiskUtilization(h.MinDiskFreeGB) {
 		score += (facts.DiskUsedPercent - 85) * 20
 	}
 	maxLoad := 0.85
 	if c.MaxCpuLoadPerCore != nil && *c.MaxCpuLoadPerCore > 0 {
 		maxLoad = *c.MaxCpuLoadPerCore
 	}
-	if facts.CPUCores > 0 && facts.LoadPerCore() > maxLoad {
-		score += (facts.LoadPerCore() - maxLoad) * 500
+	if facts.CPUCores > 0 {
+		sustained := facts.Load5PerCore()
+		if facts.Load5 <= 0 {
+			sustained = facts.LoadPerCore()
+		}
+		if sustained > maxLoad {
+			score += (sustained - maxLoad) * 500
+		}
 	}
 	if facts.MemoryPSIElevated() {
 		score += 500

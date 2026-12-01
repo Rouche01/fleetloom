@@ -58,7 +58,7 @@ func UnderPressure(facts model.HostFacts, c inventory.ResourceConstraints) (bool
 		reasons = append(reasons, fmt.Sprintf(
 			"memory PSI some.avg10=%.2f full.avg10=%.2f", psi.SomeAvg10, psi.FullAvg10))
 	}
-	if h.DiskAboveMinGB < 0 || facts.DiskUsedPercent >= 85 {
+	if h.DiskAboveMinGB < 0 || facts.HighDiskUtilization(h.MinDiskFreeGB) {
 		reasons = append(reasons, fmt.Sprintf("disk headroom %.1f GiB (used %.0f%%)", h.DiskAboveMinGB, facts.DiskUsedPercent))
 	}
 	if facts.CPUCores > 0 {
@@ -66,8 +66,13 @@ func UnderPressure(facts model.HostFacts, c inventory.ResourceConstraints) (bool
 		if c.MaxCpuLoadPerCore != nil && *c.MaxCpuLoadPerCore > 0 {
 			maxLoad = *c.MaxCpuLoadPerCore
 		}
-		if facts.LoadPerCore() >= maxLoad {
-			reasons = append(reasons, fmt.Sprintf("load/core %.2f", facts.LoadPerCore()))
+		// Prefer sustained 5m load so a brief Load1 spike is not hard pressure.
+		sustained := facts.Load5PerCore()
+		if facts.Load5 <= 0 {
+			sustained = facts.LoadPerCore()
+		}
+		if sustained >= maxLoad {
+			reasons = append(reasons, fmt.Sprintf("load5/core %.2f", sustained))
 		}
 	}
 	return len(reasons) > 0, reasons

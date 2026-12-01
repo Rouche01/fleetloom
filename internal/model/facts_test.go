@@ -66,6 +66,32 @@ func TestMemoryPressureActiveFromElevatedPSI(t *testing.T) {
 	}
 }
 
+func TestMemoryPSIIgnoresTinyFullAndLaggingAvg60(t *testing.T) {
+	t.Parallel()
+
+	tinyFull := model.HostFacts{
+		Reachable:     true,
+		MemoryAvailMB: 8000,
+		MemoryPSI:     &model.PSIMemoryFacts{FullAvg10: 0.05},
+	}
+	if tinyFull.MemoryPSIElevated() {
+		t.Fatal("tiny full.avg10 must not count as elevated")
+	}
+
+	lagging60 := model.HostFacts{
+		Reachable:     true,
+		MemoryAvailMB: 8000,
+		MemoryPSI: &model.PSIMemoryFacts{
+			SomeAvg10: 0,
+			SomeAvg60: 8.0,
+			FullAvg60: 2.0,
+		},
+	}
+	if lagging60.MemoryPSIElevated() {
+		t.Fatal("avg60-only warmth after a recovered spike must not hard-flag pressure")
+	}
+}
+
 func TestMemoryPressureActiveFromFullPSI(t *testing.T) {
 	t.Parallel()
 
@@ -73,10 +99,24 @@ func TestMemoryPressureActiveFromFullPSI(t *testing.T) {
 		Reachable:     true,
 		MemoryAvailMB: 8000,
 		MemoryPSI: &model.PSIMemoryFacts{
-			FullAvg10: 0.5,
+			FullAvg10: 1.5,
 		},
 	}
 	if !h.MemoryPressureActive() {
-		t.Fatal("any full.avg10 > 0 must mark active memory pressure")
+		t.Fatal("full.avg10 at/above floor must mark active memory pressure")
+	}
+}
+
+func TestHighDiskUtilizationNeedsScarceFree(t *testing.T) {
+	t.Parallel()
+
+	roomy := model.HostFacts{DiskUsedPercent: 90, DiskFreeGB: 280}
+	if roomy.HighDiskUtilization(20) {
+		t.Fatal("high used% with hundreds of GiB free must not be disk pressure")
+	}
+
+	tight := model.HostFacts{DiskUsedPercent: 90, DiskFreeGB: 5}
+	if !tight.HighDiskUtilization(0) {
+		t.Fatal("high used% with scarce free must be disk pressure")
 	}
 }

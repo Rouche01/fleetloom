@@ -193,7 +193,8 @@ Allowed values:
 
 - **`expectedServices`**: your declared intent (“this box runs Nextcloud”). Helps scoring even if naming differs slightly.
 - **Live Docker facts**: collected each poll (`docker ps` / `docker stats`). Drive status summaries and current CPU/mem pressure.
-- **Memory pressure vs swap**: “under pressure” uses MemAvailable floors and `/proc/pressure/memory` PSI. Swap occupancy alone (cold pages left after reclaim) is informational only and does not by itself mark a host under pressure.
+- **Memory pressure vs swap**: “under pressure” uses MemAvailable floors and recent `/proc/pressure/memory` PSI (`some`/`full` **avg10** with floors). Swap occupancy alone (cold pages left after reclaim) is informational only.
+- **Disk / load hardening**: high disk used% only counts with scarce free GiB; CPU pressure prefers sustained **load5**/core so brief load1 spikes do not flag the host.
 
 Keep `expectedServices` short and human-meaningful (`nextcloud`, `vaultwarden`), not every sidecar container.
 

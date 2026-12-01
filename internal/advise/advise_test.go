@@ -48,6 +48,7 @@ func TestUnderPressureFromElevatedMemoryPSI(t *testing.T) {
 		Reachable:       true,
 		CPUCores:        4,
 		Load1:           0.2,
+		Load5:           0.2,
 		MemoryAvailMB:   6000,
 		DiskFreeGB:      100,
 		DiskUsedPercent: 20,
@@ -64,6 +65,44 @@ func TestUnderPressureFromElevatedMemoryPSI(t *testing.T) {
 	}
 	if len(reasons) == 0 {
 		t.Fatal("expected PSI reason")
+	}
+}
+
+func TestUnderPressureIgnoresHighDiskPercentWithAmpleFree(t *testing.T) {
+	t.Parallel()
+
+	facts := model.HostFacts{
+		Reachable:       true,
+		CPUCores:        4,
+		Load1:           0.2,
+		Load5:           0.2,
+		MemoryAvailMB:   8000,
+		DiskFreeGB:      280,
+		DiskUsedPercent: 86,
+	}
+	ok, reasons := advise.UnderPressure(facts, inventory.ResourceConstraints{
+		MinDiskFreeGb: ptrFloat(20),
+	})
+	if ok {
+		t.Fatalf("86%% used with 280 GiB free must not be under pressure; reasons=%v", reasons)
+	}
+}
+
+func TestUnderPressureIgnoresBriefLoad1Spike(t *testing.T) {
+	t.Parallel()
+
+	facts := model.HostFacts{
+		Reachable:       true,
+		CPUCores:        4,
+		Load1:           4.0, // 1.0 per core spike
+		Load5:           1.2, // 0.3 per core sustained
+		MemoryAvailMB:   8000,
+		DiskFreeGB:      100,
+		DiskUsedPercent: 40,
+	}
+	ok, reasons := advise.UnderPressure(facts, inventory.ResourceConstraints{})
+	if ok {
+		t.Fatalf("Load1 spike with calm Load5 must not be under pressure; reasons=%v", reasons)
 	}
 }
 

@@ -153,9 +153,16 @@ func (h HostFacts) SwapOccupied() bool {
 // inventory constraints are absent or already satisfied.
 const AbsoluteMemoryPressureFloorMB int64 = 1024
 
-// PSI "some" averages are percent of time tasks stalled; treat ≥5% as elevated.
+// AbsoluteDiskPressureFloorGB is used with high disk-used% so large volumes
+// with plenty of free space are not marked under pressure on percent alone.
+const AbsoluteDiskPressureFloorGB float64 = 10
+
+// PSI averages are percent of time tasks stalled. Hard pressure uses the
+// recent avg10 window only so a recovered spike (avg60 still warm) does not
+// keep the host flagged. Tiny full values are ignored as noise.
 const (
 	psiSomeElevated = 5.0
+	psiFullElevated = 1.0
 )
 
 // MemoryPSIElevated is true when /proc/pressure/memory shows recent stalls.
@@ -164,10 +171,31 @@ func (h HostFacts) MemoryPSIElevated() bool {
 	if psi == nil {
 		return false
 	}
-	if psi.SomeAvg10 >= psiSomeElevated || psi.SomeAvg60 >= psiSomeElevated {
+	if psi.SomeAvg10 >= psiSomeElevated {
 		return true
 	}
-	return psi.FullAvg10 > 0 || psi.FullAvg60 > 0
+	return psi.FullAvg10 >= psiFullElevated
+}
+
+// Load5PerCore returns 5-minute load divided by CPU cores when cores are known.
+func (h HostFacts) Load5PerCore() float64 {
+	if h.CPUCores <= 0 {
+		return h.Load5
+	}
+	return h.Load5 / float64(h.CPUCores)
+}
+
+// HighDiskUtilization is true when used% is high and free space is also scarce.
+// Percent alone is not enough (large disks often sit above 85% with ample GiB free).
+func (h HostFacts) HighDiskUtilization(minDiskFreeGB float64) bool {
+	if h.DiskUsedPercent < 85 {
+		return false
+	}
+	floor := AbsoluteDiskPressureFloorGB
+	if minDiskFreeGB > floor {
+		floor = minDiskFreeGB
+	}
+	return h.DiskFreeGB < floor
 }
 
 // LowMemoryAvailable is true when MemAvailable is known and below the absolute floor.
