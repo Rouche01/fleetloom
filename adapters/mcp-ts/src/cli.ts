@@ -27,13 +27,27 @@ export function loadConfig(): FleetloomConfig {
 }
 
 export type WorkloadRequest = {
-  name: string;
+  name?: string;
   tags?: string[];
+  requiredTags?: string[];
+  forbiddenTags?: string[];
+  antiAffinityServices?: string[];
   minMemoryFreeMb?: number;
   minDiskFreeGb?: number;
   maxLoadPerCore?: number;
+  minCpuCores?: number;
+  requiredPorts?: number[];
+  needsGpu?: boolean;
+  minVramMb?: number;
   stateful?: boolean;
   notes?: string;
+  preset?: string;
+};
+
+export type PlaceOptions = {
+  composePath?: string;
+  preset?: string;
+  explain?: boolean;
 };
 
 export async function runFleetloom(
@@ -65,16 +79,39 @@ export async function runFleetloom(
 export async function placeService(
   config: FleetloomConfig,
   request: WorkloadRequest,
+  options: PlaceOptions = {},
 ): Promise<unknown> {
   const dir = await mkdtemp(join(tmpdir(), "fleetloom-place-"));
   const requestPath = join(dir, "request.json");
   try {
     await writeFile(requestPath, JSON.stringify(request), "utf8");
-    return await runFleetloom(config, [
-      "place",
-      "--request-file",
-      requestPath,
-    ]);
+    const args = ["place", "--request-file", requestPath];
+    if (options.composePath?.trim()) {
+      args.push("--from-compose", expandUserPath(options.composePath.trim()));
+    }
+    if (options.preset?.trim()) {
+      args.push("--preset", options.preset.trim());
+    } else if (request.preset?.trim()) {
+      args.push("--preset", request.preset.trim());
+    }
+    if (options.explain) {
+      args.push("--explain");
+    }
+    return await runFleetloom(config, args);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+}
+
+export async function placeWorkloads(
+  config: FleetloomConfig,
+  workloads: WorkloadRequest[],
+): Promise<unknown> {
+  const dir = await mkdtemp(join(tmpdir(), "fleetloom-plan-"));
+  const planPath = join(dir, "plan.json");
+  try {
+    await writeFile(planPath, JSON.stringify({ workloads }), "utf8");
+    return await runFleetloom(config, ["place", "--plan", planPath]);
   } finally {
     await rm(dir, { recursive: true, force: true });
   }

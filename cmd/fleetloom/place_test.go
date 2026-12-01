@@ -9,16 +9,15 @@ import (
 func TestBuildWorkloadRequestFromFlags(t *testing.T) {
 	t.Parallel()
 
-	req, err := buildWorkloadRequest(
-		"batch-worker",
-		[]string{"cpu-heavy", "internal-only"},
-		2048,
-		20,
-		0.8,
-		true,
-		"nightly jobs",
-		"",
-	)
+	req, err := buildWorkloadRequest(placeBuildInput{
+		Name:           "batch-worker",
+		Tags:           []string{"cpu-heavy", "internal-only"},
+		MinRAMMB:       2048,
+		MinDiskGB:      20,
+		MaxLoadPerCore: 0.8,
+		Stateful:       true,
+		Notes:          "nightly jobs",
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -42,7 +41,11 @@ func TestBuildWorkloadRequestFromFileWithFlagOverride(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	req, err := buildWorkloadRequest("override", nil, 4096, 0, 0, false, "", path)
+	req, err := buildWorkloadRequest(placeBuildInput{
+		Name:        "override",
+		MinRAMMB:    4096,
+		RequestFile: path,
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -60,8 +63,61 @@ func TestBuildWorkloadRequestFromFileWithFlagOverride(t *testing.T) {
 func TestBuildWorkloadRequestRequiresName(t *testing.T) {
 	t.Parallel()
 
-	_, err := buildWorkloadRequest("", nil, 0, 0, 0, false, "", "")
+	_, err := buildWorkloadRequest(placeBuildInput{})
 	if err == nil {
 		t.Fatal("expected error")
+	}
+}
+
+func TestBuildWorkloadRequestPreset(t *testing.T) {
+	t.Parallel()
+
+	req, err := buildWorkloadRequest(placeBuildInput{
+		Name:   "db-main",
+		Preset: "postgres",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if req.Name != "db-main" {
+		t.Fatalf("name = %q", req.Name)
+	}
+	if !req.Stateful || req.MinMemoryFreeMB < 2048 {
+		t.Fatalf("preset fields missing: %#v", req)
+	}
+}
+
+func TestBuildWorkloadRequestFromCompose(t *testing.T) {
+	t.Parallel()
+
+	dir := t.TempDir()
+	path := filepath.Join(dir, "compose.yaml")
+	content := `
+services:
+  api:
+    image: ghcr.io/example/api:latest
+    mem_limit: 512m
+    ports:
+      - "8080:80"
+    volumes:
+      - data:/var/lib/api
+volumes:
+  data:
+`
+	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	req, err := buildWorkloadRequest(placeBuildInput{FromCompose: path})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if req.Name != "api" {
+		t.Fatalf("name = %q", req.Name)
+	}
+	if !req.Stateful {
+		t.Fatal("expected stateful from named volume")
+	}
+	if len(req.RequiredPorts) != 1 || req.RequiredPorts[0] != 8080 {
+		t.Fatalf("ports = %#v", req.RequiredPorts)
 	}
 }

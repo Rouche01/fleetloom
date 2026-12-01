@@ -40,6 +40,12 @@ func newStatusCmd() *cobra.Command {
 					fmt.Fprintf(out, "  - [%s] %s (%s): %s\n", d.Kind, d.Target, d.HostName, d.Detail)
 				}
 			}
+			if len(result.Policies) > 0 {
+				fmt.Fprintln(out, "Policies:")
+				for _, p := range result.Policies {
+					fmt.Fprintf(out, "  - [%s] %s (%s): %s\n", p.Kind, p.PolicyID, p.HostName, p.Detail)
+				}
+			}
 			return nil
 		},
 	}

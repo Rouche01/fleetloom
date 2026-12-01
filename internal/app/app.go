@@ -59,10 +59,12 @@ func (a *App) Status(ctx context.Context) (*model.FleetStatus, error) {
 	snap := a.collector().CollectFleet(ctx, servers)
 	drift := analyze.DetectDrift(*snap)
 	snap.Drift = drift
+	policies := analyze.AuditPolicies(servers, *snap, inv.Policies)
 	return &model.FleetStatus{
 		Summary:  summarize.Fleet(*snap),
 		Snapshot: *snap,
 		Drift:    drift,
+		Policies: policies,
 	}, nil
 }
 
@@ -77,9 +79,32 @@ func (a *App) Place(ctx context.Context, req model.WorkloadRequest) (*model.Plac
 	}
 	servers := inventory.ResolveEnabledServers(inv)
 	snap := a.collector().CollectFleet(ctx, servers)
-	decision := place.Score(req, servers, snap)
+	decision := place.Score(req, servers, snap, place.OptionsFromInventory(inv))
 	decision.Summary = summarize.Placement(decision)
 	return &decision, nil
+}
+
+// PlaceBatch sequentially places multiple workloads against a virtualized snapshot.
+func (a *App) PlaceBatch(ctx context.Context, reqs []model.WorkloadRequest) (*model.BatchPlacementResult, error) {
+	if len(reqs) == 0 {
+		return nil, fmt.Errorf("at least one workload is required")
+	}
+	for i, req := range reqs {
+		if strings.TrimSpace(req.Name) == "" {
+			return nil, fmt.Errorf("workload[%d]: name is required", i)
+		}
+	}
+	inv, err := a.loadInventory()
+	if err != nil {
+		return nil, err
+	}
+	servers := inventory.ResolveEnabledServers(inv)
+	snap := a.collector().CollectFleet(ctx, servers)
+	result := place.ScoreBatch(reqs, servers, snap, place.OptionsFromInventory(inv))
+	for i := range result.Steps {
+		result.Steps[i].Summary = summarize.Placement(result.Steps[i])
+	}
+	return &result, nil
 }
 
 // ListServers returns configured servers, optionally enriched with a live poll.

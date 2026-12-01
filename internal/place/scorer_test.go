@@ -15,9 +15,9 @@ func TestScorePrefersRoomierHost(t *testing.T) {
 
 	servers := []inventory.ResolvedServer{
 		{
-			ID:   "sovg-1",
-			Name: "Sovg-1",
-			Tags: []string{"public-apps", "storage-heavy"},
+			ID:               "sovg-1",
+			Name:             "Sovg-1",
+			Tags:             []string{"public-apps", "storage-heavy"},
 			ExpectedServices: []string{"nextcloud", "stirling-pdf"},
 			Constraints: inventory.ResourceConstraints{
 				MinMemoryFreeMb: ptrFloat(1024),
@@ -73,12 +73,15 @@ func TestScorePrefersRoomierHost(t *testing.T) {
 		Stateful:        false,
 	}
 
-	decision := place.Score(req, servers, snap)
+	decision := place.Score(req, servers, snap, place.Options{})
 	if decision.NeedsNewServer {
 		t.Fatal("expected a recommendation")
 	}
 	if decision.RecommendedServerID != "lab-cpu" {
 		t.Fatalf("recommended = %q, want lab-cpu; candidates=%#v", decision.RecommendedServerID, decision.Candidates)
+	}
+	if len(decision.Candidates[0].ScoreBreakdown) == 0 {
+		t.Fatal("expected score breakdown")
 	}
 }
 
@@ -114,7 +117,7 @@ func TestScoreNeedsNewServerWhenAllRejected(t *testing.T) {
 		MinMemoryFreeMB: 4096,
 		MinDiskFreeGB:   50,
 		Stateful:        true,
-	}, servers, snap)
+	}, servers, snap, place.Options{})
 
 	if !decision.NeedsNewServer {
 		t.Fatal("expected NeedsNewServer")
@@ -134,8 +137,60 @@ func TestScoreRejectsUnreachable(t *testing.T) {
 	snap := &model.FleetSnapshot{
 		Hosts: []model.HostFacts{{ServerID: "down", Name: "Down", Reachable: false}},
 	}
-	decision := place.Score(model.WorkloadRequest{Name: "app"}, servers, snap)
+	decision := place.Score(model.WorkloadRequest{Name: "app"}, servers, snap, place.Options{})
 	if decision.Candidates[0].Eligible {
 		t.Fatal("unreachable host should be ineligible")
+	}
+}
+
+func TestScoreRequiredAndForbiddenTags(t *testing.T) {
+	t.Parallel()
+
+	servers := []inventory.ResolvedServer{
+		{ID: "public", Name: "Public", Tags: []string{"public-apps"}},
+		{ID: "internal", Name: "Internal", Tags: []string{"internal-only"}},
+	}
+	snap := &model.FleetSnapshot{Hosts: []model.HostFacts{
+		{ServerID: "public", Name: "Public", Reachable: true, MemoryAvailMB: 8000, DiskFreeGB: 100, CPUCores: 4},
+		{ServerID: "internal", Name: "Internal", Reachable: true, MemoryAvailMB: 8000, DiskFreeGB: 100, CPUCores: 4},
+	}}
+
+	decision := place.Score(model.WorkloadRequest{
+		Name:          "web",
+		RequiredTags:  []string{"public-apps"},
+		ForbiddenTags: []string{"internal-only"},
+	}, servers, snap, place.Options{})
+	if decision.RecommendedServerID != "public" {
+		t.Fatalf("recommended = %q", decision.RecommendedServerID)
+	}
+	for _, c := range decision.Candidates {
+		if c.ServerID == "internal" && c.Eligible {
+			t.Fatal("internal should be rejected")
+		}
+	}
+}
+
+func TestScoreBatchAvoidsStacking(t *testing.T) {
+	t.Parallel()
+
+	servers := []inventory.ResolvedServer{
+		{ID: "only", Name: "Only", Constraints: inventory.ResourceConstraints{MinMemoryFreeMb: ptrFloat(512)}},
+	}
+	snap := &model.FleetSnapshot{Hosts: []model.HostFacts{
+		{ServerID: "only", Name: "Only", Reachable: true, MemoryAvailMB: 3000, DiskFreeGB: 40, CPUCores: 4},
+	}}
+	reqs := []model.WorkloadRequest{
+		{Name: "a", MinMemoryFreeMB: 2000},
+		{Name: "b", MinMemoryFreeMB: 2000},
+	}
+	plan := place.ScoreBatch(reqs, servers, snap, place.Options{})
+	if len(plan.Steps) != 2 {
+		t.Fatalf("steps = %d", len(plan.Steps))
+	}
+	if plan.Steps[0].RecommendedServerID != "only" {
+		t.Fatalf("step0 = %q", plan.Steps[0].RecommendedServerID)
+	}
+	if !plan.Steps[1].NeedsNewServer {
+		t.Fatal("expected second workload to need a new server after virtual subtraction")
 	}
 }

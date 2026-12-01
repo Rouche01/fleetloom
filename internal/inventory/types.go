@@ -1,5 +1,7 @@
 package inventory
 
+import "strings"
+
 // Well-known capability / role tags for placement and summaries.
 var KnownServerTags = map[string]struct{}{
 	"storage-heavy": {},
@@ -7,7 +9,14 @@ var KnownServerTags = map[string]struct{}{
 	"memory-heavy":  {},
 	"public-apps":   {},
 	"internal-only": {},
+	"gpu":           {},
 }
+
+// Policy rule types.
+const (
+	PolicyForbidHostTags = "forbid_host_tags"
+	PolicyAntiAffinity   = "anti_affinity"
+)
 
 // ResourceConstraints are headroom thresholds for the placement engine.
 // Nil pointer fields mean "unset" so defaults can merge cleanly.
@@ -42,15 +51,33 @@ type ServerConfig struct {
 
 // InventoryDefaults are fleet-wide SSH and constraint defaults.
 type InventoryDefaults struct {
-	SSHUser     string              `json:"sshUser,omitempty"`
-	SSHPort     *int                `json:"sshPort,omitempty"`
-	Constraints ResourceConstraints `json:"constraints,omitempty"`
+	SSHUser             string              `json:"sshUser,omitempty"`
+	SSHPort             *int                `json:"sshPort,omitempty"`
+	Constraints         ResourceConstraints `json:"constraints,omitempty"`
+	CustomTags          []string            `json:"customTags,omitempty"`
+	MemoryHeavyServices []string            `json:"memoryHeavyServices,omitempty"`
+}
+
+// PolicyRule is a declarative fleet placement / audit rule.
+//
+// Types:
+//   - forbid_host_tags: when a workload has any whenWorkloadTags (or always if empty),
+//     reject hosts that have any forbidHostTags.
+//   - anti_affinity: when a workload has any whenWorkloadTags (or always if empty),
+//     reject hosts already running any antiAffinityServices.
+type PolicyRule struct {
+	ID                   string   `json:"id,omitempty"`
+	Type                 string   `json:"type"`
+	WhenWorkloadTags     []string `json:"whenWorkloadTags,omitempty"`
+	ForbidHostTags       []string `json:"forbidHostTags,omitempty"`
+	AntiAffinityServices []string `json:"antiAffinityServices,omitempty"`
 }
 
 // Inventory is the versioned servers.json document.
 type Inventory struct {
 	Version  int                `json:"version"`
 	Defaults *InventoryDefaults `json:"defaults,omitempty"`
+	Policies []PolicyRule       `json:"policies,omitempty"`
 	Servers  []ServerConfig     `json:"servers"`
 }
 
@@ -65,4 +92,35 @@ type ResolvedServer struct {
 	Constraints      ResourceConstraints
 	Notes            string
 	Enabled          bool
+}
+
+// AllowedTags returns known tags plus any customTags from defaults.
+func (inv *Inventory) AllowedTags() map[string]struct{} {
+	out := make(map[string]struct{}, len(KnownServerTags)+4)
+	for k := range KnownServerTags {
+		out[k] = struct{}{}
+	}
+	if inv != nil && inv.Defaults != nil {
+		for _, t := range inv.Defaults.CustomTags {
+			t = strings.ToLower(strings.TrimSpace(t))
+			if t != "" {
+				out[t] = struct{}{}
+			}
+		}
+	}
+	return out
+}
+
+// MemoryHeavyServices returns configured overrides or nil for scorer defaults.
+func (inv *Inventory) MemoryHeavyServices() []string {
+	if inv == nil || inv.Defaults == nil || len(inv.Defaults.MemoryHeavyServices) == 0 {
+		return nil
+	}
+	out := make([]string, 0, len(inv.Defaults.MemoryHeavyServices))
+	for _, s := range inv.Defaults.MemoryHeavyServices {
+		if s = strings.TrimSpace(s); s != "" {
+			out = append(out, s)
+		}
+	}
+	return out
 }

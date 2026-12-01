@@ -4,11 +4,14 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"os"
 	"strings"
 
 	"github.com/Rouche01/fleetloom/internal/app"
+	"github.com/Rouche01/fleetloom/internal/compose"
 	"github.com/Rouche01/fleetloom/internal/model"
+	"github.com/Rouche01/fleetloom/internal/place"
 	"github.com/spf13/cobra"
 )
 
@@ -16,12 +19,23 @@ func newPlaceCmd() *cobra.Command {
 	var (
 		name           string
 		tags           []string
+		requiredTags   []string
+		forbiddenTags  []string
+		antiAffinity   []string
 		minRAMMB       int64
 		minDiskGB      float64
 		maxLoadPerCore float64
+		minCPUCores    int
+		requiredPorts  []int
+		needsGPU       bool
+		minVRAMMB      int64
 		stateful       bool
 		notes          string
 		requestFile    string
+		fromCompose    string
+		preset         string
+		explain        bool
+		planFile       string
 	)
 
 	cmd := &cobra.Command{
@@ -29,46 +43,67 @@ func newPlaceCmd() *cobra.Command {
 		Short: "Recommend a host for a workload",
 		Long: `Score enabled servers for a structured WorkloadRequest and recommend a host.
 
-Provide fields via flags, or pass a JSON request with --request-file.
+Provide fields via flags, --preset, --from-compose, and/or --request-file.
+Use --plan with a JSON array of WorkloadRequest objects for sequential what-if placement.
 Natural-language intent should be reduced to these fields first (for example by Cursor).`,
 		RunE: func(cmd *cobra.Command, args []string) error {
-			req, err := buildWorkloadRequest(name, tags, minRAMMB, minDiskGB, maxLoadPerCore, stateful, notes, requestFile)
+			a := app.NewWithCacheTTL(inventoryPath, cacheDuration())
+			out := cmd.OutOrStdout()
+
+			if planFile != "" {
+				reqs, err := loadPlanRequests(planFile)
+				if err != nil {
+					return err
+				}
+				result, err := a.PlaceBatch(context.Background(), reqs)
+				if err != nil {
+					return err
+				}
+				if jsonOutput {
+					return writeJSON(out, result)
+				}
+				writeHumanSummary(out, result.Summary)
+				for i, step := range result.Steps {
+					fmt.Fprintf(out, "Step %d: %s\n", i+1, step.Summary)
+					printCandidates(out, step, explain)
+				}
+				return nil
+			}
+
+			req, err := buildWorkloadRequest(placeBuildInput{
+				Name:           name,
+				Tags:           tags,
+				RequiredTags:   requiredTags,
+				ForbiddenTags:  forbiddenTags,
+				AntiAffinity:   antiAffinity,
+				MinRAMMB:       minRAMMB,
+				MinDiskGB:      minDiskGB,
+				MaxLoadPerCore: maxLoadPerCore,
+				MinCPUCores:    minCPUCores,
+				RequiredPorts:  requiredPorts,
+				NeedsGPU:       needsGPU,
+				MinVRAMMB:      minVRAMMB,
+				Stateful:       stateful,
+				Notes:          notes,
+				RequestFile:    requestFile,
+				FromCompose:    fromCompose,
+				Preset:         preset,
+			})
 			if err != nil {
 				return err
 			}
 
-			a := app.NewWithCacheTTL(inventoryPath, cacheDuration())
 			decision, err := a.Place(context.Background(), req)
 			if err != nil {
 				return err
 			}
 
-			out := cmd.OutOrStdout()
 			if jsonOutput {
 				return writeJSON(out, decision)
 			}
 
 			writeHumanSummary(out, decision.Summary)
-			for _, c := range decision.Candidates {
-				mark := " "
-				if c.ServerID == decision.RecommendedServerID {
-					mark = "*"
-				}
-				status := "eligible"
-				if !c.Eligible {
-					status = "rejected"
-				}
-				fmt.Fprintf(out, "  %s %s score=%.1f (%s)\n", mark, c.Name, c.Score, status)
-				for _, reason := range c.RejectReasons {
-					fmt.Fprintf(out, "      reject: %s\n", reason)
-				}
-				for _, pro := range c.Pros {
-					fmt.Fprintf(out, "      + %s\n", pro)
-				}
-				for _, con := range c.Cons {
-					fmt.Fprintf(out, "      - %s\n", con)
-				}
-			}
+			printCandidates(out, *decision, explain)
 			if decision.NeedsNewServer {
 				fmt.Fprintln(out, "  recommendation: add a new server")
 			}
@@ -76,31 +111,82 @@ Natural-language intent should be reduced to these fields first (for example by 
 		},
 	}
 
-	cmd.Flags().StringVar(&name, "name", "", "workload name (required unless --request-file sets it)")
+	cmd.Flags().StringVar(&name, "name", "", "workload name (required unless --request-file/--from-compose/--preset sets it)")
 	cmd.Flags().StringSliceVar(&tags, "tag", nil, "workload tag (repeatable), e.g. storage-heavy")
+	cmd.Flags().StringSliceVar(&requiredTags, "required-tag", nil, "hard-required host tag (repeatable)")
+	cmd.Flags().StringSliceVar(&forbiddenTags, "forbidden-tag", nil, "hard-forbidden host tag (repeatable)")
+	cmd.Flags().StringSliceVar(&antiAffinity, "anti-affinity", nil, "reject hosts already running this service (repeatable)")
 	cmd.Flags().Int64Var(&minRAMMB, "min-ram-mb", 0, "minimum available memory in MiB")
 	cmd.Flags().Float64Var(&minDiskGB, "min-disk-gb", 0, "minimum free disk in GiB")
 	cmd.Flags().Float64Var(&maxLoadPerCore, "max-load-per-core", 0, "maximum 1-minute load per CPU core")
+	cmd.Flags().IntVar(&minCPUCores, "min-cpu-cores", 0, "minimum host CPU cores")
+	cmd.Flags().IntSliceVar(&requiredPorts, "require-port", nil, "published/host port that must be free (repeatable)")
+	cmd.Flags().BoolVar(&needsGPU, "needs-gpu", false, "require a GPU-capable host")
+	cmd.Flags().Int64Var(&minVRAMMB, "min-vram-mb", 0, "minimum free GPU VRAM in MiB")
 	cmd.Flags().BoolVar(&stateful, "stateful", false, "prefer hosts with more memory headroom")
 	cmd.Flags().StringVar(&notes, "notes", "", "optional notes for the request")
 	cmd.Flags().StringVar(&requestFile, "request-file", "", "JSON file containing a WorkloadRequest")
+	cmd.Flags().StringVar(&fromCompose, "from-compose", "", "docker-compose.yml / compose.yaml to infer a WorkloadRequest")
+	cmd.Flags().StringVar(&preset, "preset", "", "workload preset ("+strings.Join(place.PresetNames(), ", ")+")")
+	cmd.Flags().BoolVar(&explain, "explain", false, "print auditable score breakdown factors")
+	cmd.Flags().StringVar(&planFile, "plan", "", "JSON array (or {workloads:[...]}) of WorkloadRequest for batch what-if placement")
 
 	return cmd
 }
 
-func buildWorkloadRequest(
-	name string,
-	tags []string,
-	minRAMMB int64,
-	minDiskGB float64,
-	maxLoadPerCore float64,
-	stateful bool,
-	notes string,
-	requestFile string,
-) (model.WorkloadRequest, error) {
+func printCandidates(out io.Writer, decision model.PlacementDecision, explain bool) {
+	for _, c := range decision.Candidates {
+		mark := " "
+		if c.ServerID == decision.RecommendedServerID {
+			mark = "*"
+		}
+		status := "eligible"
+		if !c.Eligible {
+			status = "rejected"
+		}
+		fmt.Fprintf(out, "  %s %s score=%.1f (%s)\n", mark, c.Name, c.Score, status)
+		for _, reason := range c.RejectReasons {
+			fmt.Fprintf(out, "      reject: %s\n", reason)
+		}
+		for _, pro := range c.Pros {
+			fmt.Fprintf(out, "      + %s\n", pro)
+		}
+		for _, con := range c.Cons {
+			fmt.Fprintf(out, "      - %s\n", con)
+		}
+		if explain {
+			for _, f := range c.ScoreBreakdown {
+				fmt.Fprintf(out, "      explain[%s]: %+.1f %s\n", f.Category, f.Delta, f.Reason)
+			}
+		}
+	}
+}
+
+type placeBuildInput struct {
+	Name           string
+	Tags           []string
+	RequiredTags   []string
+	ForbiddenTags  []string
+	AntiAffinity   []string
+	MinRAMMB       int64
+	MinDiskGB      float64
+	MaxLoadPerCore float64
+	MinCPUCores    int
+	RequiredPorts  []int
+	NeedsGPU       bool
+	MinVRAMMB      int64
+	Stateful       bool
+	Notes          string
+	RequestFile    string
+	FromCompose    string
+	Preset         string
+}
+
+func buildWorkloadRequest(in placeBuildInput) (model.WorkloadRequest, error) {
 	req := model.WorkloadRequest{}
-	if requestFile != "" {
-		raw, err := os.ReadFile(requestFile)
+
+	if in.RequestFile != "" {
+		raw, err := os.ReadFile(in.RequestFile)
 		if err != nil {
 			return req, fmt.Errorf("read request file: %w", err)
 		}
@@ -109,30 +195,70 @@ func buildWorkloadRequest(
 		}
 	}
 
-	if strings.TrimSpace(name) != "" {
-		req.Name = name
-	}
-	if len(tags) > 0 {
-		req.Tags = tags
-	}
-	if minRAMMB > 0 {
-		req.MinMemoryFreeMB = minRAMMB
-	}
-	if minDiskGB > 0 {
-		req.MinDiskFreeGB = minDiskGB
-	}
-	if maxLoadPerCore > 0 {
-		req.MaxLoadPerCore = maxLoadPerCore
-	}
-	if stateful {
-		req.Stateful = true
-	}
-	if strings.TrimSpace(notes) != "" {
-		req.Notes = notes
+	if in.FromCompose != "" {
+		composed, err := compose.LoadWorkloadRequest(in.FromCompose)
+		if err != nil {
+			return req, err
+		}
+		req = compose.MergeRequest(composed, req)
 	}
 
+	if strings.TrimSpace(in.Preset) != "" || strings.TrimSpace(req.Preset) != "" {
+		presetName := in.Preset
+		if presetName == "" {
+			presetName = req.Preset
+		}
+		var err error
+		req, err = place.ApplyPreset(req, presetName)
+		if err != nil {
+			return req, err
+		}
+	}
+
+	overlay := model.WorkloadRequest{
+		Name:                 in.Name,
+		Tags:                 in.Tags,
+		RequiredTags:         in.RequiredTags,
+		ForbiddenTags:        in.ForbiddenTags,
+		AntiAffinityServices: in.AntiAffinity,
+		MinMemoryFreeMB:      in.MinRAMMB,
+		MinDiskFreeGB:        in.MinDiskGB,
+		MaxLoadPerCore:       in.MaxLoadPerCore,
+		MinCPUCores:          in.MinCPUCores,
+		RequiredPorts:        in.RequiredPorts,
+		NeedsGPU:             in.NeedsGPU,
+		MinVRAMMB:            in.MinVRAMMB,
+		Stateful:             in.Stateful,
+		Notes:                in.Notes,
+	}
+	req = compose.MergeRequest(req, overlay)
+
 	if strings.TrimSpace(req.Name) == "" {
-		return req, fmt.Errorf("--name is required (or set name in --request-file)")
+		return req, fmt.Errorf("--name is required (or set name via --request-file/--from-compose/--preset)")
 	}
 	return req, nil
+}
+
+func loadPlanRequests(path string) ([]model.WorkloadRequest, error) {
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return nil, fmt.Errorf("read plan file: %w", err)
+	}
+	var arr []model.WorkloadRequest
+	if err := json.Unmarshal(raw, &arr); err == nil {
+		if len(arr) == 0 {
+			return nil, fmt.Errorf("plan file contains no workloads")
+		}
+		return arr, nil
+	}
+	var obj struct {
+		Workloads []model.WorkloadRequest `json:"workloads"`
+	}
+	if err := json.Unmarshal(raw, &obj); err != nil {
+		return nil, fmt.Errorf("parse plan file: expected JSON array or {\"workloads\":[...]}")
+	}
+	if len(obj.Workloads) == 0 {
+		return nil, fmt.Errorf("plan file contains no workloads")
+	}
+	return obj.Workloads, nil
 }

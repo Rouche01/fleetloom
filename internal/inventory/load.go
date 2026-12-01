@@ -26,6 +26,7 @@ func inventoryErrorf(format string, args ...any) error {
 type inventoryWire struct {
 	Version  int                `json:"version"`
 	Defaults *InventoryDefaults `json:"defaults,omitempty"`
+	Policies []PolicyRule       `json:"policies,omitempty"`
 	Servers  []serverWire       `json:"servers"`
 }
 
@@ -60,6 +61,7 @@ func Parse(raw []byte) (*Inventory, error) {
 	inv := &Inventory{
 		Version:  wire.Version,
 		Defaults: wire.Defaults,
+		Policies: append([]PolicyRule(nil), wire.Policies...),
 		Servers:  make([]ServerConfig, 0, len(wire.Servers)),
 	}
 	for _, w := range wire.Servers {

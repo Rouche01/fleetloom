@@ -20,10 +20,14 @@ func validate(inv *Inventory) error {
 			return err
 		}
 	}
+	if err := validatePolicies(inv.Policies); err != nil {
+		return err
+	}
 
+	allowed := inv.AllowedTags()
 	seen := make(map[string]struct{}, len(inv.Servers))
 	for i, server := range inv.Servers {
-		if err := validateServer(server, i); err != nil {
+		if err := validateServer(server, i, allowed); err != nil {
 			return err
 		}
 		key := strings.ToLower(server.ID)
@@ -44,10 +48,39 @@ func validateDefaults(d *InventoryDefaults) error {
 			return inventoryErrorf("invalid inventory: defaults.sshPort: must be between 1 and 65535")
 		}
 	}
+	for i, tag := range d.CustomTags {
+		if strings.TrimSpace(tag) == "" {
+			return inventoryErrorf("invalid inventory: defaults.customTags.%d: must not be empty", i)
+		}
+	}
+	for i, svc := range d.MemoryHeavyServices {
+		if strings.TrimSpace(svc) == "" {
+			return inventoryErrorf("invalid inventory: defaults.memoryHeavyServices.%d: must not be empty", i)
+		}
+	}
 	return validateConstraints(d.Constraints, "defaults.constraints")
 }
 
-func validateServer(server ServerConfig, index int) error {
+func validatePolicies(policies []PolicyRule) error {
+	for i, p := range policies {
+		prefix := fmt.Sprintf("policies.%d", i)
+		switch p.Type {
+		case PolicyForbidHostTags:
+			if len(p.ForbidHostTags) == 0 {
+				return inventoryErrorf("invalid inventory: %s.forbidHostTags: required for type %s", prefix, p.Type)
+			}
+		case PolicyAntiAffinity:
+			if len(p.AntiAffinityServices) == 0 {
+				return inventoryErrorf("invalid inventory: %s.antiAffinityServices: required for type %s", prefix, p.Type)
+			}
+		default:
+			return inventoryErrorf("invalid inventory: %s.type: unknown policy type %q", prefix, p.Type)
+		}
+	}
+	return nil
+}
+
+func validateServer(server ServerConfig, index int, allowed map[string]struct{}) error {
 	prefix := fmt.Sprintf("servers.%d", index)
 
 	if server.ID == "" || !serverIDPattern.MatchString(server.ID) {
@@ -72,7 +105,7 @@ func validateServer(server ServerConfig, index int) error {
 	}
 
 	for ti, tag := range server.Tags {
-		if _, ok := KnownServerTags[tag]; !ok {
+		if _, ok := allowed[tag]; !ok {
 			return inventoryErrorf("invalid inventory: %s.tags.%d: unknown tag %q", prefix, ti, tag)
 		}
 	}

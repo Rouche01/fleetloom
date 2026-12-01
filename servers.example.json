@@ -9,6 +9,14 @@
       "maxDiskUsedPercent": 85
     }
   },
+  "policies": [
+    {
+      "id": "no-public-on-internal",
+      "type": "forbid_host_tags",
+      "whenWorkloadTags": ["public-apps"],
+      "forbidHostTags": ["internal-only"]
+    }
+  ],
   "servers": [
     {
       "id": "sovg-1",
