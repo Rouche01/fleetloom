@@ -4,6 +4,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
 import {
+  adviseDeploy,
   expandUserPath,
   loadConfig,
   placeService,
@@ -410,6 +411,68 @@ async function main() {
   );
 
   server.registerTool(
+    "advise_deploy",
+    {
+      description:
+        "Host-grounded deployment brief for a workload: reverse-proxy/network conventions, stack path, memory guardrail, and pre-flight checklist. Read-only — does not deploy. Use after place_service or with serverId to pin a host. Write Compose/proxy files from this brief; never invent host topology.",
+      inputSchema: {
+        ...workloadFields,
+        serverId: z
+          .string()
+          .optional()
+          .describe("Pin advice to this inventory server id (skips placement)"),
+        inventory: z
+          .string()
+          .optional()
+          .describe(
+            "Optional path to servers.json. Defaults to FLEETLOOM_INVENTORY or the Go CLI default (~/.config/fleetloom/servers.json).",
+          ),
+      },
+    },
+    async (args) => {
+      try {
+        if (!args.name?.trim() && !args.composePath?.trim() && !args.preset?.trim()) {
+          return errorResult(
+            new Error("name, composePath, or preset is required"),
+          );
+        }
+        const cfg = {
+          ...config,
+          inventory: resolveInventory(config.inventory, args.inventory),
+        };
+        const payload = await adviseDeploy(
+          cfg,
+          {
+            name: args.name?.trim() || undefined,
+            tags: args.tags,
+            requiredTags: args.requiredTags,
+            forbiddenTags: args.forbiddenTags,
+            antiAffinityServices: args.antiAffinityServices,
+            minMemoryFreeMb: args.minMemoryFreeMb,
+            minDiskFreeGb: args.minDiskFreeGb,
+            maxLoadPerCore: args.maxLoadPerCore,
+            minCpuCores: args.minCpuCores,
+            requiredPorts: args.requiredPorts,
+            needsGpu: args.needsGpu,
+            minVramMb: args.minVramMb,
+            stateful: args.stateful,
+            notes: args.notes,
+            preset: args.preset,
+          },
+          {
+            composePath: args.composePath,
+            preset: args.preset,
+            host: args.serverId,
+          },
+        );
+        return textResult(payload);
+      } catch (err) {
+        return errorResult(err);
+      }
+    },
+  );
+
+  server.registerTool(
     "explain_host",
     {
       description:
@@ -572,7 +635,8 @@ Do not invent host capacity.`,
 
 Infer a structured WorkloadRequest (name, tags, requiredTags/forbiddenTags, antiAffinityServices, minMemoryFreeMb, minDiskFreeGb, stateful, requiredPorts, needsGpu as needed).
 Then call place_service with those fields. Optional: composePath or preset when appropriate.
-Never invent recommendedServerId — Fleetloom's Go scorer decides.`,
+After placement, call advise_deploy with the same workload (and recommended serverId) for networking/stack/memory checklist.
+Never invent recommendedServerId or host proxy topology — Fleetloom decides.`,
           },
         },
       ],
@@ -597,7 +661,7 @@ Never invent recommendedServerId — Fleetloom's Go scorer decides.`,
           role: "user",
           content: {
             type: "text",
-            text: `Do capacity planning with Fleetloom tools (fleet_status, compare_hosts, explain_host, find_service).
+            text: `Do capacity planning with Fleetloom tools (fleet_headroom, fleet_status, compare_hosts, explain_host, find_service).
 Focus: ${focus?.trim() || "general fleet headroom"}
 Report free RAM/disk above constraints, saturated hosts, and where a new workload could fit.
 Do not invent numbers — use tool results.`,

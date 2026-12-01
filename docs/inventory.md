@@ -153,9 +153,27 @@ Workload `place` flags (for example `--min-ram-mb`) are combined with these: the
 | `ssh.identityFile` | no | Optional key path. Prefer putting this in `~/.ssh/config` instead. |
 | `tags` | no | Role hints for placement scoring. See tag list below. |
 | `expectedServices` | no | Apps you expect on the host. Used for placement penalties/explanations (not a substitute for live `docker ps`). |
+| `storageMount` | no | Absolute path of the filesystem used for storage-heavy scoring (e.g. `/mnt/data`). Defaults to `/`. |
+| `deployProfile` | no | Optional pinned deploy conventions when auto-detect is ambiguous (`stacksDir`, `proxy`, `proxyNetwork`, `domainSuffix`, `notes`). |
 | `constraints` | no | Per-host overrides of `defaults.constraints`. |
 | `notes` | no | Free-form operator notes. Shown in list/detail style output. |
 | `enabled` | no | Default `true`. Set `false` to skip polling and placement for this host. |
+
+### `deployProfile`
+
+Used by `fleetloom advise-deploy` / MCP `advise_deploy` to ground Compose/proxy advice:
+
+```json
+"deployProfile": {
+  "stacksDir": "/opt/stacks",
+  "proxy": "caddy",
+  "proxyNetwork": "proxy",
+  "domainSuffix": "example.com",
+  "notes": "Caddyfile lives in /opt/stacks/caddy"
+}
+```
+
+When omitted, Fleetloom infers proxy kind/networks and Compose working directories from the live SSH poll.
 
 ## Tags
 

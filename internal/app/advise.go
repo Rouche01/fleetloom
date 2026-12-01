@@ -2,6 +2,8 @@ package app
 
 import (
 	"context"
+	"fmt"
+	"strings"
 
 	"github.com/Rouche01/fleetloom/internal/advise"
 	"github.com/Rouche01/fleetloom/internal/inventory"
@@ -34,4 +36,26 @@ func (a *App) Rebalance(ctx context.Context, includeStateful bool) (*model.Rebal
 		PlaceOpts:       place.OptionsFromInventory(inv),
 	})
 	return &result, nil
+}
+
+// AdviseDeploy polls the fleet and returns a host-grounded deployment brief.
+func (a *App) AdviseDeploy(ctx context.Context, req model.WorkloadRequest, hostID string) (*model.DeploymentBrief, error) {
+	if strings.TrimSpace(req.Name) == "" {
+		return nil, fmt.Errorf("workload name is required")
+	}
+	inv, err := a.loadInventory()
+	if err != nil {
+		return nil, err
+	}
+	servers := inventory.ResolveEnabledServers(inv)
+	snap := a.collector().CollectFleet(ctx, servers)
+	brief, err := advise.BuildDeploymentBrief(servers, snap, advise.DeployOptions{
+		HostID:    hostID,
+		Request:   req,
+		PlaceOpts: place.OptionsFromInventory(inv),
+	})
+	if err != nil {
+		return nil, err
+	}
+	return &brief, nil
 }

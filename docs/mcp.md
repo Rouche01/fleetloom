@@ -21,6 +21,7 @@ project/chat → Cursor LLM → place_service(WorkloadRequest)
 | `suggest_rebalance` | `fleetloom rebalance --json` | One advisory move to relieve pressure |
 | `place_service` | `fleetloom place --request-file … --json` | Placement from structured infra requirements |
 | `place_workloads` | `fleetloom place --plan … --json` | Sequential what-if multi-workload plan |
+| `advise_deploy` | `fleetloom advise-deploy --json` | Host-grounded deploy brief (proxy/network/stack/checklist) |
 | `explain_host` | `fleetloom host <id> --json` | Deep-dive one host |
 | `find_service` | `fleetloom find <query> --json` | Locate services across hosts |
 | `compare_hosts` | `fleetloom compare <id>… --json` | Side-by-side host comparison |
@@ -41,6 +42,7 @@ Use these so Cursor translates chat intent into Fleetloom tool calls **without i
 | `fleet_health_review` | “How’s my fleet?” / pressure & drift review |
 | `placement_check` | “Where should I deploy X?” → `place_service` |
 | `capacity_planning` | Headroom / compare hosts for planning |
+| (follow-up) | After placement: `advise_deploy` for proxy/stack/memory checklist |
 
 ### Natural-language placement examples
 
@@ -54,7 +56,8 @@ Expected model behavior:
 
 1. Infer a v2 `WorkloadRequest` (`name`, `tags`, `requiredTags` / `forbiddenTags`, `antiAffinityServices`, `minMemoryFreeMb`, `minDiskFreeGb`, `stateful`, ports/GPU as needed)
 2. Call `place_service` (or `place_workloads` for several services)
-3. **Never invent `recommendedServerId`** — Fleetloom’s Go scorer decides
+3. Optionally call `advise_deploy` (same workload, optional `serverId`) for networking/stack/memory checklist grounded in that host
+4. **Never invent `recommendedServerId` or host topology** — Fleetloom decides placement and reports live proxy/Compose conventions
 
 Example structured args after NL inference:
 

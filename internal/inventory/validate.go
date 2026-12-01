@@ -119,8 +119,21 @@ func validateServer(server ServerConfig, index int, allowed map[string]struct{})
 			return inventoryErrorf("invalid inventory: %s.storageMount: must be an absolute path", prefix)
 		}
 	}
+	if err := validateDeployProfile(server.DeployProfile, prefix+".deployProfile"); err != nil {
+		return err
+	}
 
 	return validateConstraints(server.Constraints, prefix+".constraints")
+}
+
+func validateDeployProfile(p *DeployProfile, prefix string) error {
+	if p == nil {
+		return nil
+	}
+	if dir := strings.TrimSpace(p.StacksDir); dir != "" && !strings.HasPrefix(dir, "/") {
+		return inventoryErrorf("invalid inventory: %s.stacksDir: must be an absolute path", prefix)
+	}
+	return nil
 }
 
 func validateConstraints(c ResourceConstraints, prefix string) error {

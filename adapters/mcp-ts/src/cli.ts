@@ -48,6 +48,8 @@ export type PlaceOptions = {
   composePath?: string;
   preset?: string;
   explain?: boolean;
+  advise?: boolean;
+  host?: string;
 };
 
 export async function runFleetloom(
@@ -96,6 +98,39 @@ export async function placeService(
     }
     if (options.explain) {
       args.push("--explain");
+    }
+    if (options.advise) {
+      args.push("--advise");
+    }
+    if (options.host?.trim()) {
+      args.push("--host", options.host.trim());
+    }
+    return await runFleetloom(config, args);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+}
+
+export async function adviseDeploy(
+  config: FleetloomConfig,
+  request: WorkloadRequest,
+  options: PlaceOptions = {},
+): Promise<unknown> {
+  const dir = await mkdtemp(join(tmpdir(), "fleetloom-advise-"));
+  const requestPath = join(dir, "request.json");
+  try {
+    await writeFile(requestPath, JSON.stringify(request), "utf8");
+    const args = ["advise-deploy", "--request-file", requestPath];
+    if (options.composePath?.trim()) {
+      args.push("--from-compose", expandUserPath(options.composePath.trim()));
+    }
+    if (options.preset?.trim()) {
+      args.push("--preset", options.preset.trim());
+    } else if (request.preset?.trim()) {
+      args.push("--preset", request.preset.trim());
+    }
+    if (options.host?.trim()) {
+      args.push("--host", options.host.trim());
     }
     return await runFleetloom(config, args);
   } finally {

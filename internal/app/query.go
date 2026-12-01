@@ -231,7 +231,7 @@ func (a *App) InventoryView() (*model.InventoryView, error) {
 	resolved := inventory.ResolveServers(inv)
 	hosts := make([]model.InventoryViewHost, 0, len(resolved))
 	for _, s := range resolved {
-		hosts = append(hosts, model.InventoryViewHost{
+		host := model.InventoryViewHost{
 			ID:               s.ID,
 			Name:             s.Name,
 			SSHHost:          s.SSH.Host,
@@ -242,7 +242,17 @@ func (a *App) InventoryView() (*model.InventoryView, error) {
 			StorageMount:     s.StorageMount,
 			Enabled:          s.Enabled,
 			Notes:            s.Notes,
-		})
+		}
+		if s.DeployProfile != nil {
+			host.DeployProfile = &model.InventoryDeployProfile{
+				StacksDir:    s.DeployProfile.StacksDir,
+				Proxy:        s.DeployProfile.Proxy,
+				ProxyNetwork: s.DeployProfile.ProxyNetwork,
+				DomainSuffix: s.DeployProfile.DomainSuffix,
+				Notes:        s.DeployProfile.Notes,
+			}
+		}
+		hosts = append(hosts, host)
 	}
 	return &model.InventoryView{
 		Summary: summarize.ListServers(toListings(resolved)),

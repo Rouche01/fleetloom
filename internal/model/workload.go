@@ -200,16 +200,26 @@ type InventoryView struct {
 
 // InventoryViewHost is one sanitized inventory entry.
 type InventoryViewHost struct {
-	ID               string   `json:"id"`
-	Name             string   `json:"name"`
-	SSHHost          string   `json:"sshHost"`
-	SSHUser          string   `json:"sshUser,omitempty"`
-	SSHPort          *int     `json:"sshPort,omitempty"`
-	Tags             []string `json:"tags,omitempty"`
-	ExpectedServices []string `json:"expectedServices,omitempty"`
-	StorageMount     string   `json:"storageMount,omitempty"`
-	Enabled          bool     `json:"enabled"`
-	Notes            string   `json:"notes,omitempty"`
+	ID               string                  `json:"id"`
+	Name             string                  `json:"name"`
+	SSHHost          string                  `json:"sshHost"`
+	SSHUser          string                  `json:"sshUser,omitempty"`
+	SSHPort          *int                    `json:"sshPort,omitempty"`
+	Tags             []string                `json:"tags,omitempty"`
+	ExpectedServices []string                `json:"expectedServices,omitempty"`
+	StorageMount     string                  `json:"storageMount,omitempty"`
+	DeployProfile    *InventoryDeployProfile `json:"deployProfile,omitempty"`
+	Enabled          bool                    `json:"enabled"`
+	Notes            string                  `json:"notes,omitempty"`
+}
+
+// InventoryDeployProfile is the sanitized deployProfile for MCP inventory views.
+type InventoryDeployProfile struct {
+	StacksDir    string `json:"stacksDir,omitempty"`
+	Proxy        string `json:"proxy,omitempty"`
+	ProxyNetwork string `json:"proxyNetwork,omitempty"`
+	DomainSuffix string `json:"domainSuffix,omitempty"`
+	Notes        string `json:"notes,omitempty"`
 }
 
 // HostHeadroomRow is one host line in a fleet headroom report.
@@ -275,4 +285,46 @@ type RebalanceResult struct {
 	StressedHosts        []string             `json:"stressedHosts,omitempty"`
 	Suggestion           *RebalanceSuggestion `json:"suggestion,omitempty"`
 	CandidatesConsidered int                  `json:"candidatesConsidered"`
+}
+
+// ResolvedDeployTopology is host-grounded deploy conventions after profile overlay.
+type ResolvedDeployTopology struct {
+	Proxy            string            `json:"proxy,omitempty"`
+	ProxySource      string            `json:"proxySource,omitempty"` // detected|deployProfile
+	ProxyNetwork     string            `json:"proxyNetwork,omitempty"`
+	StacksDir        string            `json:"stacksDir,omitempty"`
+	DomainSuffix     string            `json:"domainSuffix,omitempty"`
+	StorageMount     string            `json:"storageMount,omitempty"`
+	DockerNetworks   []string          `json:"dockerNetworks,omitempty"`
+	ComposeStackDirs []ComposeStackDir `json:"composeStackDirs,omitempty"`
+	DetectedProxies  []ProxyFacts      `json:"detectedProxies,omitempty"`
+	ProfileNotes     string            `json:"profileNotes,omitempty"`
+}
+
+// NetworkingAdvice is exposure guidance for a deployment brief.
+type NetworkingAdvice struct {
+	Strategy       string `json:"strategy"` // proxy_network|bind_free_port|tailscale_serve|host_ports
+	AttachNetwork  string `json:"attachNetwork,omitempty"`
+	AvoidHostPorts []int  `json:"avoidHostPorts,omitempty"`
+	SuggestedPorts []int  `json:"suggestedPorts,omitempty"`
+	DomainHint     string `json:"domainHint,omitempty"`
+	Detail         string `json:"detail"`
+}
+
+// DeploymentBrief is the fleetloom advise-deploy / advise_deploy payload.
+type DeploymentBrief struct {
+	Summary                string                 `json:"summary"`
+	ServerID               string                 `json:"serverId"`
+	HostName               string                 `json:"hostName"`
+	Workload               WorkloadRequest        `json:"workload"`
+	RecommendedServerID    string                 `json:"recommendedServerId,omitempty"`
+	PlacementSummary       string                 `json:"placementSummary,omitempty"`
+	Topology               ResolvedDeployTopology `json:"topology"`
+	Networking             NetworkingAdvice       `json:"networking"`
+	StackPath              string                 `json:"stackPath,omitempty"`
+	StorageTarget          string                 `json:"storageTarget,omitempty"`
+	SuggestedMemoryLimitMB int64                  `json:"suggestedMemoryLimitMb,omitempty"`
+	Headroom               HostHeadroom           `json:"headroom"`
+	Checklist              []string               `json:"checklist"`
+	Notes                  []string               `json:"notes,omitempty"`
 }

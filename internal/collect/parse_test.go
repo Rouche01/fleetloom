@@ -62,8 +62,8 @@ func TestParseRemoteOutputOK(t *testing.T) {
 	if len(facts.ListeningPorts) != 2 {
 		t.Fatalf("listeningPorts = %#v, want 22 and 443", facts.ListeningPorts)
 	}
-	if len(facts.Containers) != 2 {
-		t.Fatalf("containers = %d, want 2", len(facts.Containers))
+	if len(facts.Containers) != 3 {
+		t.Fatalf("containers = %d, want 3", len(facts.Containers))
 	}
 
 	byName := map[string]float64{}
@@ -85,6 +85,18 @@ func TestParseRemoteOutputOK(t *testing.T) {
 	}
 	if byCompose["nextcloud"] != "nextcloud" {
 		t.Fatalf("nextcloud compose project = %q", byCompose["nextcloud"])
+	}
+	if len(facts.DockerNetworks) != 2 {
+		t.Fatalf("dockerNetworks = %#v", facts.DockerNetworks)
+	}
+	if len(facts.ComposeStackDirs) != 1 || facts.ComposeStackDirs[0].Path != "/opt/stacks/nextcloud" {
+		t.Fatalf("composeStackDirs = %#v", facts.ComposeStackDirs)
+	}
+	if len(facts.Proxies) != 1 || facts.Proxies[0].Kind != "caddy" {
+		t.Fatalf("proxies = %#v", facts.Proxies)
+	}
+	if len(facts.Proxies[0].Networks) != 1 || facts.Proxies[0].Networks[0] != "proxy" {
+		t.Fatalf("proxy networks = %#v", facts.Proxies[0].Networks)
 	}
 }
 

@@ -111,3 +111,74 @@ func TestSuggestRebalanceMovesOffPressuredHost(t *testing.T) {
 		t.Fatalf("container = %q", result.Suggestion.ContainerName)
 	}
 }
+
+func TestBuildDeploymentBriefUsesProxyNetwork(t *testing.T) {
+	t.Parallel()
+
+	servers := []inventory.ResolvedServer{
+		{
+			ID:   "edge",
+			Name: "Edge",
+			Tags: []string{"public-apps"},
+			DeployProfile: &inventory.DeployProfile{
+				StacksDir:    "/opt/stacks",
+				DomainSuffix: "example.com",
+			},
+			Constraints: inventory.ResourceConstraints{
+				MinMemoryFreeMb: ptrFloat(1024),
+				MinDiskFreeGb:   ptrFloat(10),
+			},
+		},
+	}
+	snap := &model.FleetSnapshot{Hosts: []model.HostFacts{{
+		ServerID:       "edge",
+		Name:           "Edge",
+		Reachable:      true,
+		CPUCores:       4,
+		Load1:          0.2,
+		MemoryAvailMB:  8000,
+		DiskFreeGB:     100,
+		ListeningPorts: []int{22, 80, 443},
+		DockerNetworks: []string{"bridge", "proxy"},
+		ComposeStackDirs: []model.ComposeStackDir{
+			{Project: "caddy", Path: "/opt/stacks/caddy"},
+		},
+		Proxies: []model.ProxyFacts{{
+			Kind:          "caddy",
+			Source:        "container",
+			ContainerName: "caddy",
+			Networks:      []string{"proxy"},
+		}},
+		Containers: []model.ContainerFacts{
+			{Name: "caddy", Image: "caddy:2", State: "running", Status: "Up", Ports: "0.0.0.0:80->80/tcp"},
+		},
+	}}}
+
+	brief, err := advise.BuildDeploymentBrief(servers, snap, advise.DeployOptions{
+		HostID: "edge",
+		Request: model.WorkloadRequest{
+			Name:            "photos",
+			Tags:            []string{"public-apps"},
+			MinMemoryFreeMB: 2048,
+			Stateful:        true,
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if brief.Networking.Strategy != "proxy_network" || brief.Networking.AttachNetwork != "proxy" {
+		t.Fatalf("networking = %#v", brief.Networking)
+	}
+	if brief.StackPath != "/opt/stacks/photos" {
+		t.Fatalf("stackPath = %q", brief.StackPath)
+	}
+	if brief.Networking.DomainHint != "photos.example.com" {
+		t.Fatalf("domainHint = %q", brief.Networking.DomainHint)
+	}
+	if brief.SuggestedMemoryLimitMB <= 0 {
+		t.Fatalf("expected memory limit, got %d", brief.SuggestedMemoryLimitMB)
+	}
+	if len(brief.Checklist) == 0 {
+		t.Fatal("expected checklist")
+	}
+}

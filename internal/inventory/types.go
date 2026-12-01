@@ -36,6 +36,15 @@ type SSHTarget struct {
 	IdentityFile string `json:"identityFile,omitempty"`
 }
 
+// DeployProfile pins host deployment conventions when auto-detection is ambiguous.
+type DeployProfile struct {
+	StacksDir    string `json:"stacksDir,omitempty"`
+	Proxy        string `json:"proxy,omitempty"`
+	ProxyNetwork string `json:"proxyNetwork,omitempty"`
+	DomainSuffix string `json:"domainSuffix,omitempty"`
+	Notes        string `json:"notes,omitempty"`
+}
+
 // ServerConfig is one inventory entry before defaults are applied.
 type ServerConfig struct {
 	ID               string              `json:"id"`
@@ -44,6 +53,7 @@ type ServerConfig struct {
 	Tags             []string            `json:"tags,omitempty"`
 	ExpectedServices []string            `json:"expectedServices,omitempty"`
 	StorageMount     string              `json:"storageMount,omitempty"`
+	DeployProfile    *DeployProfile      `json:"deployProfile,omitempty"`
 	Constraints      ResourceConstraints `json:"constraints,omitempty"`
 	Notes            string              `json:"notes,omitempty"`
 	Enabled          bool                `json:"enabled"`
@@ -89,6 +99,7 @@ type ResolvedServer struct {
 	Tags             []string
 	ExpectedServices []string
 	StorageMount     string
+	DeployProfile    *DeployProfile
 	Constraints      ResourceConstraints
 	Notes            string
 	Enabled          bool

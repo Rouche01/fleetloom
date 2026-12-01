@@ -24,6 +24,17 @@ func ResolveServer(server ServerConfig, inv *Inventory) ResolvedServer {
 	tags := append([]string(nil), server.Tags...)
 	services := append([]string(nil), server.ExpectedServices...)
 
+	var profile *DeployProfile
+	if server.DeployProfile != nil {
+		cp := *server.DeployProfile
+		cp.StacksDir = strings.TrimSpace(cp.StacksDir)
+		cp.Proxy = strings.TrimSpace(cp.Proxy)
+		cp.ProxyNetwork = strings.TrimSpace(cp.ProxyNetwork)
+		cp.DomainSuffix = strings.TrimSpace(cp.DomainSuffix)
+		cp.Notes = strings.TrimSpace(cp.Notes)
+		profile = &cp
+	}
+
 	return ResolvedServer{
 		ID:               server.ID,
 		Name:             name,
@@ -31,6 +42,7 @@ func ResolveServer(server ServerConfig, inv *Inventory) ResolvedServer {
 		Tags:             tags,
 		ExpectedServices: services,
 		StorageMount:     strings.TrimSpace(server.StorageMount),
+		DeployProfile:    profile,
 		Constraints:      constraints,
 		Notes:            server.Notes,
 		Enabled:          server.Enabled,

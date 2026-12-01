@@ -27,6 +27,24 @@ printf '%s\n' '__FLEETLOOM_DOCKER_PS__'
 docker ps -a --format '{{.ID}}\t{{.Names}}\t{{.Image}}\t{{.State}}\t{{.Status}}\t{{.Ports}}\t{{index .Labels "com.docker.compose.project"}}' 2>/dev/null
 printf '%s\n' '__FLEETLOOM_DOCKER_STATS__'
 docker stats --no-stream --format '{{.ID}}\t{{.Name}}\t{{.CPUPerc}}\t{{.MemUsage}}\t{{.MemPerc}}' 2>/dev/null
+printf '%s\n' '__FLEETLOOM_DOCKER_NETWORKS__'
+docker network ls --format '{{.Name}}\t{{.Driver}}' 2>/dev/null
+printf '%s\n' '__FLEETLOOM_COMPOSE_DIRS__'
+docker ps -a --format '{{index .Labels "com.docker.compose.project"}}\t{{index .Labels "com.docker.compose.project.working_dir"}}' 2>/dev/null
+printf '%s\n' '__FLEETLOOM_CONTAINER_NETWORKS__'
+for cid in $(docker ps -q 2>/dev/null); do
+  docker inspect -f '{{.Name}}{{"\t"}}{{range $k, $_ := .NetworkSettings.Networks}}{{$k}} {{end}}' "$cid" 2>/dev/null
+done
+printf '%s\n' '__FLEETLOOM_TAILSCALE_SERVE__'
+if command -v tailscale >/dev/null 2>&1; then
+  if tailscale serve status 2>/dev/null | grep -qiE 'http|https|tcp|Funnel|Serve|proxy'; then
+    echo yes
+  else
+    echo no
+  fi
+else
+  echo no
+fi
 printf '%s\n' '__FLEETLOOM_END__'
 `
 

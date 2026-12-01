@@ -12,40 +12,48 @@ import (
 )
 
 const (
-	markerHostname     = "__FLEETLOOM_HOSTNAME__"
-	markerUptime       = "__FLEETLOOM_UPTIME__"
-	markerUptimeSec    = "__FLEETLOOM_UPTIME_SEC__"
-	markerNproc        = "__FLEETLOOM_NPROC__"
-	markerFree         = "__FLEETLOOM_FREE__"
-	markerDF           = "__FLEETLOOM_DF__"
-	markerReboot       = "__FLEETLOOM_REBOOT__"
-	markerFailedUnits  = "__FLEETLOOM_FAILED_UNITS__"
-	markerPorts        = "__FLEETLOOM_PORTS__"
-	markerGPU          = "__FLEETLOOM_GPU__"
-	markerDockerPS     = "__FLEETLOOM_DOCKER_PS__"
-	markerDockerStats  = "__FLEETLOOM_DOCKER_STATS__"
-	markerDoctorTools  = "__FLEETLOOM_DOCTOR_TOOLS__"
-	markerDoctorDocker = "__FLEETLOOM_DOCTOR_DOCKER__"
-	markerEnd          = "__FLEETLOOM_END__"
+	markerHostname          = "__FLEETLOOM_HOSTNAME__"
+	markerUptime            = "__FLEETLOOM_UPTIME__"
+	markerUptimeSec         = "__FLEETLOOM_UPTIME_SEC__"
+	markerNproc             = "__FLEETLOOM_NPROC__"
+	markerFree              = "__FLEETLOOM_FREE__"
+	markerDF                = "__FLEETLOOM_DF__"
+	markerReboot            = "__FLEETLOOM_REBOOT__"
+	markerFailedUnits       = "__FLEETLOOM_FAILED_UNITS__"
+	markerPorts             = "__FLEETLOOM_PORTS__"
+	markerGPU               = "__FLEETLOOM_GPU__"
+	markerDockerPS          = "__FLEETLOOM_DOCKER_PS__"
+	markerDockerStats       = "__FLEETLOOM_DOCKER_STATS__"
+	markerDockerNetworks    = "__FLEETLOOM_DOCKER_NETWORKS__"
+	markerComposeDirs       = "__FLEETLOOM_COMPOSE_DIRS__"
+	markerContainerNetworks = "__FLEETLOOM_CONTAINER_NETWORKS__"
+	markerTailscaleServe    = "__FLEETLOOM_TAILSCALE_SERVE__"
+	markerDoctorTools       = "__FLEETLOOM_DOCTOR_TOOLS__"
+	markerDoctorDocker      = "__FLEETLOOM_DOCTOR_DOCKER__"
+	markerEnd               = "__FLEETLOOM_END__"
 )
 
 // ParseRemoteOutput turns one remote script dump into HostFacts for a server.
 func ParseRemoteOutput(server inventory.ResolvedServer, raw string, collectedAt time.Time) model.HostFacts {
 	sections := splitSections(raw)
 	facts := model.HostFacts{
-		ServerID:         server.ID,
-		Name:             server.Name,
-		Tags:             append([]string(nil), server.Tags...),
-		ExpectedServices: append([]string(nil), server.ExpectedServices...),
-		StorageMount:     strings.TrimSpace(server.StorageMount),
-		Reachable:        true,
-		CollectedAt:      collectedAt,
-		Mounts:           []model.MountFacts{},
-		FailedUnits:      []string{},
-		ListeningPorts:   []int{},
-		GPUs:             []model.GPUFacts{},
-		Containers:       []model.ContainerFacts{},
-		CollectionErrors: []string{},
+		ServerID:          server.ID,
+		Name:              server.Name,
+		Tags:              append([]string(nil), server.Tags...),
+		ExpectedServices:  append([]string(nil), server.ExpectedServices...),
+		StorageMount:      strings.TrimSpace(server.StorageMount),
+		Reachable:         true,
+		CollectedAt:       collectedAt,
+		Mounts:            []model.MountFacts{},
+		FailedUnits:       []string{},
+		ListeningPorts:    []int{},
+		GPUs:              []model.GPUFacts{},
+		Containers:        []model.ContainerFacts{},
+		DockerNetworks:    []string{},
+		ComposeStackDirs:  []model.ComposeStackDir{},
+		Proxies:           []model.ProxyFacts{},
+		ContainerNetworks: map[string][]string{},
+		CollectionErrors:  []string{},
 	}
 
 	if v := strings.TrimSpace(sections[markerHostname]); v != "" {
@@ -155,6 +163,23 @@ func ParseRemoteOutput(server inventory.ResolvedServer, raw string, collectedAt 
 		}
 	}
 
+	if v := strings.TrimSpace(sections[markerDockerNetworks]); v != "" {
+		facts.DockerNetworks = parseDockerNetworks(v)
+	}
+
+	if v := strings.TrimSpace(sections[markerComposeDirs]); v != "" {
+		facts.ComposeStackDirs = parseComposeDirs(v)
+	}
+
+	if v := strings.TrimSpace(sections[markerContainerNetworks]); v != "" {
+		facts.ContainerNetworks = parseContainerNetworks(v)
+	}
+
+	if v := strings.TrimSpace(sections[markerTailscaleServe]); v != "" {
+		facts.TailscaleServe = strings.EqualFold(firstLine(v), "yes")
+	}
+
+	facts.Proxies = detectProxies(facts)
 	return facts
 }
 
@@ -173,6 +198,10 @@ func splitSections(raw string) map[string]string {
 		markerGPU,
 		markerDockerPS,
 		markerDockerStats,
+		markerDockerNetworks,
+		markerComposeDirs,
+		markerContainerNetworks,
+		markerTailscaleServe,
 		markerDoctorTools,
 		markerDoctorDocker,
 		markerEnd,
@@ -648,4 +677,145 @@ func findByIDPrefix(byID map[string]model.ContainerFacts, id string) (model.Cont
 		}
 	}
 	return model.ContainerFacts{}, false
+}
+
+func parseDockerNetworks(raw string) []string {
+	seen := map[string]struct{}{}
+	var out []string
+	scanner := bufio.NewScanner(strings.NewReader(raw))
+	for scanner.Scan() {
+		line := strings.TrimSpace(scanner.Text())
+		if line == "" {
+			continue
+		}
+		fields := strings.FieldsFunc(line, func(r rune) bool { return r == '\t' })
+		if len(fields) == 0 {
+			continue
+		}
+		name := strings.TrimSpace(fields[0])
+		if name == "" {
+			continue
+		}
+		if _, ok := seen[name]; ok {
+			continue
+		}
+		seen[name] = struct{}{}
+		out = append(out, name)
+	}
+	return out
+}
+
+func parseComposeDirs(raw string) []model.ComposeStackDir {
+	seen := map[string]struct{}{}
+	var out []model.ComposeStackDir
+	scanner := bufio.NewScanner(strings.NewReader(raw))
+	for scanner.Scan() {
+		line := strings.TrimSpace(scanner.Text())
+		if line == "" {
+			continue
+		}
+		parts := strings.SplitN(line, "\t", 2)
+		if len(parts) < 2 {
+			continue
+		}
+		project := strings.TrimSpace(parts[0])
+		path := strings.TrimSpace(parts[1])
+		if project == "" || path == "" {
+			continue
+		}
+		key := project + "\x00" + path
+		if _, ok := seen[key]; ok {
+			continue
+		}
+		seen[key] = struct{}{}
+		out = append(out, model.ComposeStackDir{Project: project, Path: path})
+	}
+	return out
+}
+
+func parseContainerNetworks(raw string) map[string][]string {
+	out := map[string][]string{}
+	scanner := bufio.NewScanner(strings.NewReader(raw))
+	for scanner.Scan() {
+		line := strings.TrimSpace(scanner.Text())
+		if line == "" {
+			continue
+		}
+		parts := strings.SplitN(line, "\t", 2)
+		if len(parts) < 1 {
+			continue
+		}
+		name := strings.TrimPrefix(strings.TrimSpace(parts[0]), "/")
+		if name == "" {
+			continue
+		}
+		var nets []string
+		if len(parts) > 1 {
+			for _, n := range strings.Fields(parts[1]) {
+				n = strings.TrimSpace(n)
+				if n == "" {
+					continue
+				}
+				nets = append(nets, n)
+			}
+		}
+		out[name] = nets
+	}
+	return out
+}
+
+func detectProxies(facts model.HostFacts) []model.ProxyFacts {
+	var out []model.ProxyFacts
+	seen := map[string]struct{}{}
+	for _, c := range facts.Containers {
+		if !strings.EqualFold(c.State, "running") && !strings.HasPrefix(strings.ToLower(c.Status), "up") {
+			continue
+		}
+		kind := classifyProxy(c.Name, c.Image)
+		if kind == "" {
+			continue
+		}
+		key := kind + ":" + c.Name
+		if _, ok := seen[key]; ok {
+			continue
+		}
+		seen[key] = struct{}{}
+		nets := facts.ContainerNetworks[c.Name]
+		out = append(out, model.ProxyFacts{
+			Kind:          kind,
+			Source:        "container",
+			ContainerName: c.Name,
+			Image:         c.Image,
+			Networks:      append([]string(nil), nets...),
+		})
+	}
+	if facts.TailscaleServe {
+		if _, ok := seen["tailscale-serve:"]; !ok {
+			out = append(out, model.ProxyFacts{
+				Kind:   "tailscale-serve",
+				Source: "tailscale",
+			})
+		}
+	}
+	return out
+}
+
+func classifyProxy(name, image string) string {
+	n := strings.ToLower(strings.TrimSpace(name))
+	img := strings.ToLower(strings.TrimSpace(image))
+	combined := n + " " + img
+	switch {
+	case strings.Contains(combined, "nginx-proxy-manager") || strings.Contains(combined, "jc21/nginx-proxy-manager"):
+		return "nginx-proxy-manager"
+	case strings.Contains(combined, "nginx-proxy"):
+		return "nginx-proxy-manager"
+	case strings.Contains(combined, "traefik"):
+		return "traefik"
+	case strings.Contains(combined, "caddy"):
+		return "caddy"
+	case n == "nginx" || strings.HasSuffix(img, "/nginx") || strings.HasPrefix(img, "nginx:") || img == "nginx":
+		return "nginx"
+	default:
+		return ""
+	}
 }

@@ -36,6 +36,8 @@ func newPlaceCmd() *cobra.Command {
 		preset         string
 		explain        bool
 		planFile       string
+		advise         bool
+		hostID         string
 	)
 
 	cmd := &cobra.Command{
@@ -45,12 +47,16 @@ func newPlaceCmd() *cobra.Command {
 
 Provide fields via flags, --preset, --from-compose, and/or --request-file.
 Use --plan with a JSON array of WorkloadRequest objects for sequential what-if placement.
+Use --advise for a host-grounded deployment brief after placement (or with --host).
 Natural-language intent should be reduced to these fields first (for example by Cursor).`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			a := app.NewWithCacheTTL(inventoryPath, cacheDuration())
 			out := cmd.OutOrStdout()
 
 			if planFile != "" {
+				if advise {
+					return fmt.Errorf("--advise cannot be combined with --plan (use advise-deploy per workload)")
+				}
 				reqs, err := loadPlanRequests(planFile)
 				if err != nil {
 					return err
@@ -93,6 +99,14 @@ Natural-language intent should be reduced to these fields first (for example by 
 				return err
 			}
 
+			if advise {
+				brief, err := a.AdviseDeploy(context.Background(), req, hostID)
+				if err != nil {
+					return err
+				}
+				return writeDeployBrief(out, brief)
+			}
+
 			decision, err := a.Place(context.Background(), req)
 			if err != nil {
 				return err
@@ -130,6 +144,8 @@ Natural-language intent should be reduced to these fields first (for example by 
 	cmd.Flags().StringVar(&preset, "preset", "", "workload preset ("+strings.Join(place.PresetNames(), ", ")+")")
 	cmd.Flags().BoolVar(&explain, "explain", false, "print auditable score breakdown factors")
 	cmd.Flags().StringVar(&planFile, "plan", "", "JSON array (or {workloads:[...]}) of WorkloadRequest for batch what-if placement")
+	cmd.Flags().BoolVar(&advise, "advise", false, "emit a host-grounded deployment brief instead of placement-only output")
+	cmd.Flags().StringVar(&hostID, "host", "", "with --advise, pin the brief to this server id")
 
 	return cmd
 }
