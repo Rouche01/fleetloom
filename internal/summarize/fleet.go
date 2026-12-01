@@ -16,6 +16,7 @@ func Fleet(snap model.FleetSnapshot) string {
 	var healthy, pressure, unreachable []string
 	var heaviestName string
 	var heaviestCPU float64
+	var rebootHosts, failedUnitHosts, swapHosts []string
 
 	for _, h := range snap.Hosts {
 		label := displayName(h)
@@ -33,10 +34,20 @@ func Fleet(snap model.FleetSnapshot) string {
 		if h.CPUCores > 0 && h.LoadPerCore() >= 0.85 {
 			underPressure = true
 		}
+		if h.HighSwapPressure() {
+			underPressure = true
+			swapHosts = append(swapHosts, label)
+		}
 		if underPressure {
 			pressure = append(pressure, label)
 		} else {
 			healthy = append(healthy, label)
+		}
+		if h.RebootRequired {
+			rebootHosts = append(rebootHosts, label)
+		}
+		if len(h.FailedUnits) > 0 {
+			failedUnitHosts = append(failedUnitHosts, label)
 		}
 		for _, c := range h.Containers {
 			if c.CPUPercent > heaviestCPU {
@@ -66,10 +77,26 @@ func Fleet(snap model.FleetSnapshot) string {
 	if heaviestName != "" {
 		parts = append(parts, fmt.Sprintf("%s is the heaviest running service (%.1f%% CPU)", heaviestName, heaviestCPU))
 	}
+	if len(swapHosts) == 1 {
+		parts = append(parts, fmt.Sprintf("%s is using significant swap", swapHosts[0]))
+	} else if len(swapHosts) > 1 {
+		parts = append(parts, fmt.Sprintf("%s are using significant swap", joinNames(swapHosts)))
+	}
+	if len(rebootHosts) == 1 {
+		parts = append(parts, fmt.Sprintf("%s needs a reboot", rebootHosts[0]))
+	} else if len(rebootHosts) > 1 {
+		parts = append(parts, fmt.Sprintf("%s need a reboot", joinNames(rebootHosts)))
+	}
+	if len(failedUnitHosts) == 1 {
+		parts = append(parts, fmt.Sprintf("%s has failed systemd units", failedUnitHosts[0]))
+	} else if len(failedUnitHosts) > 1 {
+		parts = append(parts, fmt.Sprintf("%s have failed systemd units", joinNames(failedUnitHosts)))
+	}
 	if driftPart := summarizeDrift(snap.Drift); driftPart != "" {
 		parts = append(parts, driftPart)
 	}
-	if len(pressure) == 0 && len(unreachable) == 0 && len(snap.Drift) == 0 {
+	if len(pressure) == 0 && len(unreachable) == 0 && len(snap.Drift) == 0 &&
+		len(rebootHosts) == 0 && len(failedUnitHosts) == 0 {
 		parts = append(parts, "no host is under immediate pressure")
 	}
 

@@ -30,6 +30,7 @@ func ResolveServer(server ServerConfig, inv *Inventory) ResolvedServer {
 		SSH:              ssh,
 		Tags:             tags,
 		ExpectedServices: services,
+		StorageMount:     strings.TrimSpace(server.StorageMount),
 		Constraints:      constraints,
 		Notes:            server.Notes,
 		Enabled:          server.Enabled,

@@ -133,7 +133,7 @@ func scoreOne(req model.WorkloadRequest, server inventory.ResolvedServer, facts 
 	score := 50.0
 	// Capacity soft scores.
 	score += math.Min(float64(facts.MemoryAvailMB)/1024.0, 32) * 2 // up to +64
-	score += math.Min(facts.DiskFreeGB, 500) / 10                   // up to +50
+	score += math.Min(facts.DiskFreeGB, 500) / 10                  // up to +50
 	if facts.CPUCores > 0 {
 		score += math.Max(0, 20-facts.LoadPerCore()*20)
 	}
@@ -187,6 +187,22 @@ func scoreOne(req model.WorkloadRequest, server inventory.ResolvedServer, facts 
 		penalty := float64(heavyCount) * 12
 		score -= penalty
 		c.Cons = append(c.Cons, fmt.Sprintf("already hosts %d memory-sensitive service(s)", heavyCount))
+	}
+
+	if facts.HighSwapPressure() {
+		score -= 15
+		c.Cons = append(c.Cons, fmt.Sprintf("swap pressure (%d/%d MiB used)", facts.SwapUsedMB, facts.SwapTotalMB))
+	}
+	if facts.RebootRequired {
+		score -= 5
+		c.Cons = append(c.Cons, "reboot required")
+	}
+	if len(facts.FailedUnits) > 0 {
+		score -= 8
+		c.Cons = append(c.Cons, fmt.Sprintf("%d failed systemd unit(s)", len(facts.FailedUnits)))
+	}
+	if facts.StorageMount != "" {
+		c.Pros = append(c.Pros, fmt.Sprintf("scoring disk on %s", facts.StorageMount))
 	}
 
 	if facts.MemoryAvailMB >= 4096 {

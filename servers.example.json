@@ -23,6 +23,7 @@
         "stirling-pdf",
         "beszel-agent"
       ],
+      "storageMount": "/",
       "notes": "Primary public apps host. Prefer an SSH config Host alias that points at the Tailscale MagicDNS name."
     },
     {

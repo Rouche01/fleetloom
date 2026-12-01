@@ -2,6 +2,8 @@ __FLEETLOOM_HOSTNAME__
 lab-cpu
 __FLEETLOOM_UPTIME__
  09:01:00 up 1 day,  0:10,  2 users,  load average: 1.10, 0.90, 0.80
+__FLEETLOOM_UPTIME_SEC__
+86500.10 170000.00
 __FLEETLOOM_NPROC__
 8
 __FLEETLOOM_FREE__
@@ -11,6 +13,12 @@ Swap:              0           0           0
 __FLEETLOOM_DF__
 Filesystem     1024-blocks      Used Available Capacity Mounted on
 /dev/nvme0n1p2   209715200  31457280 168034304      16% /
+__FLEETLOOM_REBOOT__
+no
+__FLEETLOOM_FAILED_UNITS__
+__FLEETLOOM_PORTS__
+LISTEN 0      128          0.0.0.0:22         0.0.0.0:*
+__FLEETLOOM_GPU__
 __FLEETLOOM_DOCKER_PS__
 __FLEETLOOM_DOCKER_STATS__
 __FLEETLOOM_END__

@@ -129,3 +129,51 @@ func (a *App) ListServers(ctx context.Context, live bool) (*model.ListServersRes
 		Servers: listings,
 	}, nil
 }
+
+// Doctor validates inventory and probes SSH/tooling/Docker on enabled hosts.
+func (a *App) Doctor(ctx context.Context) (*model.DoctorResult, error) {
+	inv, err := a.loadInventory()
+	if err != nil {
+		checks := []model.DoctorCheck{{
+			ID:      "inventory",
+			Status:  model.DoctorFail,
+			Message: err.Error(),
+			Hint:    "Fix servers.json (version, ids, ssh.host, tags) then re-run fleetloom doctor.",
+		}}
+		return &model.DoctorResult{
+			Summary: summarize.Doctor(checks),
+			Checks:  checks,
+		}, nil
+	}
+
+	checks := []model.DoctorCheck{{
+		ID:      "inventory",
+		Status:  model.DoctorPass,
+		Message: fmt.Sprintf("inventory OK (%d server(s))", len(inv.Servers)),
+	}}
+
+	servers := inventory.ResolveEnabledServers(inv)
+	if len(servers) == 0 {
+		checks = append(checks, model.DoctorCheck{
+			ID:      "hosts",
+			Status:  model.DoctorWarn,
+			Message: "no enabled servers to probe",
+			Hint:    "Set enabled: true on at least one server in servers.json.",
+		})
+		return &model.DoctorResult{
+			Summary: summarize.Doctor(checks),
+			Checks:  checks,
+		}, nil
+	}
+
+	c := a.collector()
+	for _, server := range servers {
+		probe := c.ProbeDoctor(ctx, server)
+		checks = append(checks, collect.HostDoctorChecks(server, probe)...)
+	}
+
+	return &model.DoctorResult{
+		Summary: summarize.Doctor(checks),
+		Checks:  checks,
+	}, nil
+}

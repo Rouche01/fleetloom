@@ -2,6 +2,8 @@ __FLEETLOOM_HOSTNAME__
 sovg-1
 __FLEETLOOM_UPTIME__
  14:22:01 up 12 days,  4:03,  1 user,  load average: 0.42, 0.38, 0.35
+__FLEETLOOM_UPTIME_SEC__
+1045781.25 1234567.89
 __FLEETLOOM_NPROC__
 4
 __FLEETLOOM_FREE__
@@ -11,6 +13,14 @@ Swap:     2147483648           0  2147483648
 __FLEETLOOM_DF__
 Filesystem     1024-blocks      Used Available Capacity Mounted on
 /dev/sda1        104857600  52428800  47185920      53% /
+/dev/sdb1        209715200  52428800 146800640      27% /mnt/data
+__FLEETLOOM_REBOOT__
+no
+__FLEETLOOM_FAILED_UNITS__
+__FLEETLOOM_PORTS__
+LISTEN 0      128          0.0.0.0:22         0.0.0.0:*
+LISTEN 0      128             [::]:443          [::]:*
+__FLEETLOOM_GPU__
 __FLEETLOOM_DOCKER_PS__
 abc123def456	vaultwarden	vaultwarden/server:latest	running	Up 2 days (healthy)	0.0.0.0:8080->80/tcp	
 def456abc789	nextcloud	nextcloud:stable	running	Up 2 days	0.0.0.0:443->443/tcp	nextcloud

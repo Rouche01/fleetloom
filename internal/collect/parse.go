@@ -12,14 +12,21 @@ import (
 )
 
 const (
-	markerHostname    = "__FLEETLOOM_HOSTNAME__"
-	markerUptime      = "__FLEETLOOM_UPTIME__"
-	markerNproc       = "__FLEETLOOM_NPROC__"
-	markerFree        = "__FLEETLOOM_FREE__"
-	markerDF          = "__FLEETLOOM_DF__"
-	markerDockerPS    = "__FLEETLOOM_DOCKER_PS__"
-	markerDockerStats = "__FLEETLOOM_DOCKER_STATS__"
-	markerEnd         = "__FLEETLOOM_END__"
+	markerHostname     = "__FLEETLOOM_HOSTNAME__"
+	markerUptime       = "__FLEETLOOM_UPTIME__"
+	markerUptimeSec    = "__FLEETLOOM_UPTIME_SEC__"
+	markerNproc        = "__FLEETLOOM_NPROC__"
+	markerFree         = "__FLEETLOOM_FREE__"
+	markerDF           = "__FLEETLOOM_DF__"
+	markerReboot       = "__FLEETLOOM_REBOOT__"
+	markerFailedUnits  = "__FLEETLOOM_FAILED_UNITS__"
+	markerPorts        = "__FLEETLOOM_PORTS__"
+	markerGPU          = "__FLEETLOOM_GPU__"
+	markerDockerPS     = "__FLEETLOOM_DOCKER_PS__"
+	markerDockerStats  = "__FLEETLOOM_DOCKER_STATS__"
+	markerDoctorTools  = "__FLEETLOOM_DOCTOR_TOOLS__"
+	markerDoctorDocker = "__FLEETLOOM_DOCTOR_DOCKER__"
+	markerEnd          = "__FLEETLOOM_END__"
 )
 
 // ParseRemoteOutput turns one remote script dump into HostFacts for a server.
@@ -30,8 +37,13 @@ func ParseRemoteOutput(server inventory.ResolvedServer, raw string, collectedAt 
 		Name:             server.Name,
 		Tags:             append([]string(nil), server.Tags...),
 		ExpectedServices: append([]string(nil), server.ExpectedServices...),
+		StorageMount:     strings.TrimSpace(server.StorageMount),
 		Reachable:        true,
 		CollectedAt:      collectedAt,
+		Mounts:           []model.MountFacts{},
+		FailedUnits:      []string{},
+		ListeningPorts:   []int{},
+		GPUs:             []model.GPUFacts{},
 		Containers:       []model.ContainerFacts{},
 		CollectionErrors: []string{},
 	}
@@ -68,12 +80,38 @@ func ParseRemoteOutput(server inventory.ResolvedServer, raw string, collectedAt 
 		facts.CollectionErrors = append(facts.CollectionErrors, "free: missing")
 	}
 
+	if v := strings.TrimSpace(sections[markerUptimeSec]); v != "" {
+		if sec, err := parseUptimeSeconds(v); err != nil {
+			facts.CollectionErrors = append(facts.CollectionErrors, "uptime_sec: "+err.Error())
+		} else {
+			facts.UptimeSeconds = sec
+		}
+	}
+
 	if v := strings.TrimSpace(sections[markerDF]); v != "" {
 		if err := parseDF(v, &facts); err != nil {
 			facts.CollectionErrors = append(facts.CollectionErrors, "df: "+err.Error())
+		} else {
+			applyPrimaryDisk(&facts)
 		}
 	} else {
 		facts.CollectionErrors = append(facts.CollectionErrors, "df: missing")
+	}
+
+	if v := strings.TrimSpace(sections[markerReboot]); v != "" {
+		facts.RebootRequired = strings.EqualFold(firstLine(v), "yes")
+	}
+
+	if v := strings.TrimSpace(sections[markerFailedUnits]); v != "" {
+		facts.FailedUnits = parseFailedUnits(v)
+	}
+
+	if v := strings.TrimSpace(sections[markerPorts]); v != "" {
+		facts.ListeningPorts = parseListeningPorts(v)
+	}
+
+	if v := strings.TrimSpace(sections[markerGPU]); v != "" {
+		facts.GPUs = parseGPUs(v)
 	}
 
 	psByID := map[string]model.ContainerFacts{}
@@ -125,11 +163,18 @@ func splitSections(raw string) map[string]string {
 	markers := []string{
 		markerHostname,
 		markerUptime,
+		markerUptimeSec,
 		markerNproc,
 		markerFree,
 		markerDF,
+		markerReboot,
+		markerFailedUnits,
+		markerPorts,
+		markerGPU,
 		markerDockerPS,
 		markerDockerStats,
+		markerDoctorTools,
+		markerDoctorDocker,
 		markerEnd,
 	}
 
@@ -268,40 +313,185 @@ func parseFree(raw string, facts *model.HostFacts) error {
 
 func parseDF(raw string, facts *model.HostFacts) error {
 	scanner := bufio.NewScanner(strings.NewReader(raw))
-	var dataLine string
+	var mounts []model.MountFacts
 	for scanner.Scan() {
 		line := strings.TrimSpace(scanner.Text())
 		if line == "" || strings.HasPrefix(line, "Filesystem") {
 			continue
 		}
-		dataLine = line
-		break
+		fields := strings.Fields(line)
+		if len(fields) < 6 {
+			continue
+		}
+		// df -P: Filesystem 1024-blocks Used Available Capacity Mounted on
+		blocks, err := strconv.ParseFloat(fields[1], 64)
+		if err != nil {
+			continue
+		}
+		avail, err := strconv.ParseFloat(fields[3], 64)
+		if err != nil {
+			continue
+		}
+		capacity := strings.TrimSuffix(fields[4], "%")
+		usedPct, err := strconv.ParseFloat(capacity, 64)
+		if err != nil {
+			continue
+		}
+		mountPoint := fields[len(fields)-1]
+		mounts = append(mounts, model.MountFacts{
+			Filesystem:  fields[0],
+			MountPoint:  mountPoint,
+			TotalGB:     blocks / (1024 * 1024),
+			FreeGB:      avail / (1024 * 1024),
+			UsedPercent: usedPct,
+		})
 	}
-	if dataLine == "" {
+	if len(mounts) == 0 {
 		return fmt.Errorf("no filesystem row")
 	}
-	fields := strings.Fields(dataLine)
-	if len(fields) < 5 {
-		return fmt.Errorf("unexpected df row: %q", dataLine)
-	}
-	// df -P: Filesystem 1024-blocks Used Available Capacity Mounted
-	blocks, err := strconv.ParseFloat(fields[1], 64)
-	if err != nil {
-		return fmt.Errorf("blocks: %w", err)
-	}
-	avail, err := strconv.ParseFloat(fields[3], 64)
-	if err != nil {
-		return fmt.Errorf("available: %w", err)
-	}
-	capacity := strings.TrimSuffix(fields[4], "%")
-	usedPct, err := strconv.ParseFloat(capacity, 64)
-	if err != nil {
-		return fmt.Errorf("capacity: %w", err)
-	}
-	facts.DiskTotalGB = blocks / (1024 * 1024)
-	facts.DiskFreeGB = avail / (1024 * 1024)
-	facts.DiskUsedPercent = usedPct
+	facts.Mounts = mounts
 	return nil
+}
+
+func applyPrimaryDisk(facts *model.HostFacts) {
+	if len(facts.Mounts) == 0 {
+		return
+	}
+	chosen := facts.Mounts[0]
+	if prefer := strings.TrimSpace(facts.StorageMount); prefer != "" {
+		found := false
+		for _, m := range facts.Mounts {
+			if m.MountPoint == prefer {
+				chosen = m
+				found = true
+				break
+			}
+		}
+		if !found {
+			facts.CollectionErrors = append(facts.CollectionErrors,
+				fmt.Sprintf("storageMount %q not found in df output; using fallback mount", prefer))
+			for _, m := range facts.Mounts {
+				if m.MountPoint == "/" {
+					chosen = m
+					found = true
+					break
+				}
+			}
+			if !found {
+				chosen = facts.Mounts[0]
+			}
+		}
+	} else {
+		for _, m := range facts.Mounts {
+			if m.MountPoint == "/" {
+				chosen = m
+				break
+			}
+		}
+	}
+	facts.DiskTotalGB = chosen.TotalGB
+	facts.DiskFreeGB = chosen.FreeGB
+	facts.DiskUsedPercent = chosen.UsedPercent
+}
+
+func parseUptimeSeconds(raw string) (float64, error) {
+	line := firstLine(raw)
+	fields := strings.Fields(line)
+	if len(fields) == 0 {
+		return 0, fmt.Errorf("empty /proc/uptime")
+	}
+	sec, err := strconv.ParseFloat(fields[0], 64)
+	if err != nil {
+		return 0, err
+	}
+	return sec, nil
+}
+
+func parseFailedUnits(raw string) []string {
+	var out []string
+	scanner := bufio.NewScanner(strings.NewReader(raw))
+	for scanner.Scan() {
+		line := strings.TrimSpace(scanner.Text())
+		if line == "" {
+			continue
+		}
+		fields := strings.Fields(line)
+		if len(fields) == 0 {
+			continue
+		}
+		out = append(out, fields[0])
+	}
+	return out
+}
+
+func parseListeningPorts(raw string) []int {
+	seen := map[int]struct{}{}
+	var out []int
+	scanner := bufio.NewScanner(strings.NewReader(raw))
+	for scanner.Scan() {
+		line := strings.TrimSpace(scanner.Text())
+		if line == "" {
+			continue
+		}
+		fields := strings.Fields(line)
+		if len(fields) < 4 {
+			continue
+		}
+		// ss -tlnH: State Recv-Q Send-Q Local Address:Port Peer...
+		local := fields[3]
+		port := portFromLocalAddr(local)
+		if port <= 0 {
+			continue
+		}
+		if _, ok := seen[port]; ok {
+			continue
+		}
+		seen[port] = struct{}{}
+		out = append(out, port)
+	}
+	return out
+}
+
+func portFromLocalAddr(addr string) int {
+	addr = strings.TrimSpace(addr)
+	if addr == "" {
+		return 0
+	}
+	// Handle [::]:443 and 0.0.0.0:80 and *:22
+	if i := strings.LastIndex(addr, ":"); i >= 0 && i+1 < len(addr) {
+		p, err := strconv.Atoi(addr[i+1:])
+		if err != nil {
+			return 0
+		}
+		return p
+	}
+	return 0
+}
+
+func parseGPUs(raw string) []model.GPUFacts {
+	var out []model.GPUFacts
+	scanner := bufio.NewScanner(strings.NewReader(raw))
+	for scanner.Scan() {
+		line := strings.TrimSpace(scanner.Text())
+		if line == "" {
+			continue
+		}
+		parts := strings.Split(line, ",")
+		if len(parts) < 4 {
+			continue
+		}
+		name := strings.TrimSpace(parts[0])
+		total, _ := strconv.ParseFloat(strings.TrimSpace(parts[1]), 64)
+		free, _ := strconv.ParseFloat(strings.TrimSpace(parts[2]), 64)
+		util, _ := strconv.ParseFloat(strings.TrimSpace(parts[3]), 64)
+		out = append(out, model.GPUFacts{
+			Name:               name,
+			VRAMTotalMB:        int64(total),
+			VRAMFreeMB:         int64(free),
+			UtilizationPercent: util,
+		})
+	}
+	return out
 }
 
 func parseDockerPS(raw string) []model.ContainerFacts {

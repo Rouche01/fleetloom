@@ -81,6 +81,11 @@ func validateServer(server ServerConfig, index int) error {
 			return inventoryErrorf("invalid inventory: %s.expectedServices.%d: must not be empty", prefix, si)
 		}
 	}
+	if mount := strings.TrimSpace(server.StorageMount); mount != "" {
+		if !strings.HasPrefix(mount, "/") {
+			return inventoryErrorf("invalid inventory: %s.storageMount: must be an absolute path", prefix)
+		}
+	}
 
 	return validateConstraints(server.Constraints, prefix+".constraints")
 }

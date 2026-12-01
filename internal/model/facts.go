@@ -17,6 +17,23 @@ type ContainerFacts struct {
 	MemoryPercent  float64 `json:"memoryPercent"`
 }
 
+// MountFacts is one real filesystem from df.
+type MountFacts struct {
+	Filesystem  string  `json:"filesystem,omitempty"`
+	MountPoint  string  `json:"mountPoint"`
+	TotalGB     float64 `json:"totalGb"`
+	FreeGB      float64 `json:"freeGb"`
+	UsedPercent float64 `json:"usedPercent"`
+}
+
+// GPUFacts is optional NVIDIA GPU capacity from nvidia-smi (fail-soft).
+type GPUFacts struct {
+	Name               string  `json:"name"`
+	VRAMTotalMB        int64   `json:"vramTotalMb,omitempty"`
+	VRAMFreeMB         int64   `json:"vramFreeMb,omitempty"`
+	UtilizationPercent float64 `json:"utilizationPercent,omitempty"`
+}
+
 // Drift finding kinds reported by analyze.DetectDrift.
 const (
 	DriftMissingExpected    = "missing_expected"
@@ -40,11 +57,13 @@ type HostFacts struct {
 	Hostname         string           `json:"hostname,omitempty"`
 	Tags             []string         `json:"tags,omitempty"`
 	ExpectedServices []string         `json:"expectedServices,omitempty"`
+	StorageMount     string           `json:"storageMount,omitempty"`
 	Reachable        bool             `json:"reachable"`
 	CPUCores         int              `json:"cpuCores,omitempty"`
 	Load1            float64          `json:"load1,omitempty"`
 	Load5            float64          `json:"load5,omitempty"`
 	Load15           float64          `json:"load15,omitempty"`
+	UptimeSeconds    float64          `json:"uptimeSeconds,omitempty"`
 	MemoryTotalMB    int64            `json:"memoryTotalMb,omitempty"`
 	MemoryUsedMB     int64            `json:"memoryUsedMb,omitempty"`
 	MemoryAvailMB    int64            `json:"memoryAvailMb,omitempty"`
@@ -53,6 +72,11 @@ type HostFacts struct {
 	DiskTotalGB      float64          `json:"diskTotalGb,omitempty"`
 	DiskFreeGB       float64          `json:"diskFreeGb,omitempty"`
 	DiskUsedPercent  float64          `json:"diskUsedPercent,omitempty"`
+	Mounts           []MountFacts     `json:"mounts,omitempty"`
+	RebootRequired   bool             `json:"rebootRequired,omitempty"`
+	FailedUnits      []string         `json:"failedUnits,omitempty"`
+	ListeningPorts   []int            `json:"listeningPorts,omitempty"`
+	GPUs             []GPUFacts       `json:"gpus,omitempty"`
 	Containers       []ContainerFacts `json:"containers,omitempty"`
 	CollectedAt      time.Time        `json:"collectedAt"`
 	CollectionErrors []string         `json:"collectionErrors,omitempty"`
@@ -71,4 +95,23 @@ func (h HostFacts) LoadPerCore() float64 {
 		return h.Load1
 	}
 	return h.Load1 / float64(h.CPUCores)
+}
+
+// SwapUsedPercent returns swap utilization 0–100 when swap exists.
+func (h HostFacts) SwapUsedPercent() float64 {
+	if h.SwapTotalMB <= 0 {
+		return 0
+	}
+	return 100 * float64(h.SwapUsedMB) / float64(h.SwapTotalMB)
+}
+
+// HighSwapPressure is true when swap is meaningfully in use.
+func (h HostFacts) HighSwapPressure() bool {
+	if h.SwapTotalMB <= 0 {
+		return false
+	}
+	if h.SwapUsedMB >= 512 {
+		return true
+	}
+	return h.SwapUsedPercent() >= 25
 }

@@ -53,6 +53,15 @@ func TestParseRemoteOutputOK(t *testing.T) {
 	if facts.DiskUsedPercent != 53 {
 		t.Fatalf("diskUsedPercent = %v, want 53", facts.DiskUsedPercent)
 	}
+	if len(facts.Mounts) != 2 {
+		t.Fatalf("mounts = %d, want 2", len(facts.Mounts))
+	}
+	if facts.UptimeSeconds < 1045781 || facts.UptimeSeconds > 1045782 {
+		t.Fatalf("uptimeSeconds = %v", facts.UptimeSeconds)
+	}
+	if len(facts.ListeningPorts) != 2 {
+		t.Fatalf("listeningPorts = %#v, want 22 and 443", facts.ListeningPorts)
+	}
 	if len(facts.Containers) != 2 {
 		t.Fatalf("containers = %d, want 2", len(facts.Containers))
 	}
@@ -98,5 +107,32 @@ func TestParseRemoteOutputNoDocker(t *testing.T) {
 	}
 	if len(facts.CollectionErrors) == 0 {
 		t.Fatal("expected docker collection error")
+	}
+}
+
+func TestParseRemoteOutputStorageMount(t *testing.T) {
+	t.Parallel()
+
+	raw, err := os.ReadFile(filepath.Join("..", "..", "testdata", "sample", "remote_ok.txt"))
+	if err != nil {
+		t.Fatalf("read fixture: %v", err)
+	}
+
+	server := inventory.ResolvedServer{
+		ID:           "sovg-1",
+		Name:         "Sovg-1",
+		StorageMount: "/mnt/data",
+		SSH:          inventory.SSHTarget{Host: "sovg-1"},
+	}
+	facts := collect.ParseRemoteOutput(server, string(raw), time.Now().UTC())
+	if facts.StorageMount != "/mnt/data" {
+		t.Fatalf("storageMount = %q", facts.StorageMount)
+	}
+	if facts.DiskUsedPercent != 27 {
+		t.Fatalf("diskUsedPercent = %v, want 27 (from /mnt/data)", facts.DiskUsedPercent)
+	}
+	wantFree := float64(146800640) / (1024 * 1024)
+	if facts.DiskFreeGB != wantFree {
+		t.Fatalf("diskFreeGb = %v, want %v", facts.DiskFreeGB, wantFree)
 	}
 }

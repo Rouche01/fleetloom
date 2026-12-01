@@ -34,6 +34,7 @@ type ServerConfig struct {
 	SSH              SSHTarget           `json:"ssh"`
 	Tags             []string            `json:"tags,omitempty"`
 	ExpectedServices []string            `json:"expectedServices,omitempty"`
+	StorageMount     string              `json:"storageMount,omitempty"`
 	Constraints      ResourceConstraints `json:"constraints,omitempty"`
 	Notes            string              `json:"notes,omitempty"`
 	Enabled          bool                `json:"enabled"`
@@ -60,6 +61,7 @@ type ResolvedServer struct {
 	SSH              SSHTarget
 	Tags             []string
 	ExpectedServices []string
+	StorageMount     string
 	Constraints      ResourceConstraints
 	Notes            string
 	Enabled          bool

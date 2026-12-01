@@ -135,6 +135,34 @@ async function main() {
   );
 
   server.registerTool(
+    "fleet_doctor",
+    {
+      description:
+        "Diagnose Fleetloom setup: validate inventory schema, probe SSH reachability/latency per host, required remote tools (free/df/nproc), and Docker daemon access. Use when status/placement fails or a host looks misconfigured.",
+      inputSchema: {
+        inventory: z
+          .string()
+          .optional()
+          .describe(
+            "Optional path to servers.json. Defaults to FLEETLOOM_INVENTORY or the Go CLI default (~/.config/fleetloom/servers.json).",
+          ),
+      },
+    },
+    async ({ inventory }) => {
+      try {
+        const cfg = {
+          ...config,
+          inventory: resolveInventory(config.inventory, inventory),
+        };
+        const payload = await runFleetloom(cfg, ["doctor"]);
+        return textResult(payload);
+      } catch (err) {
+        return errorResult(err);
+      }
+    },
+  );
+
+  server.registerTool(
     "place_service",
     {
       description:

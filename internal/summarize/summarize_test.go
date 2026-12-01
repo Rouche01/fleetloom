@@ -14,12 +14,12 @@ func TestFleetSummaryHealthy(t *testing.T) {
 	summary := summarize.Fleet(model.FleetSnapshot{
 		Hosts: []model.HostFacts{
 			{
-				ServerID:      "sovg-1",
-				Name:          "Sovg-1",
-				Reachable:     true,
-				CPUCores:      4,
-				Load1:         0.4,
-				MemoryAvailMB: 6000,
+				ServerID:        "sovg-1",
+				Name:            "Sovg-1",
+				Reachable:       true,
+				CPUCores:        4,
+				Load1:           0.4,
+				MemoryAvailMB:   6000,
 				DiskUsedPercent: 40,
 				Containers: []model.ContainerFacts{
 					{Name: "stirling-pdf", CPUPercent: 12.5},

@@ -90,6 +90,7 @@ func (c *Collector) collectOne(ctx context.Context, server inventory.ResolvedSer
 			Name:             server.Name,
 			Tags:             append([]string(nil), server.Tags...),
 			ExpectedServices: append([]string(nil), server.ExpectedServices...),
+			StorageMount:     strings.TrimSpace(server.StorageMount),
 			Reachable:        false,
 			CollectedAt:      now,
 			Containers:       []model.ContainerFacts{},

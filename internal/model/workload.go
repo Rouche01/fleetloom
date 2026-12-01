@@ -58,3 +58,26 @@ type ListServersResult struct {
 	Summary string          `json:"summary"`
 	Servers []ServerListing `json:"servers"`
 }
+
+// Doctor check statuses.
+const (
+	DoctorPass = "pass"
+	DoctorWarn = "warn"
+	DoctorFail = "fail"
+)
+
+// DoctorCheck is one structured diagnostic item with remediation hint.
+type DoctorCheck struct {
+	ID        string `json:"id"`
+	ServerID  string `json:"serverId,omitempty"`
+	Status    string `json:"status"`
+	Message   string `json:"message"`
+	Hint      string `json:"hint,omitempty"`
+	LatencyMS int64  `json:"latencyMs,omitempty"`
+}
+
+// DoctorResult is the fleetloom doctor / fleet_doctor payload.
+type DoctorResult struct {
+	Summary string        `json:"summary"`
+	Checks  []DoctorCheck `json:"checks"`
+}

@@ -35,6 +35,7 @@ type serverWire struct {
 	SSH              SSHTarget           `json:"ssh"`
 	Tags             []string            `json:"tags,omitempty"`
 	ExpectedServices []string            `json:"expectedServices,omitempty"`
+	StorageMount     string              `json:"storageMount,omitempty"`
 	Constraints      ResourceConstraints `json:"constraints,omitempty"`
 	Notes            string              `json:"notes,omitempty"`
 	Enabled          *bool               `json:"enabled"`
@@ -80,6 +81,7 @@ func Parse(raw []byte) (*Inventory, error) {
 			SSH:              w.SSH,
 			Tags:             tags,
 			ExpectedServices: services,
+			StorageMount:     w.StorageMount,
 			Constraints:      w.Constraints,
 			Notes:            w.Notes,
 			Enabled:          enabled,

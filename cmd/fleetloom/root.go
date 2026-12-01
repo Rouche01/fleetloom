@@ -51,6 +51,7 @@ func newRootCmd() *cobra.Command {
 	root.AddCommand(newVersionCmd())
 	root.AddCommand(newInitCmd())
 	root.AddCommand(newStatusCmd())
+	root.AddCommand(newDoctorCmd())
 	root.AddCommand(newPlaceCmd())
 	root.AddCommand(newListServersCmd())
 	root.AddCommand(newDiscoverCmd())
