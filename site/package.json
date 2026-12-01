@@ -5,9 +5,10 @@
     "node": ">=24"
   },
   "scripts": {
-    "dev": "wrangler dev",
-    "deploy": "wrangler deploy",
-    "deploy:dry": "wrangler deploy --dry-run"
+    "sync-assets": "mkdir -p public/assets && cp ../brand/logo/logo.png ../brand/logo/icon.png ../brand/logo/icon-white.png ../brand/logo/favicon.png ../brand/logo/favicon-32.png ../brand/logo/favicon-48.png ../brand/logo/favicon.ico public/assets/",
+    "dev": "npm run sync-assets && wrangler dev",
+    "deploy": "npm run sync-assets && wrangler deploy",
+    "deploy:dry": "npm run sync-assets && wrangler deploy --dry-run"
   },
   "devDependencies": {
     "wrangler": "^4.170.0"

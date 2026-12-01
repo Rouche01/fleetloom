@@ -3,20 +3,304 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Fleetloom: which of your servers should run this?</title>
     <meta
       name="description"
-      content="Fleetloom — plain-English fleet awareness for SSH-reachable servers."
+      content="Fleetloom checks your SSH servers and tells you where a new service fits, or when you need another machine. Free, open source, no agents to install."
     />
-    <title>Fleetloom</title>
+    <meta name="theme-color" content="#F3F7F6" />
     <link rel="icon" href="/assets/favicon.png" type="image/png" />
+    <link rel="icon" href="/assets/favicon-32.png" type="image/png" sizes="32x32" />
+    <link rel="apple-touch-icon" href="/assets/favicon-48.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=Source+Sans+3:wght@400;500;600&display=swap"
+      rel="stylesheet"
+    />
     <link rel="stylesheet" href="/styles.css" />
   </head>
   <body>
-    <main class="scaffold">
-      <p class="scaffold__label">Fleetloom</p>
-      <p class="scaffold__note">
-        Site scaffold. Landing design is the next plan step.
-      </p>
-    </main>
+    <!-- Structure mirrored from Flowstep Desktop landing JSX -->
+    <header class="site-header">
+      <div class="shell site-header__inner">
+        <a href="/">
+          <img
+            class="logo-lockup"
+            src="/assets/logo.png"
+            alt="Fleetloom"
+            width="128"
+            height="32"
+            decoding="async"
+          />
+        </a>
+        <nav class="site-nav" aria-label="Primary">
+          <a href="#questions">How it works</a>
+          <a href="#cursor">Cursor</a>
+          <a href="#install">Install</a>
+          <a href="#faq">FAQ</a>
+        </nav>
+      </div>
+    </header>
+
+    <div class="shell">
+      <main>
+        <section class="hero">
+          <div class="hero-copy">
+            <p class="eyebrow">For homelabs and small self-hosted fleets</p>
+            <h1>Which of your servers should run this?</h1>
+            <p class="lede">
+              Fleetloom checks your SSH hosts and tells you where a new service
+              fits, in plain English. Or that it's time to add another box.
+            </p>
+            <div class="actions">
+              <a class="btn btn-primary" href="#install"
+                >Install with Homebrew →</a
+              >
+              <a
+                class="btn btn-dark"
+                href="https://cursor.com/en/install-mcp?name=fleetloom&config=eyJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsIkBmbGVldGxvb20vbWNwIl0sImVudiI6eyJGTEVFVExPT01fQklOIjoiZmxlZXRsb29tIiwiRkxFRVRMT09NX0lOVkVOVE9SWSI6In4vLmNvbmZpZy9mbGVldGxvb20vc2VydmVycy5qc29uIn19"
+                target="_blank"
+                rel="noopener noreferrer"
+                >Add to Cursor</a
+              >
+            </div>
+            <p class="proof">
+              Open source · MIT · Go CLI · works over plain SSH
+            </p>
+          </div>
+
+          <div class="hero-visual">
+            <div class="terminal">
+              <div class="terminal-chrome" aria-hidden="true">
+                <span></span><span></span><span></span>
+              </div>
+              <div class="terminal-body">
+                <p>
+                  <span class="accent">$</span> fleetloom place --name
+                  batch-worker<br />
+                  <span class="indent">--tag cpu-heavy --min-ram-mb 2048</span>
+                </p>
+                <div class="terminal-result">
+                  <p class="accent">Deploy batch-worker to Lab CPU box.</p>
+                  <p class="muted-on-dark">
+                    Not Sovg-1: 900 MiB memory free, needs 2048 MiB.
+                  </p>
+                </div>
+              </div>
+            </div>
+            <p class="caption">
+              Real placement logic, real reasons. Not a black box.
+            </p>
+          </div>
+        </section>
+
+        <section class="section" id="questions">
+          <h2 class="h2-tight">Two questions, answered in a sentence</h2>
+          <div class="grid-2 questions">
+            <div class="ruled">
+              <h3 class="h3-lg">How's my fleet?</h3>
+              <p class="small muted mt-3">
+                fleetloom status → "Sovg-1 is healthy; Lab CPU box is under
+                pressure; stirling-pdf is the heaviest running service (12.5%
+                CPU)."
+              </p>
+            </div>
+            <div class="ruled">
+              <h3 class="h3-lg">Where should this go?</h3>
+              <p class="small muted mt-3">
+                fleetloom place → a recommended host and why others were ruled
+                out. If nothing fits, it says to consider adding a new server.
+              </p>
+            </div>
+          </div>
+        </section>
+
+        <section class="section" id="how-it-works">
+          <h2>Up and running in three steps</h2>
+          <div class="grid-3 steps">
+            <div class="ruled">
+              <p class="small muted">1</p>
+              <h3 class="h3-lg mt-3">List your servers.</h3>
+              <p class="muted mt-2">
+                fleetloom init creates a small servers.json. Add the hosts you
+                already SSH into.
+              </p>
+            </div>
+            <div class="ruled">
+              <p class="small muted">2</p>
+              <h3 class="h3-lg mt-3">Ask.</h3>
+              <p class="muted mt-2">
+                Run fleetloom status or fleetloom place with the memory, disk,
+                and tags your workload needs.
+              </p>
+            </div>
+            <div class="ruled">
+              <p class="small muted">3</p>
+              <h3 class="h3-lg mt-3">Get a verdict.</h3>
+              <p class="muted mt-2">
+                A named host with reasons, or a clear "you need another server".
+              </p>
+            </div>
+          </div>
+          <p class="small muted mt-8">
+            Tailscale optional. fleetloom discover can draft your inventory from
+            your tailnet.
+          </p>
+        </section>
+
+        <section class="section" id="cursor">
+          <div class="cursor-grid">
+            <h2 class="h2-sm">Ask Cursor where to deploy it</h2>
+            <div>
+              <p class="lede muted">
+                Open your project and ask "where should I deploy this on my
+                fleet?" Cursor reads your Compose file, works out the memory and
+                disk it needs, and hands Fleetloom the requirements. Fleetloom
+                picks the host. The model never does.
+              </p>
+              <div class="actions actions-lg mt-6">
+                <a
+                  class="btn btn-dark"
+                  href="https://cursor.com/en/install-mcp?name=fleetloom&config=eyJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsIkBmbGVldGxvb20vbWNwIl0sImVudiI6eyJGTEVFVExPT01fQklOIjoiZmxlZXRsb29tIiwiRkxFRVRMT09NX0lOVkVOVE9SWSI6In4vLmNvbmZpZy9mbGVldGxvb20vc2VydmVycy5qc29uIn19"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  >Add to Cursor</a
+                >
+                <a
+                  class="link-plain"
+                  href="https://github.com/Rouche01/fleetloom/blob/main/docs/mcp.md"
+                  >MCP setup docs</a
+                >
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="section" id="trust">
+          <h2>Predictable by design</h2>
+          <div class="grid-2 trust">
+            <div>
+              <h3>Deterministic placement.</h3>
+              <p class="muted mt-2">
+                Same facts in, same host out. AI can describe the workload; it
+                can't choose the server.
+              </p>
+            </div>
+            <div>
+              <h3>No agent on your servers.</h3>
+              <p class="muted mt-2">
+                Fleetloom connects over the SSH you already use.
+              </p>
+            </div>
+            <div>
+              <h3>Shows its work.</h3>
+              <p class="muted mt-2">
+                Every rejected host comes with a reason.
+              </p>
+            </div>
+            <div>
+              <h3>Open source, MIT.</h3>
+              <p class="muted mt-2">Read exactly what it does.</p>
+            </div>
+          </div>
+        </section>
+
+        <section class="section" id="install">
+          <h2>Install in a minute</h2>
+          <div class="install">
+            <div class="install-code" id="brew-cmd">
+              <p>brew install --cask Rouche01/fleetloom/fleetloom</p>
+              <p>fleetloom init</p>
+              <p>fleetloom status</p>
+            </div>
+            <button type="button" class="btn btn-secondary" id="copy-brew">
+              Copy
+            </button>
+          </div>
+          <p class="small muted mt-5 install-note">
+            Binaries and go install in the
+            <a href="https://github.com/Rouche01/fleetloom/blob/main/docs/install.md"
+              >install docs</a
+            >. Needs working SSH to your hosts. Docker is optional; it adds
+            per-container detail.
+          </p>
+        </section>
+
+        <section class="section" id="faq">
+          <h2>FAQ</h2>
+          <div class="grid-2 faq">
+            <div class="ruled ruled-pad">
+              <h3>Do I need Tailscale?</h3>
+              <p class="muted mt-2">
+                No. Any host you can reach with ssh works. Tailscale just makes
+                discovery easier.
+              </p>
+            </div>
+            <div class="ruled ruled-pad">
+              <h3>Do I need Docker?</h3>
+              <p class="muted mt-2">
+                No. If hosts run Docker, you also get container-level load.
+              </p>
+            </div>
+            <div class="ruled ruled-pad">
+              <h3>Does it install anything on my servers?</h3>
+              <p class="muted mt-2">No. It runs from your machine over SSH.</p>
+            </div>
+            <div class="ruled ruled-pad">
+              <h3>Is this another monitoring dashboard?</h3>
+              <p class="muted mt-2">
+                No. It's not trying to replace Beszel or Netdata. It turns
+                current capacity into a placement decision.
+              </p>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <footer class="site-footer">
+      <div class="shell site-footer__inner">
+        <img
+          class="logo-mark"
+          src="/assets/icon.png"
+          alt=""
+          width="32"
+          height="32"
+          decoding="async"
+        />
+        <nav class="footer-nav" aria-label="Footer">
+          <a href="https://github.com/Rouche01/fleetloom">GitHub</a>
+          <span aria-hidden="true">·</span>
+          <a href="https://www.npmjs.com/package/@fleetloom/mcp">npm</a>
+          <span aria-hidden="true">·</span>
+          <a href="https://github.com/Rouche01/fleetloom/blob/main/LICENSE"
+            >MIT license</a
+          >
+        </nav>
+      </div>
+    </footer>
+
+    <script>
+      (() => {
+        const btn = document.getElementById("copy-brew");
+        const cmd = document.getElementById("brew-cmd");
+        if (!btn || !cmd) return;
+        btn.addEventListener("click", async () => {
+          const text = Array.from(cmd.querySelectorAll("p"))
+            .map((p) => p.textContent.trim())
+            .join("\n");
+          try {
+            await navigator.clipboard.writeText(text);
+            btn.textContent = "Copied";
+            setTimeout(() => {
+              btn.textContent = "Copy";
+            }, 1600);
+          } catch {
+            btn.textContent = "Select & copy";
+          }
+        });
+      })();
+    </script>
   </body>
 </html>
