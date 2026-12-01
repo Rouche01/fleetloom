@@ -1,0 +1,49 @@
+:root {
+  --background: #f3f7f6;
+  --foreground: #1b2a3a;
+  --muted-foreground: #45606a;
+  --accent: #2a9d8f;
+  --border: #cbdad8;
+  --font-sans: "Segoe UI", system-ui, sans-serif;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  min-height: 100%;
+}
+
+body {
+  font-family: var(--font-sans);
+  background: var(--background);
+  color: var(--foreground);
+  line-height: 1.5;
+}
+
+.scaffold {
+  min-height: 100vh;
+  display: grid;
+  place-content: center;
+  gap: 0.5rem;
+  padding: 2rem;
+  text-align: center;
+}
+
+.scaffold__label {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.scaffold__note {
+  margin: 0;
+  color: var(--muted-foreground);
+  font-size: 0.95rem;
+}

@@ -12,6 +12,10 @@ node_modules/
 adapters/mcp-ts/dist/
 adapters/mcp-ts/node_modules/
 
+# Cloudflare Wrangler local state
+.wrangler/
+site/.wrangler/
+
 # Secrets / local config
 .env
 .env.*
