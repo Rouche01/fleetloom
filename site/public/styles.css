@@ -447,6 +447,29 @@ h3 {
     grid-template-columns: repeat(3, 1fr);
     gap: 2.5rem;
   }
+
+  .ask {
+    grid-template-columns: 1fr 1fr;
+    column-gap: 3rem;
+    row-gap: 2rem;
+  }
+}
+
+@media (min-width: 1024px) {
+  .ask {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+.ask-lede {
+  margin-top: 0.75rem;
+  max-width: 48rem;
+  font-size: 1rem;
+}
+
+.cmd {
+  font-family: var(--font-mono);
+  color: var(--foreground);
 }
 
 /* Desktop Cursor block: heading | body+CTAs (matches Flowstep screenshot) */

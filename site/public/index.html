@@ -35,7 +35,7 @@
           />
         </a>
         <nav class="site-nav" aria-label="Primary">
-          <a href="#questions">How it works</a>
+          <a href="#ask">How it works</a>
           <a href="#cursor">Cursor</a>
           <a href="#install">Install</a>
           <a href="#faq">FAQ</a>
@@ -95,22 +95,53 @@
           </div>
         </section>
 
-        <section class="section" id="questions">
-          <h2 class="h2-tight">Two questions, answered in a sentence</h2>
-          <div class="grid-2 questions">
+        <section class="section" id="ask">
+          <h2 class="h2-tight">Ask once. Get a grounded answer.</h2>
+          <p class="lede muted ask-lede">
+            Read-only advice over SSH — placement, capacity, and host topology.
+            Nothing is changed on your servers.
+          </p>
+          <div class="grid-3 ask">
             <div class="ruled">
-              <h3 class="h3-lg">How's my fleet?</h3>
+              <h3 class="h3-lg">How’s my fleet?</h3>
               <p class="small muted mt-3">
-                fleetloom status → "Sovg-1 is healthy; Lab CPU box is under
-                pressure; stirling-pdf is the heaviest running service (12.5%
-                CPU)."
+                <span class="cmd">fleetloom status</span> — health, pressure,
+                and service drift in plain English.
               </p>
             </div>
             <div class="ruled">
               <h3 class="h3-lg">Where should this go?</h3>
               <p class="small muted mt-3">
-                fleetloom place → a recommended host and why others were ruled
-                out. If nothing fits, it says to consider adding a new server.
+                <span class="cmd">fleetloom place</span> — ranked host plus why
+                others were ruled out.
+              </p>
+            </div>
+            <div class="ruled">
+              <h3 class="h3-lg">What’s my headroom?</h3>
+              <p class="small muted mt-3">
+                <span class="cmd">fleetloom headroom</span> — usable capacity
+                above your constraints, and when you need another box.
+              </p>
+            </div>
+            <div class="ruled">
+              <h3 class="h3-lg">What should move?</h3>
+              <p class="small muted mt-3">
+                <span class="cmd">fleetloom rebalance</span> — one suggested
+                container move to relieve a stressed host (advisory only).
+              </p>
+            </div>
+            <div class="ruled">
+              <h3 class="h3-lg">How do I wire it here?</h3>
+              <p class="small muted mt-3">
+                <span class="cmd">fleetloom advise-deploy</span> — host-grounded
+                proxy, network, stack path, and pre-flight checklist.
+              </p>
+            </div>
+            <div class="ruled">
+              <h3 class="h3-lg">What’s on this host?</h3>
+              <p class="small muted mt-3">
+                <span class="cmd">fleetloom host / find / compare</span> —
+                deep-dive one machine, locate a service, or compare boxes.
               </p>
             </div>
           </div>
@@ -131,15 +162,16 @@
               <p class="small muted">2</p>
               <h3 class="h3-lg mt-3">Ask.</h3>
               <p class="muted mt-2">
-                Run fleetloom status or fleetloom place with the memory, disk,
-                and tags your workload needs.
+                Run status, place, headroom, rebalance, or advise-deploy with
+                the constraints your workload needs.
               </p>
             </div>
             <div class="ruled">
               <p class="small muted">3</p>
-              <h3 class="h3-lg mt-3">Get a verdict.</h3>
+              <h3 class="h3-lg mt-3">Get a grounded verdict.</h3>
               <p class="muted mt-2">
-                A named host with reasons, or a clear "you need another server".
+                A named host with reasons, a deploy brief, or a clear “you need
+                another server”.
               </p>
             </div>
           </div>
@@ -154,10 +186,12 @@
             <h2 class="h2-sm">Ask Cursor where to deploy it</h2>
             <div>
               <p class="lede muted">
-                Open your project and ask "where should I deploy this on my
-                fleet?" Cursor reads your Compose file, works out the memory and
-                disk it needs, and hands Fleetloom the requirements. Fleetloom
-                picks the host. The model never does.
+                Open your project and ask where to deploy it, whether you have
+                headroom, or what should move. Cursor can read a Compose file or
+                use presets, then calls Fleetloom tools (place_service,
+                place_workloads, advise_deploy, fleet_headroom,
+                suggest_rebalance, and more). Fleetloom scores live host facts
+                and returns the answer. The model never invents the host.
               </p>
               <div class="actions actions-lg mt-6">
                 <a
@@ -250,8 +284,8 @@
             <div class="ruled ruled-pad">
               <h3>Is this another monitoring dashboard?</h3>
               <p class="muted mt-2">
-                No. It's not trying to replace Beszel or Netdata. It turns
-                current capacity into a placement decision.
+                No. It's not trying to replace Beszel or Netdata. It turns live
+                capacity into placement and deploy advice.
               </p>
             </div>
           </div>
