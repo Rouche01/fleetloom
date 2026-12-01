@@ -2,6 +2,8 @@
 
 Thin TypeScript adapter ([`@fleetloom/mcp`](https://www.npmjs.com/package/@fleetloom/mcp)). Cursor’s model infers structured placement requirements; the Go CLI does scoring against your SSH-reachable inventory (Tailscale optional).
 
+The MCP process advertises Fleetloom brand icons in `serverInfo.icons` (packaged PNGs + `https://fleetloom.theemate.com/assets/…` fallbacks). Restart/reload the MCP server after upgrading the adapter to pick them up; Cursor’s UI may still fall back to a letter avatar on some builds.
+
 ```text
 project/chat → Cursor LLM → place_service(WorkloadRequest)
                               ↓

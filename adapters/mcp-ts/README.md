@@ -1,6 +1,8 @@
 # @fleetloom/mcp
 
-Thin Cursor [MCP](https://modelcontextprotocol.io) adapter for [Fleetloom](https://github.com/Rouche01/fleetloom). Cursor talks to this process over stdio; the adapter shells out to the `fleetloom` CLI.
+Thin Cursor [MCP](https://modelcontextprotocol.io) adapter for [Fleetloom](https://fleetloom.theemate.com). Cursor talks to this process over stdio; the adapter shells out to the `fleetloom` CLI.
+
+The server advertises Fleetloom brand icons via MCP `serverInfo.icons` (embedded PNGs in `assets/` plus site URL fallbacks).
 
 ## Prerequisites
 

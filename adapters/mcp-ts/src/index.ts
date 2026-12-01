@@ -11,6 +11,7 @@ import {
   placeWorkloads,
   runFleetloom,
 } from "./cli.js";
+import { fleetloomIcons } from "./icons.js";
 
 const require = createRequire(import.meta.url);
 
@@ -149,9 +150,15 @@ function resolveInventory(
 
 async function main() {
   const config = loadConfig();
+  const icons = fleetloomIcons();
   const server = new McpServer({
     name: "fleetloom",
     version: packageVersion(),
+    title: "Fleetloom",
+    description:
+      "Plain-English fleet awareness for SSH-reachable hosts — status, placement, maintenance, and capacity advice.",
+    websiteUrl: "https://fleetloom.theemate.com",
+    ...(icons.length > 0 ? { icons } : {}),
   });
 
   server.registerTool(
