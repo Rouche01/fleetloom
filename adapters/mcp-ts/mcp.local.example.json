@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "fleetloom": {
+      "command": "node",
+      "args": ["/ABS/PATH/TO/fleetloom/adapters/mcp-ts/dist/index.js"],
+      "env": {
+        "FLEETLOOM_BIN": "fleetloom",
+        "FLEETLOOM_INVENTORY": "~/.config/fleetloom/servers.json"
+      }
+    }
+  }
+}

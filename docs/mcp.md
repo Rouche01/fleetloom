@@ -90,18 +90,18 @@ Or install from [GitHub Releases](https://github.com/Rouche01/fleetloom/releases
 
 Ensure `fleetloom` is on your `PATH`, then click:
 
-[![Add to Cursor](https://cursor.com/deeplink/mcp-install-dark.svg)](https://cursor.com/en/install-mcp?name=fleetloom&config=eyJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsIkBmbGVldGxvb20vbWNwIl0sImVudiI6eyJGTEVFVExPT01fQklOIjoiZmxlZXRsb29tIiwiRkxFRVRMT09NX0lOVkVOVE9SWSI6In4vLmNvbmZpZy9mbGVldGxvb20vc2VydmVycy5qc29uIn19)
+[![Add to Cursor](https://cursor.com/deeplink/mcp-install-dark.svg)](https://cursor.com/en/install-mcp?name=fleetloom&config=eyJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsIkBmbGVldGxvb20vbWNwQDAuMi4wIl0sImVudiI6eyJGTEVFVExPT01fQklOIjoiZmxlZXRsb29tIiwiRkxFRVRMT09NX0lOVkVOVE9SWSI6In4vLmNvbmZpZy9mbGVldGxvb20vc2VydmVycy5qc29uIn19)
 
-That installs an MCP entry using `npx -y @fleetloom/mcp`, `FLEETLOOM_BIN=fleetloom`, and `FLEETLOOM_INVENTORY=~/.config/fleetloom/servers.json` (`~` is expanded by the adapter).
+That installs an MCP entry using `npx -y @fleetloom/mcp@0.2.0`, `FLEETLOOM_BIN=fleetloom`, and `FLEETLOOM_INVENTORY=~/.config/fleetloom/servers.json` (`~` is expanded by the adapter).
 
 ### 3. Or wire Cursor manually (`~/.cursor/mcp.json`)
 
-Merge an entry like [adapters/mcp-ts/mcp.example.json](../adapters/mcp-ts/mcp.example.json):
+**Published (pin the version — avoid unpinned `npx @fleetloom/mcp`):**
 
 ```json
 "fleetloom": {
   "command": "npx",
-  "args": ["-y", "@fleetloom/mcp"],
+  "args": ["-y", "@fleetloom/mcp@0.2.0"],
   "env": {
     "FLEETLOOM_BIN": "fleetloom",
     "FLEETLOOM_INVENTORY": "~/.config/fleetloom/servers.json"
@@ -109,10 +109,27 @@ Merge an entry like [adapters/mcp-ts/mcp.example.json](../adapters/mcp-ts/mcp.ex
 }
 ```
 
+See [adapters/mcp-ts/mcp.example.json](../adapters/mcp-ts/mcp.example.json).
+
+**Local checkout (recommended while developing MCP tools):**
+
+```json
+"fleetloom": {
+  "command": "node",
+  "args": ["/ABS/PATH/TO/fleetloom/adapters/mcp-ts/dist/index.js"],
+  "env": {
+    "FLEETLOOM_BIN": "fleetloom",
+    "FLEETLOOM_INVENTORY": "~/.config/fleetloom/servers.json"
+  }
+}
+```
+
+Run `npm run build` in `adapters/mcp-ts` after adapter changes. See [adapters/mcp-ts/mcp.local.example.json](../adapters/mcp-ts/mcp.local.example.json).
+
 Notes:
 
 - Prefer `fleetloom` on `PATH` after Homebrew; or set `FLEETLOOM_BIN` to `$(brew --prefix)/bin/fleetloom`.
-- Restart Cursor / reload MCP after editing.
+- After changing MCP config or publishing a new tool set: toggle the server off/on (or quit Cursor), then **start a new Agent chat**. Open chats can keep an old tool catalog even when disk/npm already has the new package.
 
 ### Environment
 
@@ -140,7 +157,7 @@ Or start the MCP process (stdio; Ctrl+C after it stays up cleanly):
 ```bash
 FLEETLOOM_BIN="$(brew --prefix)/bin/fleetloom" \
 FLEETLOOM_INVENTORY="$HOME/.config/fleetloom/servers.json" \
-npx -y @fleetloom/mcp
+npx -y @fleetloom/mcp@0.2.0
 ```
 
 ## Develop the adapter from source

@@ -15,14 +15,14 @@ See [docs/install.md](https://github.com/Rouche01/fleetloom/blob/main/docs/insta
 
 ## Cursor config
 
-[![Add to Cursor](https://cursor.com/deeplink/mcp-install-dark.svg)](https://cursor.com/en/install-mcp?name=fleetloom&config=eyJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsIkBmbGVldGxvb20vbWNwIl0sImVudiI6eyJGTEVFVExPT01fQklOIjoiZmxlZXRsb29tIiwiRkxFRVRMT09NX0lOVkVOVE9SWSI6In4vLmNvbmZpZy9mbGVldGxvb20vc2VydmVycy5qc29uIn19)
+[![Add to Cursor](https://cursor.com/deeplink/mcp-install-dark.svg)](https://cursor.com/en/install-mcp?name=fleetloom&config=eyJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsIkBmbGVldGxvb20vbWNwQDAuMi4wIl0sImVudiI6eyJGTEVFVExPT01fQklOIjoiZmxlZXRsb29tIiwiRkxFRVRMT09NX0lOVkVOVE9SWSI6In4vLmNvbmZpZy9mbGVldGxvb20vc2VydmVycy5qc29uIn19)
 
 Or add manually:
 
 ```json
 "fleetloom": {
   "command": "npx",
-  "args": ["-y", "@fleetloom/mcp"],
+      "args": ["-y", "@fleetloom/mcp@0.2.0"],
   "env": {
     "FLEETLOOM_BIN": "fleetloom",
     "FLEETLOOM_INVENTORY": "~/.config/fleetloom/servers.json"
