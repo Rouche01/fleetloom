@@ -19,6 +19,7 @@ var (
 var (
 	inventoryPath string
 	jsonOutput    bool
+	outputFormat  string
 	cacheTTL      time.Duration
 	noCache       bool
 )
@@ -39,7 +40,8 @@ func newRootCmd() *cobra.Command {
 		inventory.ResolveDefaultInventoryPath(),
 		"path to servers inventory JSON (defaults to ~/.config/fleetloom/servers.json if present, else ./servers.json)",
 	)
-	root.PersistentFlags().BoolVar(&jsonOutput, "json", false, "emit machine-readable JSON")
+	root.PersistentFlags().BoolVar(&jsonOutput, "json", false, "emit machine-readable JSON (alias for --format json)")
+	root.PersistentFlags().StringVar(&outputFormat, "format", "text", "output format: text|table|markdown|json")
 	root.PersistentFlags().DurationVar(
 		&cacheTTL,
 		"cache-ttl",
@@ -51,6 +53,10 @@ func newRootCmd() *cobra.Command {
 	root.AddCommand(newVersionCmd())
 	root.AddCommand(newInitCmd())
 	root.AddCommand(newStatusCmd())
+	root.AddCommand(newHostCmd())
+	root.AddCommand(newFindCmd())
+	root.AddCommand(newCompareCmd())
+	root.AddCommand(newInventoryCmd())
 	root.AddCommand(newDoctorCmd())
 	root.AddCommand(newPlaceCmd())
 	root.AddCommand(newListServersCmd())

@@ -21,7 +21,7 @@ func newDoctorCmd() *cobra.Command {
 				return err
 			}
 			out := cmd.OutOrStdout()
-			if jsonOutput {
+			if effectiveFormat() == "json" {
 				return writeJSON(out, result)
 			}
 			writeHumanSummary(out, result.Summary)

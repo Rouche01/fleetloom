@@ -59,7 +59,7 @@ Natural-language intent should be reduced to these fields first (for example by 
 				if err != nil {
 					return err
 				}
-				if jsonOutput {
+				if effectiveFormat() == "json" {
 					return writeJSON(out, result)
 				}
 				writeHumanSummary(out, result.Summary)
@@ -98,7 +98,7 @@ Natural-language intent should be reduced to these fields first (for example by 
 				return err
 			}
 
-			if jsonOutput {
+			if effectiveFormat() == "json" {
 				return writeJSON(out, decision)
 			}
 

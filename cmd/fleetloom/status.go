@@ -3,50 +3,81 @@ package main
 import (
 	"context"
 	"fmt"
+	"io"
+	"strconv"
+	"time"
 
 	"github.com/Rouche01/fleetloom/internal/app"
+	"github.com/Rouche01/fleetloom/internal/model"
 	"github.com/spf13/cobra"
 )
 
 func newStatusCmd() *cobra.Command {
-	return &cobra.Command{
+	var watchEvery time.Duration
+
+	cmd := &cobra.Command{
 		Use:   "status",
 		Short: "Summarize fleet health",
-		Long:  "Poll enabled servers over SSH and print a plain-English fleet summary. Use --json for structured facts.",
+		Long:  "Poll enabled servers over SSH and print a plain-English fleet summary. Use --format json for structured facts.",
 		RunE: func(cmd *cobra.Command, args []string) error {
-			a := app.NewWithCacheTTL(inventoryPath, cacheDuration())
-			result, err := a.Status(context.Background())
-			if err != nil {
-				return err
-			}
 			out := cmd.OutOrStdout()
-			if jsonOutput {
-				return writeJSON(out, result)
-			}
-			writeHumanSummary(out, result.Summary)
-			for _, h := range result.Snapshot.Hosts {
-				state := "ok"
-				if !h.Reachable {
-					state = "unreachable"
-				} else if len(h.CollectionErrors) > 0 {
-					state = "degraded"
+			return runWatch(watchEvery, func() error {
+				a := app.NewWithCacheTTL(inventoryPath, cacheDurationForWatch(watchEvery > 0))
+				result, err := a.Status(context.Background())
+				if err != nil {
+					return err
 				}
-				fmt.Fprintf(out, "  - %s (%s): memAvail=%dMiB diskFree=%.1fGiB load1=%.2f cores=%d containers=%d\n",
-					h.Name, state, h.MemoryAvailMB, h.DiskFreeGB, h.Load1, h.CPUCores, len(h.Containers))
-			}
-			if len(result.Drift) > 0 {
-				fmt.Fprintln(out, "Drift:")
-				for _, d := range result.Drift {
-					fmt.Fprintf(out, "  - [%s] %s (%s): %s\n", d.Kind, d.Target, d.HostName, d.Detail)
-				}
-			}
-			if len(result.Policies) > 0 {
-				fmt.Fprintln(out, "Policies:")
-				for _, p := range result.Policies {
-					fmt.Fprintf(out, "  - [%s] %s (%s): %s\n", p.Kind, p.PolicyID, p.HostName, p.Detail)
-				}
-			}
-			return nil
+				return writeStatus(out, result)
+			})
 		},
 	}
+	cmd.Flags().DurationVar(&watchEvery, "watch", 0, "refresh fleet status every duration (bypasses cache)")
+	return cmd
+}
+
+func writeStatus(out io.Writer, result *model.FleetStatus) error {
+	return writePayload(out, result.Summary, result, func(w io.Writer) {
+		headers := []string{"host", "state", "memMiB", "diskGiB", "load1", "cores", "containers"}
+		rows := make([][]string, 0, len(result.Snapshot.Hosts))
+		for _, h := range result.Snapshot.Hosts {
+			state := "ok"
+			if !h.Reachable {
+				state = "unreachable"
+			} else if len(h.CollectionErrors) > 0 {
+				state = "degraded"
+			}
+			rows = append(rows, []string{
+				h.Name,
+				state,
+				strconv.FormatInt(h.MemoryAvailMB, 10),
+				fmt.Sprintf("%.1f", h.DiskFreeGB),
+				fmt.Sprintf("%.2f", h.Load1),
+				strconv.Itoa(h.CPUCores),
+				strconv.Itoa(len(h.Containers)),
+			})
+		}
+		switch effectiveFormat() {
+		case "markdown":
+			writeMarkdownTable(w, headers, rows)
+		case "table":
+			writeTable(w, headers, rows)
+		default:
+			for _, row := range rows {
+				fmt.Fprintf(w, "  - %s (%s): memAvail=%sMiB diskFree=%sGiB load1=%s cores=%s containers=%s\n",
+					row[0], row[1], row[2], row[3], row[4], row[5], row[6])
+			}
+		}
+		if len(result.Drift) > 0 {
+			fmt.Fprintln(w, "Drift:")
+			for _, d := range result.Drift {
+				fmt.Fprintf(w, "  - [%s] %s (%s): %s\n", d.Kind, d.Target, d.HostName, d.Detail)
+			}
+		}
+		if len(result.Policies) > 0 {
+			fmt.Fprintln(w, "Policies:")
+			for _, p := range result.Policies {
+				fmt.Fprintf(w, "  - [%s] %s (%s): %s\n", p.Kind, p.PolicyID, p.HostName, p.Detail)
+			}
+		}
+	})
 }

@@ -46,7 +46,7 @@ Never silently overwrites servers.json — writing that path requires --force.`,
 			}
 
 			out := cmd.OutOrStdout()
-			if jsonOutput {
+			if effectiveFormat() == "json" {
 				if err := writeJSON(out, result); err != nil {
 					return err
 				}
@@ -79,7 +79,7 @@ Never silently overwrites servers.json — writing that path requires --force.`,
 			}
 
 			if writePath == "" {
-				if !jsonOutput {
+				if effectiveFormat() != "json" {
 					fmt.Fprintln(out, "Tip: write a draft with --write discovered.servers.json (review before replacing servers.json).")
 				}
 				return nil

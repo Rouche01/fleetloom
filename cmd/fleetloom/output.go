@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"strings"
+	"text/tabwriter"
 )
 
 func writeJSON(w io.Writer, v any) error {
@@ -14,4 +16,55 @@ func writeJSON(w io.Writer, v any) error {
 
 func writeHumanSummary(w io.Writer, summary string) {
 	fmt.Fprintln(w, summary)
+}
+
+func effectiveFormat() string {
+	if jsonOutput {
+		return "json"
+	}
+	f := strings.ToLower(strings.TrimSpace(outputFormat))
+	switch f {
+	case "", "text":
+		return "text"
+	case "table", "markdown", "json":
+		return f
+	default:
+		return "text"
+	}
+}
+
+func writePayload(w io.Writer, summary string, v any, textBody func(io.Writer)) error {
+	switch effectiveFormat() {
+	case "json":
+		return writeJSON(w, v)
+	case "markdown":
+		fmt.Fprintf(w, "## Summary\n\n%s\n\n", summary)
+		textBody(w)
+		return nil
+	default: // text, table (table details left to callers via textBody)
+		writeHumanSummary(w, summary)
+		textBody(w)
+		return nil
+	}
+}
+
+func writeTable(w io.Writer, headers []string, rows [][]string) {
+	tw := tabwriter.NewWriter(w, 0, 4, 2, ' ', 0)
+	fmt.Fprintln(tw, strings.Join(headers, "\t"))
+	for _, row := range rows {
+		fmt.Fprintln(tw, strings.Join(row, "\t"))
+	}
+	_ = tw.Flush()
+}
+
+func writeMarkdownTable(w io.Writer, headers []string, rows [][]string) {
+	fmt.Fprintf(w, "| %s |\n", strings.Join(headers, " | "))
+	sep := make([]string, len(headers))
+	for i := range sep {
+		sep[i] = "---"
+	}
+	fmt.Fprintf(w, "| %s |\n", strings.Join(sep, " | "))
+	for _, row := range rows {
+		fmt.Fprintf(w, "| %s |\n", strings.Join(row, " | "))
+	}
 }

@@ -1,0 +1,72 @@
+package main
+
+import (
+	"context"
+	"fmt"
+	"io"
+	"strings"
+	"time"
+
+	"github.com/Rouche01/fleetloom/internal/app"
+	"github.com/Rouche01/fleetloom/internal/model"
+	"github.com/spf13/cobra"
+)
+
+func newHostCmd() *cobra.Command {
+	var watchEvery time.Duration
+
+	cmd := &cobra.Command{
+		Use:   "host <server-id>",
+		Short: "Deep-dive one host",
+		Long:  "Show mounts, swap, containers by Compose project, drift, headroom, and constraints for one server.",
+		Args:  cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			out := cmd.OutOrStdout()
+			return runWatch(watchEvery, func() error {
+				a := app.NewWithCacheTTL(inventoryPath, cacheDurationForWatch(watchEvery > 0))
+				detail, err := a.Host(context.Background(), args[0])
+				if err != nil {
+					return err
+				}
+				return writeHost(out, detail)
+			})
+		},
+	}
+	cmd.Flags().DurationVar(&watchEvery, "watch", 0, "refresh this host view every duration (bypasses cache)")
+	return cmd
+}
+
+func writeHost(out io.Writer, detail *model.HostDetail) error {
+	return writePayload(out, detail.Summary, detail, func(w io.Writer) {
+		fmt.Fprintf(w, "Host: %s (%s) ssh=%s reachable=%v\n", detail.Name, detail.ServerID, detail.SSHHost, detail.Facts.Reachable)
+		if len(detail.Tags) > 0 {
+			fmt.Fprintf(w, "Tags: %s\n", strings.Join(detail.Tags, ", "))
+		}
+		fmt.Fprintf(w, "Capacity: memAvail=%dMiB diskFree=%.1fGiB load1=%.2f cores=%d swap=%d/%dMiB\n",
+			detail.Facts.MemoryAvailMB, detail.Facts.DiskFreeGB, detail.Facts.Load1, detail.Facts.CPUCores,
+			detail.Facts.SwapUsedMB, detail.Facts.SwapTotalMB)
+		fmt.Fprintf(w, "Headroom: mem %+dMiB above floor, disk %+.1fGiB above floor\n",
+			detail.Headroom.MemoryAboveMinMB, detail.Headroom.DiskAboveMinGB)
+		if len(detail.Facts.Mounts) > 0 {
+			fmt.Fprintln(w, "Mounts:")
+			for _, m := range detail.Facts.Mounts {
+				fmt.Fprintf(w, "  - %s: %.1fGiB free (%.0f%% used)\n", m.MountPoint, m.FreeGB, m.UsedPercent)
+			}
+		}
+		if len(detail.ComposeGroups) > 0 {
+			fmt.Fprintln(w, "Containers by Compose project:")
+			for _, g := range detail.ComposeGroups {
+				fmt.Fprintf(w, "  [%s]\n", g.Project)
+				for _, c := range g.Containers {
+					fmt.Fprintf(w, "    - %s state=%s status=%s\n", c.Name, c.State, c.Status)
+				}
+			}
+		}
+		if len(detail.Drift) > 0 {
+			fmt.Fprintln(w, "Drift:")
+			for _, d := range detail.Drift {
+				fmt.Fprintf(w, "  - [%s] %s: %s\n", d.Kind, d.Target, d.Detail)
+			}
+		}
+	})
+}

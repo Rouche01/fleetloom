@@ -16,29 +16,57 @@ project/chat → Cursor LLM → place_service(WorkloadRequest)
 | --- | --- | --- |
 | `fleet_status` | `fleetloom status --json` | Fleet health summary + host facts |
 | `list_servers` | `fleetloom list-servers --json` | Configured hosts (optional `--live`) |
+| `fleet_doctor` | `fleetloom doctor --json` | Inventory/SSH/tools/Docker diagnostics |
 | `place_service` | `fleetloom place --request-file … --json` | Placement from structured infra requirements |
+| `place_workloads` | `fleetloom place --plan … --json` | Sequential what-if multi-workload plan |
+| `explain_host` | `fleetloom host <id> --json` | Deep-dive one host |
+| `find_service` | `fleetloom find <query> --json` | Locate services across hosts |
+| `compare_hosts` | `fleetloom compare <id>… --json` | Side-by-side host comparison |
 
-### `place_service` contract
+## Resources
 
-The model should **not** choose the host. It should infer fields like:
+| URI | Maps to | Purpose |
+| --- | --- | --- |
+| `fleetloom://inventory` | `fleetloom inventory --json` | Sanitized inventory (no identity file paths) |
+| `fleetloom://snapshot/latest` | `fleetloom status --json` | Latest snapshot (disk TTL cache when fresh) |
+
+## Prompts (NL → structured tools)
+
+Use these so Cursor translates chat intent into Fleetloom tool calls **without inventing hosts**:
+
+| Prompt | Use when |
+| --- | --- |
+| `fleet_health_review` | “How’s my fleet?” / pressure & drift review |
+| `placement_check` | “Where should I deploy X?” → `place_service` |
+| `capacity_planning` | Headroom / compare hosts for planning |
+
+### Natural-language placement examples
+
+Ask Cursor things like:
+
+- “Where should I put a stateful Postgres that needs 2 GiB RAM and shouldn’t sit next to Nextcloud?”
+- “Place this Compose stack (`./docker-compose.yml`) on the fleet.”
+- “Use the `jellyfin` preset and forbid `internal-only` hosts.”
+
+Expected model behavior:
+
+1. Infer a v2 `WorkloadRequest` (`name`, `tags`, `requiredTags` / `forbiddenTags`, `antiAffinityServices`, `minMemoryFreeMb`, `minDiskFreeGb`, `stateful`, ports/GPU as needed)
+2. Call `place_service` (or `place_workloads` for several services)
+3. **Never invent `recommendedServerId`** — Fleetloom’s Go scorer decides
+
+Example structured args after NL inference:
 
 ```json
 {
   "name": "nextcloud",
   "tags": ["storage-heavy", "memory-heavy", "public-apps"],
+  "forbiddenTags": ["internal-only"],
   "minMemoryFreeMb": 4096,
   "minDiskFreeGb": 50,
   "stateful": true,
   "notes": "Photo sync with DB sidecars"
 }
 ```
-
-Typical workflow in a deployable project:
-
-1. Open the app repo in Cursor
-2. Ask: “Where should I deploy this on my fleet?”
-3. Cursor inspects Compose/README/context, fills `place_service` args
-4. Fleetloom returns the recommendation summary + ranked candidates
 
 ## Setup
 
@@ -86,18 +114,20 @@ Notes:
 | Variable | Default | Meaning |
 | --- | --- | --- |
 | `FLEETLOOM_BIN` | `fleetloom` on `PATH` | Go binary to execute |
-| `FLEETLOOM_INVENTORY` | `./servers.json` (MCP cwd) | Inventory file |
+| `FLEETLOOM_INVENTORY` | Go CLI default (`~/.config/fleetloom/servers.json` when present) | Inventory file |
 
 Each tool also accepts an optional `inventory` argument to override the path for one call.
 
 ## Smoke test without Cursor
 
-Exercise placement via the CLI the MCP uses under the hood:
-
 ```bash
 fleetloom place -i ~/.config/fleetloom/servers.json --json \
   --name nextcloud --tag storage-heavy --tag memory-heavy \
   --min-ram-mb 4096 --min-disk-gb 50 --stateful
+
+fleetloom host sovg-1 --json
+fleetloom find nextcloud --json
+fleetloom compare sovg-1 home-thinkpad --format table
 ```
 
 Or start the MCP process (stdio; Ctrl+C after it stays up cleanly):

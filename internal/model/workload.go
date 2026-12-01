@@ -120,3 +120,94 @@ type DoctorResult struct {
 	Summary string        `json:"summary"`
 	Checks  []DoctorCheck `json:"checks"`
 }
+
+// HostHeadroom is usable capacity above configured constraints.
+type HostHeadroom struct {
+	MinMemoryFreeMB    int64   `json:"minMemoryFreeMb,omitempty"`
+	MinDiskFreeGB      float64 `json:"minDiskFreeGb,omitempty"`
+	MemoryAboveMinMB   int64   `json:"memoryAboveMinMb"`
+	DiskAboveMinGB     float64 `json:"diskAboveMinGb"`
+	MaxCpuLoadPerCore  float64 `json:"maxCpuLoadPerCore,omitempty"`
+	LoadPerCore        float64 `json:"loadPerCore,omitempty"`
+	MaxDiskUsedPercent float64 `json:"maxDiskUsedPercent,omitempty"`
+}
+
+// ComposeGroup is containers grouped by Compose project label.
+type ComposeGroup struct {
+	Project    string           `json:"project"`
+	Containers []ContainerFacts `json:"containers"`
+}
+
+// HostDetail is the deep-dive payload for fleetloom host / explain_host.
+type HostDetail struct {
+	Summary       string             `json:"summary"`
+	ServerID      string             `json:"serverId"`
+	Name          string             `json:"name"`
+	SSHHost       string             `json:"sshHost"`
+	Tags          []string           `json:"tags,omitempty"`
+	Enabled       bool               `json:"enabled"`
+	Notes         string             `json:"notes,omitempty"`
+	Constraints   map[string]float64 `json:"constraints,omitempty"`
+	Facts         HostFacts          `json:"facts"`
+	Headroom      HostHeadroom       `json:"headroom"`
+	Drift         []DriftFinding     `json:"drift,omitempty"`
+	ComposeGroups []ComposeGroup     `json:"composeGroups,omitempty"`
+}
+
+// FindMatch is one service/location hit for fleetloom find.
+type FindMatch struct {
+	ServerID  string          `json:"serverId"`
+	HostName  string          `json:"hostName"`
+	MatchType string          `json:"matchType"` // container_name|image|compose_project|expected_service|port
+	Match     string          `json:"match"`
+	Container *ContainerFacts `json:"container,omitempty"`
+}
+
+// FindResult is the fleetloom find / find_service payload.
+type FindResult struct {
+	Summary string      `json:"summary"`
+	Query   string      `json:"query"`
+	Matches []FindMatch `json:"matches"`
+}
+
+// CompareHost is one column in a host comparison.
+type CompareHost struct {
+	ServerID       string       `json:"serverId"`
+	Name           string       `json:"name"`
+	Tags           []string     `json:"tags,omitempty"`
+	Reachable      bool         `json:"reachable"`
+	CPUCores       int          `json:"cpuCores,omitempty"`
+	Load1          float64      `json:"load1,omitempty"`
+	MemoryAvailMB  int64        `json:"memoryAvailMb,omitempty"`
+	DiskFreeGB     float64      `json:"diskFreeGb,omitempty"`
+	ContainerCount int          `json:"containerCount"`
+	Headroom       HostHeadroom `json:"headroom"`
+	ActiveStacks   []string     `json:"activeStacks,omitempty"`
+}
+
+// CompareResult is the fleetloom compare / compare_hosts payload.
+type CompareResult struct {
+	Summary string        `json:"summary"`
+	Hosts   []CompareHost `json:"hosts"`
+}
+
+// InventoryView is a sanitized inventory snapshot for MCP resources (no secret paths).
+type InventoryView struct {
+	Summary string              `json:"summary"`
+	Version int                 `json:"version"`
+	Servers []InventoryViewHost `json:"servers"`
+}
+
+// InventoryViewHost is one sanitized inventory entry.
+type InventoryViewHost struct {
+	ID               string   `json:"id"`
+	Name             string   `json:"name"`
+	SSHHost          string   `json:"sshHost"`
+	SSHUser          string   `json:"sshUser,omitempty"`
+	SSHPort          *int     `json:"sshPort,omitempty"`
+	Tags             []string `json:"tags,omitempty"`
+	ExpectedServices []string `json:"expectedServices,omitempty"`
+	StorageMount     string   `json:"storageMount,omitempty"`
+	Enabled          bool     `json:"enabled"`
+	Notes            string   `json:"notes,omitempty"`
+}

@@ -355,6 +355,204 @@ async function main() {
     },
   );
 
+  server.registerTool(
+    "explain_host",
+    {
+      description:
+        "Deep-dive one host: mounts, swap, containers by Compose project, expected-service drift, usable headroom, and constraints.",
+      inputSchema: {
+        serverId: z.string().min(1).describe("Inventory server id"),
+        inventory: z.string().optional(),
+      },
+    },
+    async ({ serverId, inventory }) => {
+      try {
+        const cfg = {
+          ...config,
+          inventory: resolveInventory(config.inventory, inventory),
+        };
+        const payload = await runFleetloom(cfg, ["host", serverId]);
+        return textResult(payload);
+      } catch (err) {
+        return errorResult(err);
+      }
+    },
+  );
+
+  server.registerTool(
+    "find_service",
+    {
+      description:
+        "Locate services across hosts by container name, image, Compose project, expected service, or published port.",
+      inputSchema: {
+        query: z.string().min(1).describe("Search query (name fragment or port number)"),
+        inventory: z.string().optional(),
+      },
+    },
+    async ({ query, inventory }) => {
+      try {
+        const cfg = {
+          ...config,
+          inventory: resolveInventory(config.inventory, inventory),
+        };
+        const payload = await runFleetloom(cfg, ["find", query]);
+        return textResult(payload);
+      } catch (err) {
+        return errorResult(err);
+      }
+    },
+  );
+
+  server.registerTool(
+    "compare_hosts",
+    {
+      description:
+        "Side-by-side comparison of two or more hosts: capacity, headroom, tags, and active stacks.",
+      inputSchema: {
+        serverIds: z
+          .array(z.string().min(1))
+          .min(2)
+          .describe("Two or more inventory server ids"),
+        inventory: z.string().optional(),
+      },
+    },
+    async ({ serverIds, inventory }) => {
+      try {
+        const cfg = {
+          ...config,
+          inventory: resolveInventory(config.inventory, inventory),
+        };
+        const payload = await runFleetloom(cfg, ["compare", ...serverIds]);
+        return textResult(payload);
+      } catch (err) {
+        return errorResult(err);
+      }
+    },
+  );
+
+  server.registerResource(
+    "inventory",
+    "fleetloom://inventory",
+    {
+      description:
+        "Sanitized resolved inventory (no SSH identity file paths). Prefer this over guessing host IDs.",
+      mimeType: "application/json",
+    },
+    async (uri) => {
+      const payload = await runFleetloom(config, ["inventory"]);
+      return {
+        contents: [
+          {
+            uri: uri.href,
+            mimeType: "application/json",
+            text: JSON.stringify(payload, null, 2),
+          },
+        ],
+      };
+    },
+  );
+
+  server.registerResource(
+    "snapshot-latest",
+    "fleetloom://snapshot/latest",
+    {
+      description:
+        "Latest fleet status/snapshot JSON (uses the shared disk TTL cache when fresh).",
+      mimeType: "application/json",
+    },
+    async (uri) => {
+      const payload = await runFleetloom(config, ["status"]);
+      return {
+        contents: [
+          {
+            uri: uri.href,
+            mimeType: "application/json",
+            text: JSON.stringify(payload, null, 2),
+          },
+        ],
+      };
+    },
+  );
+
+  server.registerPrompt(
+    "fleet_health_review",
+    {
+      description:
+        "Review live fleet health using Fleetloom tools, then summarize pressure, drift, and next checks.",
+    },
+    () => ({
+      messages: [
+        {
+          role: "user",
+          content: {
+            type: "text",
+            text: `Use Fleetloom tools only for facts (fleet_status, explain_host, find_service). Summarize:
+1) which hosts are healthy vs under pressure
+2) drift / unhealthy containers
+3) concrete follow-up checks
+Do not invent host capacity.`,
+          },
+        },
+      ],
+    }),
+  );
+
+  server.registerPrompt(
+    "placement_check",
+    {
+      description:
+        "Turn a natural-language deploy request into a structured place_service WorkloadRequest, then call Fleetloom (never choose the host yourself).",
+      argsSchema: {
+        intent: z
+          .string()
+          .describe("What the user wants to deploy / place, in plain language"),
+      },
+    },
+    ({ intent }) => ({
+      messages: [
+        {
+          role: "user",
+          content: {
+            type: "text",
+            text: `User intent: ${intent}
+
+Infer a structured WorkloadRequest (name, tags, requiredTags/forbiddenTags, antiAffinityServices, minMemoryFreeMb, minDiskFreeGb, stateful, requiredPorts, needsGpu as needed).
+Then call place_service with those fields. Optional: composePath or preset when appropriate.
+Never invent recommendedServerId — Fleetloom's Go scorer decides.`,
+          },
+        },
+      ],
+    }),
+  );
+
+  server.registerPrompt(
+    "capacity_planning",
+    {
+      description:
+        "Compare hosts and review capacity/headroom for planning where new work can land.",
+      argsSchema: {
+        focus: z
+          .string()
+          .optional()
+          .describe("Optional focus, e.g. storage-heavy or a service name"),
+      },
+    },
+    ({ focus }) => ({
+      messages: [
+        {
+          role: "user",
+          content: {
+            type: "text",
+            text: `Do capacity planning with Fleetloom tools (fleet_status, compare_hosts, explain_host, find_service).
+Focus: ${focus?.trim() || "general fleet headroom"}
+Report free RAM/disk above constraints, saturated hosts, and where a new workload could fit.
+Do not invent numbers — use tool results.`,
+          },
+        },
+      ],
+    }),
+  );
+
   const transport = new StdioServerTransport();
   await server.connect(transport);
 }
