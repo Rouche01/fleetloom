@@ -34,8 +34,9 @@ type PlacementDecision struct {
 
 // FleetStatus is the structured + human status output.
 type FleetStatus struct {
-	Summary  string        `json:"summary"`
-	Snapshot FleetSnapshot `json:"snapshot"`
+	Summary  string         `json:"summary"`
+	Snapshot FleetSnapshot  `json:"snapshot"`
+	Drift    []DriftFinding `json:"drift,omitempty"`
 }
 
 // ServerListing is inventory metadata optionally enriched with live facts.

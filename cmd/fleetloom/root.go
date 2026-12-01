@@ -3,7 +3,9 @@ package main
 import (
 	"fmt"
 	"os"
+	"time"
 
+	"github.com/Rouche01/fleetloom/internal/collect"
 	"github.com/Rouche01/fleetloom/internal/inventory"
 	"github.com/spf13/cobra"
 )
@@ -17,6 +19,8 @@ var (
 var (
 	inventoryPath string
 	jsonOutput    bool
+	cacheTTL      time.Duration
+	noCache       bool
 )
 
 func newRootCmd() *cobra.Command {
@@ -36,6 +40,13 @@ func newRootCmd() *cobra.Command {
 		"path to servers inventory JSON (defaults to ~/.config/fleetloom/servers.json if present, else ./servers.json)",
 	)
 	root.PersistentFlags().BoolVar(&jsonOutput, "json", false, "emit machine-readable JSON")
+	root.PersistentFlags().DurationVar(
+		&cacheTTL,
+		"cache-ttl",
+		collect.DefaultCacheTTL(),
+		"reuse fleet snapshots from ~/.cache/fleetloom for this duration (0 disables)",
+	)
+	root.PersistentFlags().BoolVar(&noCache, "no-cache", false, "bypass the short-TTL snapshot cache")
 
 	root.AddCommand(newVersionCmd())
 	root.AddCommand(newInitCmd())
@@ -45,6 +56,13 @@ func newRootCmd() *cobra.Command {
 	root.AddCommand(newDiscoverCmd())
 
 	return root
+}
+
+func cacheDuration() time.Duration {
+	if noCache {
+		return 0
+	}
+	return cacheTTL
 }
 
 func execute() int {

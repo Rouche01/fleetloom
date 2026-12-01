@@ -4,14 +4,33 @@ import "time"
 
 // ContainerFacts is normalized Docker container state from a single poll.
 type ContainerFacts struct {
-	ID            string  `json:"id"`
-	Name          string  `json:"name"`
-	Image         string  `json:"image,omitempty"`
-	Status        string  `json:"status,omitempty"`
-	CPUPercent    float64 `json:"cpuPercent"`
-	MemoryUsedMB  float64 `json:"memoryUsedMb"`
-	MemoryLimitMB float64 `json:"memoryLimitMb,omitempty"`
-	MemoryPercent float64 `json:"memoryPercent"`
+	ID             string  `json:"id"`
+	Name           string  `json:"name"`
+	Image          string  `json:"image,omitempty"`
+	State          string  `json:"state,omitempty"`
+	Status         string  `json:"status,omitempty"`
+	Ports          string  `json:"ports,omitempty"`
+	ComposeProject string  `json:"composeProject,omitempty"`
+	CPUPercent     float64 `json:"cpuPercent"`
+	MemoryUsedMB   float64 `json:"memoryUsedMb"`
+	MemoryLimitMB  float64 `json:"memoryLimitMb,omitempty"`
+	MemoryPercent  float64 `json:"memoryPercent"`
+}
+
+// Drift finding kinds reported by analyze.DetectDrift.
+const (
+	DriftMissingExpected    = "missing_expected"
+	DriftUnhealthyContainer = "unhealthy_container"
+	DriftUnexpectedRunning  = "unexpected_running"
+)
+
+// DriftFinding is one deterministic expectedServices / container health mismatch.
+type DriftFinding struct {
+	ServerID string `json:"serverId"`
+	HostName string `json:"hostName,omitempty"`
+	Kind     string `json:"kind"`
+	Target   string `json:"target"`
+	Detail   string `json:"detail,omitempty"`
 }
 
 // HostFacts is normalized capacity and service state for one server.
@@ -41,8 +60,9 @@ type HostFacts struct {
 
 // FleetSnapshot is one parallel poll across the inventory.
 type FleetSnapshot struct {
-	CollectedAt time.Time   `json:"collectedAt"`
-	Hosts       []HostFacts `json:"hosts"`
+	CollectedAt time.Time      `json:"collectedAt"`
+	Hosts       []HostFacts    `json:"hosts"`
+	Drift       []DriftFinding `json:"drift,omitempty"`
 }
 
 // LoadPerCore returns 1-minute load divided by CPU cores when cores are known.

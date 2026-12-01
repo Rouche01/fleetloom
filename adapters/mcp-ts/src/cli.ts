@@ -5,7 +5,8 @@ import { join } from "node:path";
 
 export type FleetloomConfig = {
   bin: string;
-  inventory: string;
+  /** When unset, the Go CLI resolves ~/.config/fleetloom/servers.json itself. */
+  inventory?: string;
 };
 
 /** Expand a leading ~/ to the user home directory (for MCP env / deeplinks). */
@@ -18,12 +19,10 @@ export function expandUserPath(p: string): string {
 }
 
 export function loadConfig(): FleetloomConfig {
+  const inventoryEnv = process.env.FLEETLOOM_INVENTORY?.trim();
   return {
     bin: expandUserPath(process.env.FLEETLOOM_BIN?.trim() || "fleetloom"),
-    inventory: expandUserPath(
-      process.env.FLEETLOOM_INVENTORY?.trim() ||
-        join(process.cwd(), "servers.json"),
-    ),
+    inventory: inventoryEnv ? expandUserPath(inventoryEnv) : undefined,
   };
 }
 
@@ -41,7 +40,10 @@ export async function runFleetloom(
   config: FleetloomConfig,
   args: string[],
 ): Promise<unknown> {
-  const fullArgs = ["--inventory", config.inventory, "--json", ...args];
+  const fullArgs = ["--json", ...args];
+  if (config.inventory) {
+    fullArgs.unshift("--inventory", config.inventory);
+  }
   const { stdout, stderr, code } = await spawnCapture(config.bin, fullArgs);
   if (code !== 0) {
     throw new Error(

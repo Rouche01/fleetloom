@@ -323,12 +323,50 @@ func parseDockerPS(raw string) []model.ContainerFacts {
 		if len(parts) > 2 {
 			c.Image = strings.TrimSpace(parts[2])
 		}
-		if len(parts) > 3 {
+		switch {
+		case len(parts) >= 5:
+			// docker ps -a: ID Names Image State Status [Ports] [ComposeProject]
+			c.State = strings.TrimSpace(parts[3])
+			c.Status = strings.TrimSpace(parts[4])
+			if len(parts) > 5 {
+				c.Ports = strings.TrimSpace(parts[5])
+			}
+			if len(parts) > 6 {
+				c.ComposeProject = strings.TrimSpace(parts[6])
+			}
+		case len(parts) > 3:
+			// Legacy 4-field format: ID Names Image Status
 			c.Status = strings.TrimSpace(parts[3])
+			c.State = deriveStateFromStatus(c.Status)
+		}
+		if c.State == "" && c.Status != "" {
+			c.State = deriveStateFromStatus(c.Status)
 		}
 		out = append(out, c)
 	}
 	return out
+}
+
+func deriveStateFromStatus(status string) string {
+	s := strings.ToLower(strings.TrimSpace(status))
+	switch {
+	case strings.HasPrefix(s, "up"):
+		return "running"
+	case strings.HasPrefix(s, "exited"):
+		return "exited"
+	case strings.HasPrefix(s, "restarting"):
+		return "restarting"
+	case strings.HasPrefix(s, "created"):
+		return "created"
+	case strings.HasPrefix(s, "paused"):
+		return "paused"
+	case strings.HasPrefix(s, "dead"):
+		return "dead"
+	case strings.HasPrefix(s, "removing"):
+		return "removing"
+	default:
+		return ""
+	}
 }
 
 func parseDockerStats(raw string) []model.ContainerFacts {

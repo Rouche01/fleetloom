@@ -1,8 +1,22 @@
 #!/usr/bin/env node
+import { createRequire } from "node:module";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
 import { expandUserPath, loadConfig, placeService, runFleetloom } from "./cli.js";
+
+const require = createRequire(import.meta.url);
+
+function packageVersion(): string {
+  try {
+    const pkg = require("../package.json") as { version?: unknown };
+    return typeof pkg.version === "string" && pkg.version.length > 0
+      ? pkg.version
+      : "0.0.0";
+  } catch {
+    return "0.0.0";
+  }
+}
 
 const TAGS = [
   "storage-heavy",
@@ -38,11 +52,22 @@ function errorResult(err: unknown) {
   };
 }
 
+function resolveInventory(
+  configInventory: string | undefined,
+  toolInventory: string | undefined,
+): string | undefined {
+  const fromTool = toolInventory?.trim();
+  if (fromTool) {
+    return expandUserPath(fromTool);
+  }
+  return configInventory;
+}
+
 async function main() {
   const config = loadConfig();
   const server = new McpServer({
     name: "fleetloom",
-    version: "0.1.0",
+    version: packageVersion(),
   });
 
   server.registerTool(
@@ -55,7 +80,7 @@ async function main() {
           .string()
           .optional()
           .describe(
-            "Optional path to servers.json. Defaults to FLEETLOOM_INVENTORY or ./servers.json.",
+            "Optional path to servers.json. Defaults to FLEETLOOM_INVENTORY or the Go CLI default (~/.config/fleetloom/servers.json).",
           ),
       },
     },
@@ -63,7 +88,7 @@ async function main() {
       try {
         const cfg = {
           ...config,
-          inventory: expandUserPath(inventory?.trim() || config.inventory),
+          inventory: resolveInventory(config.inventory, inventory),
         };
         const payload = await runFleetloom(cfg, ["status"]);
         return textResult(payload);
@@ -87,7 +112,7 @@ async function main() {
           .string()
           .optional()
           .describe(
-            "Optional path to servers.json. Defaults to FLEETLOOM_INVENTORY or ./servers.json.",
+            "Optional path to servers.json. Defaults to FLEETLOOM_INVENTORY or the Go CLI default (~/.config/fleetloom/servers.json).",
           ),
       },
     },
@@ -95,7 +120,7 @@ async function main() {
       try {
         const cfg = {
           ...config,
-          inventory: expandUserPath(inventory?.trim() || config.inventory),
+          inventory: resolveInventory(config.inventory, inventory),
         };
         const args = ["list-servers"];
         if (live) {
@@ -152,7 +177,7 @@ async function main() {
           .string()
           .optional()
           .describe(
-            "Optional path to servers.json. Defaults to FLEETLOOM_INVENTORY or ./servers.json.",
+            "Optional path to servers.json. Defaults to FLEETLOOM_INVENTORY or the Go CLI default (~/.config/fleetloom/servers.json).",
           ),
       },
     },
@@ -160,7 +185,7 @@ async function main() {
       try {
         const cfg = {
           ...config,
-          inventory: expandUserPath(args.inventory?.trim() || config.inventory),
+          inventory: resolveInventory(config.inventory, args.inventory),
         };
         const payload = await placeService(cfg, {
           name: args.name,

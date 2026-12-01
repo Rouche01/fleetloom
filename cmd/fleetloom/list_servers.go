@@ -17,7 +17,7 @@ func newListServersCmd() *cobra.Command {
 		Short: "List configured servers",
 		Long:  "List inventory servers, tags, and notes. Use --live to enrich with a capacity poll.",
 		RunE: func(cmd *cobra.Command, args []string) error {
-			a := app.New(inventoryPath)
+			a := app.NewWithCacheTTL(inventoryPath, cacheDuration())
 			result, err := a.ListServers(context.Background(), live)
 			if err != nil {
 				return err

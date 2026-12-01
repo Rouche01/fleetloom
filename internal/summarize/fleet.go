@@ -66,7 +66,10 @@ func Fleet(snap model.FleetSnapshot) string {
 	if heaviestName != "" {
 		parts = append(parts, fmt.Sprintf("%s is the heaviest running service (%.1f%% CPU)", heaviestName, heaviestCPU))
 	}
-	if len(pressure) == 0 && len(unreachable) == 0 {
+	if driftPart := summarizeDrift(snap.Drift); driftPart != "" {
+		parts = append(parts, driftPart)
+	}
+	if len(pressure) == 0 && len(unreachable) == 0 && len(snap.Drift) == 0 {
 		parts = append(parts, "no host is under immediate pressure")
 	}
 
@@ -74,6 +77,44 @@ func Fleet(snap model.FleetSnapshot) string {
 		return "Fleet status collected, but no hosts reported usable facts."
 	}
 	return capitalize(strings.Join(parts, "; ")) + "."
+}
+
+func summarizeDrift(findings []model.DriftFinding) string {
+	if len(findings) == 0 {
+		return ""
+	}
+	var missing, unhealthy, unexpected []string
+	for _, f := range findings {
+		label := f.Target
+		if f.HostName != "" {
+			label = fmt.Sprintf("%s on %s", f.Target, f.HostName)
+		}
+		switch f.Kind {
+		case model.DriftMissingExpected:
+			missing = append(missing, label)
+		case model.DriftUnhealthyContainer:
+			unhealthy = append(unhealthy, label)
+		case model.DriftUnexpectedRunning:
+			unexpected = append(unexpected, label)
+		}
+	}
+	var bits []string
+	if len(missing) == 1 {
+		bits = append(bits, fmt.Sprintf("missing expected service %s", missing[0]))
+	} else if len(missing) > 1 {
+		bits = append(bits, fmt.Sprintf("missing %d expected services (%s)", len(missing), joinNames(missing)))
+	}
+	if len(unhealthy) == 1 {
+		bits = append(bits, fmt.Sprintf("%s is unhealthy/exited", unhealthy[0]))
+	} else if len(unhealthy) > 1 {
+		bits = append(bits, fmt.Sprintf("%d unhealthy/exited containers (%s)", len(unhealthy), joinNames(unhealthy)))
+	}
+	if len(unexpected) == 1 {
+		bits = append(bits, fmt.Sprintf("unexpected running service %s", unexpected[0]))
+	} else if len(unexpected) > 1 {
+		bits = append(bits, fmt.Sprintf("%d unexpected running services", len(unexpected)))
+	}
+	return strings.Join(bits, "; ")
 }
 
 func displayName(h model.HostFacts) string {

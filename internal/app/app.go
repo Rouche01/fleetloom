@@ -4,7 +4,9 @@ import (
 	"context"
 	"fmt"
 	"strings"
+	"time"
 
+	"github.com/Rouche01/fleetloom/internal/analyze"
 	"github.com/Rouche01/fleetloom/internal/collect"
 	"github.com/Rouche01/fleetloom/internal/inventory"
 	"github.com/Rouche01/fleetloom/internal/model"
@@ -18,11 +20,17 @@ type App struct {
 	Collector     *collect.Collector
 }
 
-// New creates an App with the default SSH collector.
+// New creates an App with the default SSH collector (30s disk-backed cache).
 func New(inventoryPath string) *App {
+	return NewWithCacheTTL(inventoryPath, collect.DefaultCacheTTL())
+}
+
+// NewWithCacheTTL creates an App whose collector uses the given snapshot cache TTL.
+// Non-positive TTL disables caching.
+func NewWithCacheTTL(inventoryPath string, ttl time.Duration) *App {
 	return &App{
 		InventoryPath: inventoryPath,
-		Collector:     collect.New(),
+		Collector:     collect.NewWithTTL(ttl),
 	}
 }
 
@@ -49,9 +57,12 @@ func (a *App) Status(ctx context.Context) (*model.FleetStatus, error) {
 	}
 	servers := inventory.ResolveEnabledServers(inv)
 	snap := a.collector().CollectFleet(ctx, servers)
+	drift := analyze.DetectDrift(*snap)
+	snap.Drift = drift
 	return &model.FleetStatus{
 		Summary:  summarize.Fleet(*snap),
 		Snapshot: *snap,
+		Drift:    drift,
 	}, nil
 }
 

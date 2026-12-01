@@ -12,8 +12,8 @@ __FLEETLOOM_DF__
 Filesystem     1024-blocks      Used Available Capacity Mounted on
 /dev/sda1        104857600  52428800  47185920      53% /
 __FLEETLOOM_DOCKER_PS__
-abc123def456	vaultwarden	vaultwarden/server:latest	Up 2 days
-def456abc789	nextcloud	nextcloud:stable	Up 2 days
+abc123def456	vaultwarden	vaultwarden/server:latest	running	Up 2 days (healthy)	0.0.0.0:8080->80/tcp	
+def456abc789	nextcloud	nextcloud:stable	running	Up 2 days	0.0.0.0:443->443/tcp	nextcloud
 __FLEETLOOM_DOCKER_STATS__
 abc123def456	vaultwarden	1.20%	256MiB / 2GiB	12.50%
 def456abc789	nextcloud	8.40%	1.10GiB / 4GiB	27.50%

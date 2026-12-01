@@ -12,8 +12,6 @@ import (
 	"github.com/Rouche01/fleetloom/internal/model"
 )
 
-const defaultCacheTTL = 30 * time.Second
-
 // Collector polls enabled servers in parallel over SSH.
 type Collector struct {
 	Runner  Runner
@@ -22,11 +20,17 @@ type Collector struct {
 	Now     func() time.Time
 }
 
-// New creates a collector that uses the system ssh binary and a 30s cache.
+// New creates a collector that uses the system ssh binary and a 30s disk-backed cache.
 func New() *Collector {
+	return NewWithTTL(defaultCacheTTL)
+}
+
+// NewWithTTL creates a collector with the given snapshot cache TTL.
+// Non-positive TTL disables caching.
+func NewWithTTL(ttl time.Duration) *Collector {
 	return &Collector{
 		Runner:  &SystemSSH{Timeout: 20 * time.Second},
-		Cache:   NewCache(defaultCacheTTL),
+		Cache:   NewPersistentCache(ttl),
 		Timeout: 20 * time.Second,
 		Now:     time.Now,
 	}

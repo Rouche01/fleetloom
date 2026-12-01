@@ -36,6 +36,38 @@ func TestFleetSummaryHealthy(t *testing.T) {
 	}
 }
 
+func TestFleetSummaryIncludesDrift(t *testing.T) {
+	t.Parallel()
+
+	summary := summarize.Fleet(model.FleetSnapshot{
+		Hosts: []model.HostFacts{
+			{
+				ServerID:        "sovg-1",
+				Name:            "Sovg-1",
+				Reachable:       true,
+				CPUCores:        4,
+				Load1:           0.2,
+				MemoryAvailMB:   6000,
+				DiskUsedPercent: 40,
+			},
+		},
+		Drift: []model.DriftFinding{
+			{
+				ServerID: "sovg-1",
+				HostName: "Sovg-1",
+				Kind:     model.DriftMissingExpected,
+				Target:   "stirling-pdf",
+			},
+		},
+	})
+	if !strings.Contains(summary, "missing expected service stirling-pdf on Sovg-1") {
+		t.Fatalf("summary = %q", summary)
+	}
+	if strings.Contains(summary, "no host is under immediate pressure") {
+		t.Fatalf("did not expect pressure-clear phrase with drift: %q", summary)
+	}
+}
+
 func TestPlacementSummaryRecommend(t *testing.T) {
 	t.Parallel()
 

@@ -14,7 +14,7 @@ func newStatusCmd() *cobra.Command {
 		Short: "Summarize fleet health",
 		Long:  "Poll enabled servers over SSH and print a plain-English fleet summary. Use --json for structured facts.",
 		RunE: func(cmd *cobra.Command, args []string) error {
-			a := app.New(inventoryPath)
+			a := app.NewWithCacheTTL(inventoryPath, cacheDuration())
 			result, err := a.Status(context.Background())
 			if err != nil {
 				return err
@@ -33,6 +33,12 @@ func newStatusCmd() *cobra.Command {
 				}
 				fmt.Fprintf(out, "  - %s (%s): memAvail=%dMiB diskFree=%.1fGiB load1=%.2f cores=%d containers=%d\n",
 					h.Name, state, h.MemoryAvailMB, h.DiskFreeGB, h.Load1, h.CPUCores, len(h.Containers))
+			}
+			if len(result.Drift) > 0 {
+				fmt.Fprintln(out, "Drift:")
+				for _, d := range result.Drift {
+					fmt.Fprintf(out, "  - [%s] %s (%s): %s\n", d.Kind, d.Target, d.HostName, d.Detail)
+				}
 			}
 			return nil
 		},

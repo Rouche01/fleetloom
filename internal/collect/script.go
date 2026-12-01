@@ -14,7 +14,7 @@ free -b 2>/dev/null
 printf '%s\n' '__FLEETLOOM_DF__'
 df -P / 2>/dev/null
 printf '%s\n' '__FLEETLOOM_DOCKER_PS__'
-docker ps --format '{{.ID}}\t{{.Names}}\t{{.Image}}\t{{.Status}}' 2>/dev/null
+docker ps -a --format '{{.ID}}\t{{.Names}}\t{{.Image}}\t{{.State}}\t{{.Status}}\t{{.Ports}}\t{{index .Labels "com.docker.compose.project"}}' 2>/dev/null
 printf '%s\n' '__FLEETLOOM_DOCKER_STATS__'
 docker stats --no-stream --format '{{.ID}}\t{{.Name}}\t{{.CPUPerc}}\t{{.MemUsage}}\t{{.MemPerc}}' 2>/dev/null
 printf '%s\n' '__FLEETLOOM_END__'

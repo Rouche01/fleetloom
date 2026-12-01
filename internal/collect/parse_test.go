@@ -58,14 +58,24 @@ func TestParseRemoteOutputOK(t *testing.T) {
 	}
 
 	byName := map[string]float64{}
+	byState := map[string]string{}
+	byCompose := map[string]string{}
 	for _, c := range facts.Containers {
 		byName[c.Name] = c.CPUPercent
+		byState[c.Name] = c.State
+		byCompose[c.Name] = c.ComposeProject
 	}
 	if byName["vaultwarden"] != 1.2 {
 		t.Fatalf("vaultwarden cpu = %v, want 1.2", byName["vaultwarden"])
 	}
 	if byName["nextcloud"] != 8.4 {
 		t.Fatalf("nextcloud cpu = %v, want 8.4", byName["nextcloud"])
+	}
+	if byState["vaultwarden"] != "running" || byState["nextcloud"] != "running" {
+		t.Fatalf("states = %#v", byState)
+	}
+	if byCompose["nextcloud"] != "nextcloud" {
+		t.Fatalf("nextcloud compose project = %q", byCompose["nextcloud"])
 	}
 }
 

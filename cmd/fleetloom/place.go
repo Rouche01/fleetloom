@@ -37,7 +37,7 @@ Natural-language intent should be reduced to these fields first (for example by 
 				return err
 			}
 
-			a := app.New(inventoryPath)
+			a := app.NewWithCacheTTL(inventoryPath, cacheDuration())
 			decision, err := a.Place(context.Background(), req)
 			if err != nil {
 				return err
