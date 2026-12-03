@@ -153,7 +153,7 @@ func appendNote(notes []model.TeachNote, topic, trigger string) []model.TeachNot
 	}
 	explanation, ok := explanations[topic]
 	if !ok {
-		explanation = "See docs/ontology.md for this concept."
+		explanation = "See docs/data-model.md for this concept."
 	}
 	return append(notes, model.TeachNote{
 		Topic:       topic,

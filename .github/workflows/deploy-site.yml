@@ -15,6 +15,7 @@ on:
       - main
     paths:
       - "site/**"
+      - "docs/**"
       - "brand/logo/**"
       - "schemas/**"
       - ".github/workflows/deploy-site.yml"

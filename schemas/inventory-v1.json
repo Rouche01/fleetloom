@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://fleetloom.theemate.com/schemas/inventory-v1.json",
   "title": "Fleetloom inventory",
-  "description": "Versioned servers.json document. Go validation in internal/inventory remains authoritative; this schema is the machine-readable contract for editors and agents. See docs/ontology.md and docs/inventory.md.",
+  "description": "Versioned servers.json document. Go validation in internal/inventory remains authoritative; this schema is the machine-readable contract for editors and agents. See docs/data-model.md and docs/inventory.md.",
   "type": "object",
   "additionalProperties": false,
   "required": ["version", "servers"],

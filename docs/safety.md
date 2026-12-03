@@ -33,10 +33,32 @@ Source of truth for the exact remote script: [`internal/collect/script.go`](../i
 - No `systemctl start|stop|restart` or reboots
 - No writes under `/etc`, stack dirs, or data volumes
 
+## What stays on your machine
+
+- **No telemetry.** Fleetloom does not phone home, and the CLI makes no network calls of its own. The only outbound connections are the SSH sessions you configured.
+- **Local files only.** Your inventory lives in `~/.config/fleetloom/` (or wherever you point `-i`). A short-lived snapshot cache lives in `~/.cache/fleetloom/` (files are `0600`, 30-second TTL, keyed by your host list). Pass `--no-cache` to skip it, or delete the folder any time. See [snapshot caching](how-it-works.md#snapshot-caching).
+- **Nothing is installed remotely.** The probe script is sent as the SSH command itself and writes no files on the host.
+
+## What the LLM can and can't see
+
+When you use the [MCP adapter](mcp.md), your AI client sees the tool results Fleetloom returns: host IDs, tags, capacity numbers, container and service names. SSH key paths and credentials are never included. The model only fills in a placement request; the CLI decides the host. See [how LLMs fit](how-it-works.md#where-llms-fit).
+
+If container or host names are sensitive, review which MCP client and model you connect, as you would for any tool that returns infrastructure details.
+
+## Limiting what Fleetloom can do
+
+Since it uses plain `ssh`, you can enforce limits on the server side too:
+
+- Create a dedicated user for Fleetloom with only the access the probes need (read `/proc`, `df`, and optionally Docker socket access).
+- Add `restrict` and `from="..."` options to that user's `authorized_keys` entry to block forwarding and limit where the key can be used from.
+- Read the [probe script](../internal/collect/script.go) before first use. It is short, and every command in it is a read.
+
+Host keys: Fleetloom connects with `StrictHostKeyChecking=accept-new`, so the first connection to an unknown host trusts and records its key, and later changes are rejected. Pre-populate `~/.ssh/known_hosts` if you want to verify keys yourself before the first poll.
+
 ## Trust checklist
 
 1. Prefer least-privilege SSH users that can still read the facts you care about (often root or a docker-capable user on homelab boxes).
 2. Use `fleetloom doctor` to see reachability and tooling gaps before relying on placement.
 3. Treat CLI/MCP output as advice — review before you change a host.
 
-See also: [inventory.md](inventory.md), [install.md](install.md), [mcp.md](mcp.md).
+See also: [inventory](inventory.md), [install](install.md), [MCP](mcp.md).

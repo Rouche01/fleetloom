@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://fleetloom.theemate.com/schemas/workload-request-v1.json",
   "title": "Fleetloom WorkloadRequest",
-  "description": "Only input the placement scorer accepts. Natural language must reduce to these fields first; LLMs must never set recommendedServerId. Used by fleetloom place --request-file, place --plan items, and MCP place_service / advise_deploy (tool-only options like composePath are separate). See docs/ontology.md.",
+  "description": "Only input the placement scorer accepts. Natural language must reduce to these fields first; LLMs must never set recommendedServerId. Used by fleetloom place --request-file, place --plan items, and MCP place_service / advise_deploy (tool-only options like composePath are separate). See docs/data-model.md.",
   "type": "object",
   "additionalProperties": false,
   "required": ["name"],

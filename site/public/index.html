@@ -36,8 +36,7 @@
         </a>
         <nav class="site-nav" aria-label="Primary">
           <a href="#ask">How it works</a>
-          <a href="#mcp">MCP</a>
-          <a href="#install">Install</a>
+          <a href="/docs/">Docs</a>
           <a href="#faq">FAQ</a>
         </nav>
       </div>
@@ -246,6 +245,7 @@
           <p class="small muted mt-8">
             Tailscale optional. fleetloom discover can draft your inventory from
             your tailnet.
+            <a class="link-plain" href="/docs/how-it-works/">How Fleetloom works →</a>
           </p>
         </section>
 
@@ -276,11 +276,7 @@
                     >Web install fallback</a
                   >
                   <span class="actions-sep" aria-hidden="true">·</span>
-                  <a
-                    class="link-plain"
-                    href="https://github.com/Rouche01/fleetloom/blob/main/docs/mcp.md"
-                    >All clients + setup</a
-                  >
+                  <a class="link-plain" href="/docs/mcp/">All clients + setup</a>
                 </div>
               </div>
             </div>
@@ -314,10 +310,7 @@
               <h3>Open source, MIT.</h3>
               <p class="muted mt-2">
                 Read exactly what it does — including
-                <a
-                  href="https://github.com/Rouche01/fleetloom/blob/main/docs/safety.md"
-                  >what runs over SSH</a
-                >.
+                <a href="/docs/safety/">what runs over SSH</a>.
               </p>
             </div>
           </div>
@@ -337,9 +330,9 @@
           </div>
           <p class="small muted mt-5 install-note">
             Binaries and go install in the
-            <a href="https://github.com/Rouche01/fleetloom/blob/main/docs/install.md"
-              >install docs</a
-            >. Needs working SSH to your hosts. Docker is optional; it adds
+            <a href="/docs/install/">install docs</a>. Try
+            <code>fleetloom status --demo</code> with no fleet. Needs working
+            SSH to your hosts for live polls. Docker is optional; it adds
             per-container detail.
           </p>
         </section>
@@ -365,10 +358,7 @@
               <p class="muted mt-2">
                 No. It runs from your machine and only executes read-only SSH
                 probes — no installs, uploads, restarts, or reboots. See
-                <a
-                  href="https://github.com/Rouche01/fleetloom/blob/main/docs/safety.md"
-                  >safety</a
-                >.
+                <a href="/docs/safety/">safety</a>.
               </p>
             </div>
             <div class="ruled ruled-pad">
@@ -394,6 +384,8 @@
           decoding="async"
         />
         <nav class="footer-nav" aria-label="Footer">
+          <a href="/docs/">Docs</a>
+          <span aria-hidden="true">·</span>
           <a href="https://github.com/Rouche01/fleetloom">GitHub</a>
           <span aria-hidden="true">·</span>
           <a href="https://www.npmjs.com/package/@fleetloom/mcp">npm</a>

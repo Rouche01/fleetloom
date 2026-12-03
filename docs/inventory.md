@@ -1,8 +1,8 @@
 # Fleetloom inventory guide
 
-You declare the hosts Fleetloom may poll in a JSON inventory file. For how inventory relates to live facts, workloads, drift, and tags as a shared vocabulary, see [ontology.md](ontology.md). Machine-readable shape: [`schemas/inventory-v1.json`](../schemas/inventory-v1.json) (Go `internal/inventory` validation remains authoritative).
+You declare the hosts Fleetloom may poll in a JSON inventory file. For how inventory relates to live facts, workloads, drift, and tags as a shared vocabulary, see the [data model](data-model.md). Machine-readable shape: [`schemas/inventory-v1.json`](../schemas/inventory-v1.json) (Go `internal/inventory` validation remains authoritative).
 
-Packaged CLI users typically start with:
+## Quick start
 
 ```bash
 fleetloom init
@@ -11,19 +11,26 @@ fleetloom init
 # optional Tailscale draft, then merge:
 fleetloom discover --write discovered.servers.json
 
-fleetloom status -i ~/.config/fleetloom/servers.json
+fleetloom doctor    # verify SSH + tools
+fleetloom status
 ```
 
-From a repo checkout you can also:
+If `~/.config/fleetloom/servers.json` exists, commands default to it; otherwise they use `./servers.json`. Use `-i path/to/servers.json` to point at another file.
 
-```bash
-cp servers.example.json servers.json
-go run ./cmd/fleetloom status -i servers.json
+### Smallest useful inventory
+
+One host is enough to start:
+
+```json
+{
+  "version": 1,
+  "servers": [
+    { "id": "my-server", "ssh": { "host": "my-server" } }
+  ]
+}
 ```
 
-If `~/.config/fleetloom/servers.json` exists, commands default to it; otherwise they use `./servers.json`.
-
-Local `servers.json` in this repo is gitignored so machine-specific details stay out of git.
+Add `tags`, `expectedServices`, and `constraints` as you go; everything below is optional detail.
 
 ## What counts as a Fleetloom host?
 
@@ -56,18 +63,18 @@ You still add tags, `expectedServices`, and constraints before trusting the draf
 
 Prefer **SSH Host aliases** (or stable VPN/MagicDNS names) over raw IPs.
 
-Example that already works in this setup:
+Example `~/.ssh/config` entry:
 
 ```sshconfig
-Host sovg-1
-  HostName sovg-server
+Host my-vps
+  HostName vps.example.com
   User root
-  IdentityFile ~/.ssh/id_ed25519_hetzner
+  IdentityFile ~/.ssh/id_ed25519
 ```
 
-Then inventory only needs `"ssh": { "host": "sovg-1" }`.
+Then inventory only needs `"ssh": { "host": "my-vps" }`.
 
-For hosts without an SSH config entry, MagicDNS + default user also works, e.g. `root@home-thinkpad`.
+For hosts without an SSH config entry, a MagicDNS name plus default user also works, e.g. `root@my-homeserver`.
 
 Before adding a host to inventory, verify:
 
@@ -111,6 +118,8 @@ ssh -o BatchMode=yes <alias-or-name> 'hostname && uptime'
 | `sshUser` | Default SSH username when a server omits `ssh.user`. |
 | `sshPort` | Default SSH port when a server omits `ssh.port`. |
 | `constraints` | Fleet-wide placement headroom rules. Merged with per-server `constraints` (server wins on conflicting keys). |
+| `customTags` | Extra tag names you may use on servers, beyond the built-in list (see [Tags](#tags)). |
+| `memoryHeavyServices` | Service names to treat as memory-sensitive when scoring and suggesting moves. Replaces the built-in list when set. |
 
 ### Constraint fields
 
@@ -129,13 +138,13 @@ Workload `place` flags (for example `--min-ram-mb`) are combined with these: the
 
 ```json
 {
-  "id": "sovg-1",
-  "name": "Sovg-1",
+  "id": "vps-1",
+  "name": "Public VPS",
   "ssh": {
-    "host": "sovg-1",
+    "host": "vps-1",
     "user": "root",
     "port": 22,
-    "identityFile": "~/.ssh/id_ed25519_hetzner"
+    "identityFile": "~/.ssh/id_ed25519"
   },
   "tags": ["public-apps", "storage-heavy"],
   "expectedServices": ["vaultwarden", "nextcloud"],
@@ -177,6 +186,34 @@ Used by `fleetloom advise-deploy` / MCP `advise_deploy` to ground Compose/proxy 
 
 When omitted, Fleetloom infers proxy kind/networks and Compose working directories from the live SSH poll.
 
+## Policies
+
+Optional fleet-wide rules, applied when placing and audited in `fleetloom status`:
+
+```json
+"policies": [
+  {
+    "id": "no-public-on-internal",
+    "type": "forbid_host_tags",
+    "whenWorkloadTags": ["public-apps"],
+    "forbidHostTags": ["internal-only"]
+  },
+  {
+    "id": "keep-databases-apart",
+    "type": "anti_affinity",
+    "whenWorkloadTags": ["memory-heavy"],
+    "antiAffinityServices": ["postgres"]
+  }
+]
+```
+
+| Type | What it does |
+| --- | --- |
+| `forbid_host_tags` | When the workload has any of `whenWorkloadTags` (or always, if omitted), reject hosts carrying any of `forbidHostTags`. |
+| `anti_affinity` | When the workload has any of `whenWorkloadTags` (or always, if omitted), reject hosts already running any of `antiAffinityServices`. |
+
+`forbid_host_tags` needs `forbidHostTags`; `anti_affinity` needs `antiAffinityServices`. `id` is optional but makes findings easier to read.
+
 ## Tags
 
 Allowed values:
@@ -190,7 +227,9 @@ Allowed values:
 | `cpu-heavy` | Strong CPU / good for batch compute. |
 | `gpu` | GPU-capable host. |
 
-`place --tag ...` uses these for soft affinity (bonus/penalty), not as a hard filter unless capacity rules reject the host.
+`place --tag ...` uses these for soft affinity (bonus/penalty), not as a hard filter unless capacity rules reject the host. Use `--required-tag` / `--forbidden-tag` when a tag must be a hard rule.
+
+Need a tag that isn't listed (for example `arm64`)? Add it under `defaults.customTags`; unknown tags are otherwise rejected at load time.
 
 ## `expectedServices` vs live Docker
 
@@ -218,32 +257,74 @@ fleetloom doctor          # SSH/tools/Docker format ladder
 
 Keep `expectedServices` short and human-meaningful (`nextcloud`, `vaultwarden`), not every sidecar container.
 
-## Current Tailscale-aligned example
+## Complete example
 
-From this machine’s Tailscale net and working SSH:
+The same shape `fleetloom status --demo` uses:
 
-| Inventory id | Reach via | Role |
-| --- | --- | --- |
-| `sovg-1` | SSH alias `sovg-1` → `sovg-server` | Public apps VPS (Vaultwarden, Nextcloud, Stirling PDF, Beszel agent) |
-| `home-thinkpad` | MagicDNS `home-thinkpad` as `root` | Home linux box for internal apps (Beszel, Jobsync, Directus, …) |
+```json
+{
+  "version": 1,
+  "defaults": {
+    "sshUser": "root",
+    "constraints": {
+      "minDiskFreeGb": 15,
+      "minMemoryFreeMb": 1024,
+      "maxCpuLoadPerCore": 0.85,
+      "maxDiskUsedPercent": 85
+    }
+  },
+  "policies": [
+    {
+      "id": "no-public-on-internal",
+      "type": "forbid_host_tags",
+      "whenWorkloadTags": ["public-apps"],
+      "forbidHostTags": ["internal-only"]
+    }
+  ],
+  "servers": [
+    {
+      "id": "vps-1",
+      "name": "Public VPS",
+      "ssh": { "host": "vps-1" },
+      "tags": ["public-apps", "storage-heavy", "memory-heavy"],
+      "expectedServices": ["vaultwarden", "nextcloud", "caddy"],
+      "storageMount": "/",
+      "deployProfile": {
+        "stacksDir": "/opt/stacks",
+        "proxy": "caddy",
+        "proxyNetwork": "proxy",
+        "domainSuffix": "example.com"
+      }
+    },
+    {
+      "id": "home-box",
+      "name": "Home server",
+      "ssh": { "host": "home-box" },
+      "tags": ["internal-only", "cpu-heavy"],
+      "expectedServices": ["beszel", "jobsync"],
+      "constraints": { "minMemoryFreeMb": 1536 }
+    }
+  ]
+}
+```
 
-Not inventory hosts: this MacBook, phones, or other devices you do not SSH into as Docker/workload targets.
+Only add hosts you SSH into as workload targets. Laptops and phones on your tailnet don't belong here.
 
 ## CLI cheat sheet
 
 ```bash
 # Inventory only (no SSH)
-go run ./cmd/fleetloom list-servers -i servers.json
+fleetloom list-servers -i servers.json
 
 # Live capacity enrichment
-go run ./cmd/fleetloom list-servers -i servers.json --live
+fleetloom list-servers -i servers.json --live
 
 # Fleet summary
-go run ./cmd/fleetloom status -i servers.json
-go run ./cmd/fleetloom status -i servers.json --json
+fleetloom status -i servers.json
+fleetloom status -i servers.json --json
 
 # Placement from structured request fields
-go run ./cmd/fleetloom place -i servers.json \
+fleetloom place -i servers.json \
   --name 'photo-backup-worker' \
   --tag storage-heavy --tag internal-only \
   --min-ram-mb 2048 --min-disk-gb 40 --stateful
@@ -257,13 +338,24 @@ go run ./cmd/fleetloom place -i servers.json \
 - Omitted `enabled` defaults to `true`.
 - Omitted `tags` / `expectedServices` default to empty lists.
 
-## Suggested SSH config for new Tailscale hosts
+## SSH config tip for Tailscale hosts
 
 ```sshconfig
-Host home-thinkpad
-  HostName home-thinkpad
+Host home-box
+  HostName home-box
   User root
   # IdentityFile ~/.ssh/id_ed25519   # if not using Tailscale SSH auth
 ```
 
-After that, inventory can keep `"ssh": { "host": "home-thinkpad" }` and inherit `defaults.sshUser` or omit user entirely if the SSH config sets it.
+After that, inventory can keep `"ssh": { "host": "home-box" }` and inherit `defaults.sshUser` or omit the user if the SSH config sets it.
+
+## Working from a repo checkout
+
+Contributors can start from the sample file instead of `init`:
+
+```bash
+cp servers.example.json servers.json
+go run ./cmd/fleetloom status -i servers.json
+```
+
+A local `servers.json` in the repo is gitignored so machine-specific details stay out of git.

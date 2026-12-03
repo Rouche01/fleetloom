@@ -2,13 +2,13 @@
 
 Plain-English fleet awareness for SSH-reachable servers.
 
-**Website:** [fleetloom.theemate.com](https://fleetloom.theemate.com)
+**Website:** [fleetloom.theemate.com](https://fleetloom.theemate.com) · **Docs:** [how it works](https://fleetloom.theemate.com/docs/how-it-works/) · [all docs](https://fleetloom.theemate.com/docs/)
 
 Fleetloom polls your hosts, summarizes health in human language, and recommends where to place new services — or whether you need another machine.
 
 **Requirements:** hosts you can reach with local `ssh`, ideally running Docker (for container inventory/stats). **Tailscale is optional** — great for access + `discover`, but not required for `status` / `place`.
 
-**Safety:** remote access is **read-only** (probe commands over `ssh`; nothing installed or uploaded). Details: [docs/safety.md](docs/safety.md).
+**Safety:** remote access is **read-only** (probe commands over `ssh`; nothing installed or uploaded). Details: [safety](https://fleetloom.theemate.com/docs/safety/).
 
 ### Demo
 
@@ -26,11 +26,11 @@ Fleetloom polls your hosts, summarizes health in human language, and recommends 
 
 ## Status
 
-Go core + CLI + MCP adapter (`@fleetloom/mcp` on npm) are in place. Packaging: GitHub Releases, Homebrew, and npx. Site: [fleetloom.theemate.com](https://fleetloom.theemate.com). See [docs/install.md](docs/install.md) and [docs/mcp.md](docs/mcp.md).
+Go core + CLI + MCP adapter (`@fleetloom/mcp` on npm) are in place. Packaging: GitHub Releases, Homebrew, and npx. Site: [fleetloom.theemate.com](https://fleetloom.theemate.com). See [install](https://fleetloom.theemate.com/docs/install/) and [MCP](https://fleetloom.theemate.com/docs/mcp/).
 
 ## Install
 
-Full options (Homebrew, Release binary, `go install`): [docs/install.md](docs/install.md).
+Full options (Homebrew, Release binary, `go install`): [install docs](https://fleetloom.theemate.com/docs/install/).
 
 ```bash
 brew install --cask Rouche01/fleetloom/fleetloom
@@ -48,7 +48,7 @@ Works with any MCP client. Fastest path in Cursor:
 
 [![Add to Cursor](https://cursor.com/deeplink/mcp-install-dark.svg)](cursor://anysphere.cursor-deeplink/mcp/install?name=fleetloom&config=eyJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsIkBmbGVldGxvb20vbWNwQDAuMi40Il0sImVudiI6eyJGTEVFVExPT01fQklOIjoiZmxlZXRsb29tIiwiRkxFRVRMT09NX0lOVkVOVE9SWSI6In4vLmNvbmZpZy9mbGVldGxvb20vc2VydmVycy5qc29uIn19)
 
-Claude Desktop, Claude Code, VS Code, Windsurf, and troubleshooting (`spawn npx ENOENT`): [docs/mcp.md](docs/mcp.md).
+Claude Desktop, Claude Code, VS Code, Windsurf, and troubleshooting (`spawn npx ENOENT`): [MCP docs](https://fleetloom.theemate.com/docs/mcp/).
 
 ## Quick start
 
@@ -85,17 +85,17 @@ go run ./cmd/fleetloom status -i servers.json
 
 Fleetloom reads a typed JSON inventory of SSH hosts (`servers.json`).
 
-Full field-by-field guide: [docs/inventory.md](docs/inventory.md).
+Full field-by-field guide: [inventory](https://fleetloom.theemate.com/docs/inventory/).
 
 ## Interfaces
 
-- **CLI:** `fleetloom status`, `fleetloom place`, `fleetloom list-servers`, `discover`, `init` — install in [docs/install.md](docs/install.md)
-- **MCP:** `npx -y @fleetloom/mcp@0.2.4` → status/place/doctor/maintenance/headroom/rebalance/advise-deploy and more — [docs/mcp.md](docs/mcp.md)
+- **CLI:** `fleetloom status`, `fleetloom place`, `fleetloom list-servers`, `discover`, `init` — [install](https://fleetloom.theemate.com/docs/install/)
+- **MCP:** `npx -y @fleetloom/mcp@0.2.4` → status/place/doctor/maintenance/headroom/rebalance/advise-deploy and more — [MCP docs](https://fleetloom.theemate.com/docs/mcp/)
 
 ## Design principles
 
 - Central controller over SSH first (no agent on every host yet); Tailscale optional
-- Read-only remote probes — see [docs/safety.md](docs/safety.md)
+- Read-only remote probes — see [safety](https://fleetloom.theemate.com/docs/safety/)
 - Deterministic capacity/placement rules first; optional natural-language inference only at the edge
 - Thin product: do not reinvent Beszel/Netdata
-- Shared vocabulary: host, workload, drift, and related concepts are named in [docs/ontology.md](docs/ontology.md) (Go types remain the source of truth); JSON Schema + optional JSON-LD context in [`schemas/`](schemas/)
+- Shared vocabulary: host, workload, drift, and related concepts are named in the [data model](https://fleetloom.theemate.com/docs/data-model/) (Go types remain the source of truth); JSON Schema + optional JSON-LD context in [`schemas/`](schemas/)

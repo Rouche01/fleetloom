@@ -6,9 +6,14 @@
   },
   "scripts": {
     "sync-assets": "mkdir -p public/assets public/schemas && cp ../brand/logo/logo.png ../brand/logo/icon.png ../brand/logo/icon-white.png ../brand/logo/favicon.png ../brand/logo/favicon-32.png ../brand/logo/favicon-48.png ../brand/logo/favicon.ico public/assets/ && cp ../schemas/inventory-v1.json ../schemas/workload-request-v1.json ../schemas/fleetloom-context.jsonld public/schemas/",
-    "dev": "npm run sync-assets && wrangler dev",
-    "deploy": "npm run sync-assets && wrangler deploy",
-    "deploy:dry": "npm run sync-assets && wrangler deploy --dry-run"
+    "build-docs": "node scripts/build-docs.mjs",
+    "prepare-site": "npm run sync-assets && npm run build-docs",
+    "dev": "npm run prepare-site && wrangler dev",
+    "deploy": "npm run prepare-site && wrangler deploy",
+    "deploy:dry": "npm run prepare-site && wrangler deploy --dry-run"
+  },
+  "dependencies": {
+    "markdown-it": "^14.3.3"
   },
   "devDependencies": {
     "wrangler": "^4.170.0"

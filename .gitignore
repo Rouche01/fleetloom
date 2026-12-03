@@ -16,6 +16,9 @@ adapters/mcp-ts/node_modules/
 .wrangler/
 site/.wrangler/
 
+# Generated site docs (npm run build-docs from repo docs/)
+site/public/docs/
+
 # Secrets / local config
 .env
 .env.*

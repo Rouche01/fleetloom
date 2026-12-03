@@ -28,16 +28,30 @@
 }
 
 html {
+  height: 100%;
   scroll-behavior: smooth;
 }
 
 body {
   margin: 0;
   min-height: 100%;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
   font-family: var(--font-sans);
   background: var(--background);
   color: var(--foreground);
   -webkit-font-smoothing: antialiased;
+}
+
+/* Short-page sticky footer: main rail grows; footer sits at viewport bottom */
+body > .shell {
+  flex: 1 0 auto;
+}
+
+.site-header,
+.site-footer {
+  flex-shrink: 0;
 }
 
 img {
@@ -724,6 +738,7 @@ h3 {
 /* Full-bleed footer bar; inner content stays on the rail */
 .site-footer {
   width: 100%;
+  margin-top: auto;
   border-top: 1px solid var(--border);
 }
 
@@ -777,4 +792,291 @@ h3 {
   html {
     scroll-behavior: auto;
   }
+}
+
+/* ---- docs (synced from repo docs/*.md) ---- */
+
+.docs-page .shell.docs-layout {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 2rem;
+  padding: 2rem 2rem 4rem;
+}
+
+@media (min-width: 900px) {
+  .docs-page .shell.docs-layout {
+    /* Sidebar is position:fixed; reserve its column + gap in padding */
+    display: block;
+    padding-left: calc(3rem + 12rem + 3rem);
+    padding-right: 3rem;
+  }
+}
+
+.docs-sidebar {
+  align-self: start;
+}
+
+@media (min-width: 900px) {
+  .docs-sidebar {
+    /* Header: 0.75 + 2.75 + 0.75 rem + 1px border; + docs top padding */
+    --docs-header-offset: calc(0.75rem + 2.75rem + 0.75rem + 1px);
+    position: fixed;
+    z-index: 40;
+    top: calc(var(--docs-header-offset) + 2rem);
+    /* Align to .shell left edge + its padding (centered max 72rem) */
+    left: max(3rem, calc(50% - (var(--max) / 2) + 3rem));
+    width: 12rem;
+  }
+}
+
+.docs-sidebar__label {
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted-foreground);
+  margin-bottom: 0.75rem;
+}
+
+.docs-side-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+}
+
+@media (min-width: 900px) {
+  .docs-side-nav {
+    flex-direction: column;
+    flex-wrap: nowrap;
+    gap: 0.35rem;
+  }
+}
+
+.docs-side-nav a {
+  font-size: 0.9375rem;
+  color: var(--muted-foreground);
+  text-decoration: none;
+  transition: color 0.15s ease;
+}
+
+.docs-side-nav a:hover,
+.docs-side-nav a[aria-current="page"] {
+  color: var(--foreground);
+}
+
+.docs-side-nav a[aria-current="page"] {
+  font-weight: 600;
+}
+
+.docs-index-header {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin-bottom: 2rem;
+}
+
+.docs-index-header h1 {
+  font-family: var(--font-display);
+  font-size: 2rem;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+}
+
+.docs-card-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1rem;
+}
+
+@media (min-width: 640px) {
+  .docs-card-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.docs-card {
+  display: block;
+  padding: 1.25rem 1.35rem;
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  text-decoration: none;
+  background: color-mix(in srgb, var(--secondary) 55%, transparent);
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.docs-card:hover {
+  border-color: var(--primary);
+  background: var(--secondary);
+}
+
+.docs-card h2 {
+  font-size: 1.125rem;
+  font-weight: 600;
+  margin-bottom: 0.35rem;
+}
+
+.docs-card p {
+  font-size: 0.9375rem;
+  color: var(--muted-foreground);
+  line-height: 1.5;
+}
+
+.docs-prose {
+  max-width: 44rem;
+  font-size: 1.0625rem;
+  line-height: 1.65;
+  color: var(--foreground);
+}
+
+.docs-prose > *:first-child {
+  margin-top: 0;
+}
+
+.docs-prose h1 {
+  font-family: var(--font-display);
+  font-size: 2rem;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  margin: 0 0 1.25rem;
+  line-height: 1.2;
+}
+
+.docs-prose h2 {
+  font-size: 1.35rem;
+  font-weight: 600;
+  margin: 2.25rem 0 0.75rem;
+}
+
+.docs-prose h3 {
+  font-size: 1.1rem;
+  font-weight: 600;
+  margin: 1.75rem 0 0.5rem;
+}
+
+.docs-prose p,
+.docs-prose ul,
+.docs-prose ol {
+  margin: 0 0 1rem;
+  color: var(--foreground);
+}
+
+.docs-prose li {
+  margin-bottom: 0.35rem;
+}
+
+.docs-prose a {
+  color: var(--primary);
+  text-decoration: underline;
+  text-underline-offset: 0.12em;
+}
+
+.docs-prose a:hover {
+  color: var(--foreground);
+}
+
+.docs-prose code {
+  font-family: var(--font-mono);
+  font-size: 0.875em;
+  background: var(--secondary);
+  padding: 0.1em 0.35em;
+  border-radius: 0.25rem;
+}
+
+.docs-prose pre {
+  margin: 0 0 1.25rem;
+  padding: 1rem 1.1rem;
+  overflow-x: visible;
+  background: #142130;
+  color: #e8f0ee;
+  border-radius: 0.5rem;
+  font-size: 0.875rem;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.docs-prose pre code {
+  background: transparent;
+  padding: 0;
+  color: inherit;
+  font-size: inherit;
+  white-space: inherit;
+}
+
+/*
+  ASCII flow drawings — mid-width art in a full-width pane (same chrome as
+  other code blocks). Keep pre alignment so arrows stay lined up.
+*/
+.docs-prose pre:has(> code.language-diagram) {
+  width: 100%;
+  padding: 1.1rem 1.5rem;
+}
+
+.docs-prose pre:has(> code.language-diagram) > code {
+  display: block;
+  white-space: pre;
+  overflow-wrap: normal;
+}
+
+.docs-prose table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  margin: 0 0 1.25rem;
+  font-size: 0.9375rem;
+}
+
+.docs-prose th,
+.docs-prose td {
+  border: 1px solid var(--border);
+  padding: 0.5rem 0.65rem;
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.docs-prose th {
+  background: var(--secondary);
+  font-weight: 600;
+}
+
+.docs-prose blockquote {
+  margin: 0 0 1.25rem;
+  padding: 0.25rem 0 0.25rem 1rem;
+  border-left: 3px solid var(--primary);
+  color: var(--muted-foreground);
+}
+
+.docs-prose hr {
+  border: 0;
+  border-top: 1px solid var(--border);
+  margin: 2rem 0;
+}
+
+.docs-prose img {
+  margin: 1rem 0;
+}
+
+.docs-edit {
+  margin-top: 2.5rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--border);
+  font-size: 0.875rem;
+  color: var(--muted-foreground);
+}
+
+.docs-edit a {
+  color: var(--muted-foreground);
+  text-decoration: underline;
+  text-underline-offset: 0.12em;
+}
+
+.docs-edit a:hover {
+  color: var(--foreground);
+}
+
+.site-nav a[aria-current="page"] {
+  color: var(--foreground);
+  font-weight: 600;
 }

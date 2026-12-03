@@ -1,6 +1,6 @@
 package teach
 
-// Ontology concept slugs — must stay aligned with docs/ontology.md.
+// Ontology concept slugs — must stay aligned with docs/data-model.md.
 const (
 	TopicLoadPerCore       = "load-per-core"
 	TopicMemoryAvailable   = "memory-available"

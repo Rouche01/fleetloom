@@ -1,88 +1,23 @@
 # Fleetloom MCP
 
-Thin TypeScript adapter ([`@fleetloom/mcp`](https://www.npmjs.com/package/@fleetloom/mcp)) for any [Model Context Protocol](https://modelcontextprotocol.io) client (Cursor, Claude Desktop, Claude Code, VS Code, Windsurf, …). The host model infers structured placement requirements; the Go CLI scores your SSH-reachable inventory (Tailscale optional).
+Ask your editor or chat app where something should run, and let it call Fleetloom. This is a thin TypeScript adapter ([`@fleetloom/mcp`](https://www.npmjs.com/package/@fleetloom/mcp)) that exposes the Fleetloom CLI to any [Model Context Protocol](https://modelcontextprotocol.io) client: Cursor, Claude Desktop, Claude Code, VS Code, Windsurf, and more.
 
-Shared concepts (`WorkloadRequest`, host facts, drift, headroom, …): [ontology.md](ontology.md).
+The assistant turns your question into structured requirements; the Go CLI scores your SSH-reachable inventory and picks the host. The model never chooses it. See [how LLMs fit](how-it-works.md#where-llms-fit).
+
+**Quick path:** install the CLI and run `fleetloom init` ([setup step 1](#1-install-the-go-cli)), add the server to your client ([Cursor one-click](#3-cursor) or [other clients](#2-shared-server-block)), then ask “Where should I deploy this project?”.
+
+Shared concepts (`WorkloadRequest`, host facts, drift, headroom, …): [data model](data-model.md).
 
 `place_service` / `advise_deploy` / `place_workloads` workload fields match [`schemas/workload-request-v1.json`](../schemas/workload-request-v1.json). Tool-only options (`composePath`, `explain`, `advise`, pinned `serverId`) are not part of `WorkloadRequest`.
 
-The MCP process advertises Fleetloom brand icons in `serverInfo.icons` (packaged PNGs + `https://fleetloom.theemate.com/assets/…` fallbacks). **Cursor’s MCP settings UI currently ignores custom `serverInfo.icons` and shows a letter avatar** (Cursor staff confirmed this client gap; MCP Inspector and other clients may show the logo). Keep shipping icons for clients that render them; don’t treat the letter “F” in Cursor as a packaging failure.
-
-```text
-project/chat → MCP host LLM → place_service(WorkloadRequest)
-                              ↓
-                     fleetloom place --json
-                              ↓
-                     ranked hosts + summary
-```
-
-## Tools
-
-| Tool | Maps to | Purpose |
-| --- | --- | --- |
-| `fleet_status` | `fleetloom status --json` | Fleet health summary + host facts (`collectionIssues` on degraded hosts); optional `teach` → `teachNotes` |
-| `list_servers` | `fleetloom list-servers --json` | Configured hosts (optional `--live`) |
-| `fleet_doctor` | `fleetloom doctor --json` | Inventory/SSH/tools/Docker diagnostics (incl. ps/stats format probes) |
-| `fleet_maintenance` | `fleetloom maintenance --json` | Pending reboot/kernel/failed units/needrestart (read-only) |
-| `fleet_headroom` | `fleetloom headroom --json` | Usable capacity above constraints + next-server sizing |
-| `suggest_rebalance` | `fleetloom rebalance --json` | One advisory move to relieve pressure |
-| `place_service` | `fleetloom place --request-file … --json` | Placement from structured infra requirements; optional `teach` |
-| `place_workloads` | `fleetloom place --plan … --json` | Sequential what-if multi-workload plan |
-| `advise_deploy` | `fleetloom advise-deploy --json` | Host-grounded deploy brief (proxy/network/stack/checklist); optional `teach` |
-| `explain_host` | `fleetloom host <id> --json` | Deep-dive one host; optional `teach` → `teachNotes` |
-| `find_service` | `fleetloom find <query> --json` | Locate services across hosts |
-| `compare_hosts` | `fleetloom compare <id>… --json` | Side-by-side host comparison |
-
-## Resources
-
-| URI | Maps to | Purpose |
-| --- | --- | --- |
-| `fleetloom://inventory` | `fleetloom inventory --json` | Sanitized inventory (no identity file paths) |
-| `fleetloom://snapshot/latest` | `fleetloom status --json` | Latest snapshot (disk TTL cache when fresh) |
-| `fleetloom://ontology/context` | static | JSON-LD `@context` for Fleetloom JSON field names ([`schemas/fleetloom-context.jsonld`](../schemas/fleetloom-context.jsonld)) |
-
-## Prompts (NL → structured tools)
-
-Use these so the host model translates chat intent into Fleetloom tool calls **without inventing hosts**:
-
-| Prompt | Use when |
-| --- | --- |
-| `fleet_health_review` | “How’s my fleet?” / pressure & drift review |
-| `fleet_maintenance_review` | “What maintenance is pending?” / reboot & units |
-| `placement_check` | “Where should I deploy X?” → `place_service` |
-| `capacity_planning` | Headroom / compare hosts for planning |
-| (follow-up) | After placement: `advise_deploy` for proxy/stack/memory checklist |
-
-When `fleet_status` marks a host **degraded**, read `snapshot.hosts[].collectionIssues` (code / impact / hint) before guessing. Use `fleet_doctor` for the same Docker format ladder probes. See [inventory.md — Degraded collection](inventory.md#degraded-collection--collectionissues).
-
-### Natural-language placement examples
-
-Ask your MCP client things like:
-
-- “What maintenance is pending on my fleet?” / “Does home-thinkpad need a reboot?”
-- “Where should I put a stateful Postgres that needs 2 GiB RAM and shouldn’t sit next to Nextcloud?”
-- “Place this Compose stack (`./docker-compose.yml`) on the fleet.”
-- “Use the `jellyfin` preset and forbid `internal-only` hosts.”
-
-Expected model behavior:
-
-1. Infer a `WorkloadRequest` per [`schemas/workload-request-v1.json`](../schemas/workload-request-v1.json) (`name`, `tags`, `requiredTags` / `forbiddenTags`, `antiAffinityServices`, `minMemoryFreeMb`, `minDiskFreeGb`, `stateful`, ports/GPU as needed)
-2. Call `place_service` (or `place_workloads` for several services)
-3. Optionally call `advise_deploy` (same workload, optional `serverId`) for networking/stack/memory checklist grounded in that host
-4. **Never invent `recommendedServerId` or host topology** — Fleetloom decides placement and reports live proxy/Compose conventions
-
-Example structured args after NL inference (WorkloadRequest fields only):
-
-```json
-{
-  "name": "nextcloud",
-  "tags": ["storage-heavy", "memory-heavy", "public-apps"],
-  "forbiddenTags": ["internal-only"],
-  "minMemoryFreeMb": 4096,
-  "minDiskFreeGb": 50,
-  "stateful": true,
-  "notes": "Photo sync with DB sidecars"
-}
+```diagram
+project / chat ──► MCP host LLM
+            │
+            ▼
+ place_service(WorkloadRequest)
+            │
+            ▼
+fleetloom place --json ──► ranked hosts + summary
 ```
 
 ## Setup
@@ -96,7 +31,7 @@ brew install --cask Rouche01/fleetloom/fleetloom
 fleetloom init   # ~/.config/fleetloom/servers.json — edit your hosts
 ```
 
-Or install from [GitHub Releases](https://github.com/Rouche01/fleetloom/releases) / `go install` and put `fleetloom` on your `PATH`. Full options: [install.md](install.md).
+Or install from [GitHub Releases](https://github.com/Rouche01/fleetloom/releases) / `go install` and put `fleetloom` on your `PATH`. Full options: [install](install.md).
 
 ### 2. Shared server block
 
@@ -154,13 +89,13 @@ See [adapters/mcp-ts/mcp.example.json](../adapters/mcp-ts/mcp.example.json).
 
 This repo ships a Cursor plugin manifest at [`.cursor-plugin/plugin.json`](../.cursor-plugin/plugin.json) with logo `assets/icon.png` (same mark as `brand/logo/icon.png`) and root [`mcp.json`](../mcp.json) (npx `@fleetloom/mcp@0.2.4`, optional `_meta.ideToolIconPath` → `assets/icon-white.png`).
 
-Local try (from a clone):
+To try it from a clone:
 
-1. Cursor chat: `/add-plugin` and point at this repository (or install from the Marketplace once listed).
+1. Cursor chat: `/add-plugin` and point at this repository.
 2. **Cursor Settings → Tools & MCP** — confirm Fleetloom appears with the brand mark.
 3. Ensure the Go CLI is installed (`fleetloom` on PATH or set `FLEETLOOM_BIN`).
 
-Marketplace listing is a later launch step (`mcp-directories`). Until then, logos may only show for plugin installs — not for a bare `mcp.json` deeplink.
+The plugin is not on a marketplace yet, so the logo only appears for plugin installs, not for a bare `mcp.json` or deeplink install.
 
 ### 4. Claude Desktop
 
@@ -196,9 +131,7 @@ Project file `.vscode/mcp.json` (or user MCP settings). VS Code uses a `servers`
 
 Optional install link (VS Code builds that support it):
 
-```text
-vscode:mcp/install?%7B%22name%22%3A%22fleetloom%22%2C%22command%22%3A%22npx%22%2C%22args%22%3A%5B%22-y%22%2C%22%40fleetloom/mcp%400.2.4%22%5D%2C%22env%22%3A%7B%22FLEETLOOM_BIN%22%3A%22fleetloom%22%2C%22FLEETLOOM_INVENTORY%22%3A%22~/.config/fleetloom/servers.json%22%7D%7D
-```
+[Add Fleetloom MCP in VS Code](vscode:mcp/install?%7B%22name%22%3A%22fleetloom%22%2C%22command%22%3A%22npx%22%2C%22args%22%3A%5B%22-y%22%2C%22%40fleetloom/mcp%400.2.4%22%5D%2C%22env%22%3A%7B%22FLEETLOOM_BIN%22%3A%22fleetloom%22%2C%22FLEETLOOM_INVENTORY%22%3A%22~/.config/fleetloom/servers.json%22%7D%7D)
 
 ### 7. Windsurf
 
@@ -227,6 +160,9 @@ Desktop clients often do **not** load your shell `PATH`. If Node came from nvm/f
 **`fleetloom` not found**  
 Set `FLEETLOOM_BIN` to `$(brew --prefix)/bin/fleetloom` (absolute). The adapter also probes `/opt/homebrew/bin` and `/usr/local/bin` when `FLEETLOOM_BIN=fleetloom`.
 
+**Cursor shows a letter “F” instead of the logo**  
+The server advertises Fleetloom icons in `serverInfo.icons` (packaged PNGs plus `https://fleetloom.theemate.com/assets/…` fallbacks), but Cursor’s MCP settings UI currently ignores them and shows a letter avatar. Other clients, such as MCP Inspector, may render the logo. It is not a packaging failure.
+
 **Stale tools after upgrade**  
 Toggle the MCP server off/on (or quit the client), then start a **new** chat. Open chats can keep an old tool catalog.
 
@@ -239,18 +175,89 @@ Toggle the MCP server off/on (or quit the client), then start a **new** chat. Op
 
 Each tool also accepts an optional `inventory` argument to override the path for one call.
 
+## Tools
+
+| Tool | Maps to | Purpose |
+| --- | --- | --- |
+| `fleet_status` | `fleetloom status --json` | Fleet health summary + host facts (`collectionIssues` on degraded hosts); optional `teach` → `teachNotes` |
+| `list_servers` | `fleetloom list-servers --json` | Configured hosts (optional `--live`) |
+| `fleet_doctor` | `fleetloom doctor --json` | Inventory/SSH/tools/Docker diagnostics (incl. ps/stats format probes) |
+| `fleet_maintenance` | `fleetloom maintenance --json` | Pending reboot/kernel/failed units/needrestart (read-only) |
+| `fleet_headroom` | `fleetloom headroom --json` | Usable capacity above constraints + next-server sizing |
+| `suggest_rebalance` | `fleetloom rebalance --json` | One advisory move to relieve pressure |
+| `place_service` | `fleetloom place --request-file … --json` | Placement from structured infra requirements; optional `teach` |
+| `place_workloads` | `fleetloom place --plan … --json` | Sequential what-if multi-workload plan |
+| `advise_deploy` | `fleetloom advise-deploy --json` | Host-grounded deploy brief (proxy/network/stack/checklist); optional `teach` |
+| `explain_host` | `fleetloom host <id> --json` | Deep-dive one host; optional `teach` → `teachNotes` |
+| `find_service` | `fleetloom find <query> --json` | Locate services across hosts |
+| `compare_hosts` | `fleetloom compare <id>… --json` | Side-by-side host comparison |
+
+## Resources
+
+| URI | Maps to | Purpose |
+| --- | --- | --- |
+| `fleetloom://inventory` | `fleetloom inventory --json` | Sanitized inventory (no identity file paths) |
+| `fleetloom://snapshot/latest` | `fleetloom status --json` | Latest snapshot (reused for 30s; see [snapshot caching](how-it-works.md#snapshot-caching)) |
+| `fleetloom://ontology/context` | static | JSON-LD `@context` for Fleetloom JSON field names ([`schemas/fleetloom-context.jsonld`](../schemas/fleetloom-context.jsonld)) |
+
+## Prompts (NL → structured tools)
+
+Use these so the host model translates chat intent into Fleetloom tool calls **without inventing hosts**:
+
+| Prompt | Use when |
+| --- | --- |
+| `fleet_health_review` | “How’s my fleet?” / pressure & drift review |
+| `fleet_maintenance_review` | “What maintenance is pending?” / reboot & units |
+| `placement_check` | “Where should I deploy X?” → `place_service` |
+| `capacity_planning` | Headroom / compare hosts for planning |
+| (follow-up) | After placement: `advise_deploy` for proxy/stack/memory checklist |
+
+When `fleet_status` marks a host **degraded**, read `snapshot.hosts[].collectionIssues` (code / impact / hint) before guessing. Use `fleet_doctor` for the same Docker format ladder probes. See [inventory — Degraded collection](inventory.md#degraded-collection--collectionissues).
+
+### Natural-language placement examples
+
+Ask your MCP client things like:
+
+- “What maintenance is pending on my fleet?” / “Does my-server need a reboot?”
+- “Where should I put a stateful Postgres that needs 2 GiB RAM and shouldn’t sit next to Nextcloud?”
+- “Place this Compose stack (`./docker-compose.yml`) on the fleet.”
+- “Use the `jellyfin` preset and forbid `internal-only` hosts.”
+
+Expected model behavior:
+
+1. Infer a `WorkloadRequest` per [`schemas/workload-request-v1.json`](../schemas/workload-request-v1.json) (`name`, `tags`, `requiredTags` / `forbiddenTags`, `antiAffinityServices`, `minMemoryFreeMb`, `minDiskFreeGb`, `stateful`, ports/GPU as needed)
+2. Call `place_service` (or `place_workloads` for several services)
+3. Optionally call `advise_deploy` (same workload, optional `serverId`) for networking/stack/memory checklist grounded in that host
+4. **Never invent `recommendedServerId` or host topology** — Fleetloom decides placement and reports live proxy/Compose conventions
+
+Example structured args after NL inference (WorkloadRequest fields only):
+
+```json
+{
+  "name": "nextcloud",
+  "tags": ["storage-heavy", "memory-heavy", "public-apps"],
+  "forbiddenTags": ["internal-only"],
+  "minMemoryFreeMb": 4096,
+  "minDiskFreeGb": 50,
+  "stateful": true,
+  "notes": "Photo sync with DB sidecars"
+}
+```
+
 ## Smoke test without an MCP client
+
+No fleet yet? `fleetloom status --demo --json` shows the output shape without SSH. With an inventory:
 
 ```bash
 fleetloom place -i ~/.config/fleetloom/servers.json --json \
   --name nextcloud --tag storage-heavy --tag memory-heavy \
   --min-ram-mb 4096 --min-disk-gb 50 --stateful
 
-fleetloom host sovg-1 --json
+fleetloom host my-server --json
 fleetloom maintenance --json
-fleetloom maintenance --server home-thinkpad --format table
+fleetloom maintenance --server my-server --format table
 fleetloom find nextcloud --json
-fleetloom compare sovg-1 home-thinkpad --format table
+fleetloom compare my-server other-server --format table
 ```
 
 Or start the MCP process (stdio; Ctrl+C after it stays up cleanly):

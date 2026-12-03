@@ -13,11 +13,11 @@ brew install --cask Rouche01/fleetloom/fleetloom
 fleetloom init
 ```
 
-See [docs/install.md](https://github.com/Rouche01/fleetloom/blob/main/docs/install.md).
+See [install docs](https://fleetloom.theemate.com/docs/install/).
 
 ## Configure your MCP client
 
-Full snippets for **Cursor**, **Claude Desktop**, **Claude Code**, **VS Code**, and **Windsurf**, plus `spawn npx ENOENT` troubleshooting: [docs/mcp.md](https://github.com/Rouche01/fleetloom/blob/main/docs/mcp.md).
+Full snippets for **Cursor**, **Claude Desktop**, **Claude Code**, **VS Code**, and **Windsurf**, plus `spawn npx ENOENT` troubleshooting: [MCP docs](https://fleetloom.theemate.com/docs/mcp/).
 
 Cursor one-click:
 

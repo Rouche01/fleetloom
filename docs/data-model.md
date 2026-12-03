@@ -1,6 +1,6 @@
-# Fleetloom ontology
+# Data model
 
-Shared meaning for the CLI, MCP tools, JSON payloads, and humans.
+Shared meaning for the CLI, MCP tools, JSON payloads, and humans. You may also see this called Fleetloom's *ontology*: the named concepts, slugs, and relations below. For a shorter tour first, see [how it works](how-it-works.md).
 
 The canonical runtime definition lives in Go (`internal/model`, `internal/inventory`). This document names those concepts so contributors and agents use one vocabulary. It is **not** an OWL/RDF runtime and does not change placement math.
 
@@ -20,12 +20,14 @@ The canonical runtime definition lives in Go (`internal/model`, `internal/invent
 
 Declared data does not replace live Docker/CPU/RAM/disk. Observed data does not invent tags or expected services. Placement and advice always combine both.
 
-```text
-Inventory (declared) ──► collect (SSH) ──► FleetSnapshot (observed)
-                                                    │
-                         WorkloadRequest ───────────┼──► place / analyze / advise
-                                                    ▼
-                              summaries + JSON (CLI / MCP)
+```diagram
+Inventory (declared) ──► collect (SSH)
+            │
+            ▼
+FleetSnapshot (observed) ◄── WorkloadRequest
+            │
+            ▼
+place / analyze / advise ──► summaries + JSON
 ```
 
 ## Entity catalog
@@ -51,7 +53,7 @@ Inventory (declared) ──► collect (SSH) ──► FleetSnapshot (observed)
 | Deployment brief | `deployment-brief` | `model.DeploymentBrief` | Host-grounded deploy advice (topology, networking, checklist) after placement. |
 | Doctor check | `doctor-check` | `model.DoctorCheck` | Structured diagnostic with remediation hint (inventory/SSH/tools/Docker). |
 
-Field-level inventory reference: [inventory.md](inventory.md). MCP tool mapping: [mcp.md](mcp.md).
+Field-level inventory reference: [inventory](inventory.md). MCP tool mapping: [MCP](mcp.md).
 
 ## Relations (concept map)
 
@@ -138,7 +140,8 @@ Stable IDs used by `fleetloom … --teach` and MCP `teach: true`. `TeachNote.top
 
 ```bash
 fleetloom status --teach
-fleetloom place --name db --stateful --teach --json   # teachNotes[] in JSON
+fleetloom place --name db --stateful --teach --json
+# teachNotes[] included in JSON
 ```
 
 ## Inference boundary (non-goals)
@@ -170,7 +173,7 @@ Versioned schemas export this vocabulary for editors and agents. Go validation r
 
 ```bash
 fleetloom status --json --jsonld
-# same payload fields, plus "@context": "https://fleetloom.theemate.com/schemas/fleetloom-context.jsonld"
+# same fields, plus @context → /schemas/fleetloom-context.jsonld
 ```
 
 Clients can also wrap any existing Fleetloom JSON object themselves:

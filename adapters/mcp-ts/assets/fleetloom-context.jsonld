@@ -178,5 +178,5 @@
     "needs-new-server": "fl:concept/needs-new-server"
   },
   "@id": "https://fleetloom.theemate.com/schemas/fleetloom-context.jsonld",
-  "description": "JSON-LD context for Fleetloom CLI/MCP JSON. Field names stay camelCase as emitted by Go; this document maps them to stable IRIs. Go types remain the source of truth — see docs/ontology.md."
+  "description": "JSON-LD context for Fleetloom CLI/MCP JSON. Field names stay camelCase as emitted by Go; this document maps them to stable IRIs. Go types remain the source of truth — see docs/data-model.md."
 }
