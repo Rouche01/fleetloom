@@ -8,6 +8,14 @@ Fleetloom polls your hosts, summarizes health in human language, and recommends 
 
 **Requirements:** hosts you can reach with local `ssh`, ideally running Docker (for container inventory/stats). **Tailscale is optional** — great for access + `discover`, but not required for `status` / `place`.
 
+### Demo
+
+`fleetloom status` → ask Cursor where to deploy a real project (TokenLedger) → deterministic placement on the fleet:
+
+<video src="site/public/assets/demo/demo.mp4" controls poster="site/public/assets/demo/03-punchline.png" width="720"></video>
+
+[Watch the demo](site/public/assets/demo/demo.mp4) · [stills](site/public/assets/demo/)
+
 ## Stack
 
 - **Core / CLI:** Go (`cmd/fleetloom`, `internal/…`)
@@ -16,7 +24,7 @@ Fleetloom polls your hosts, summarizes health in human language, and recommends 
 
 ## Status
 
-Go core + CLI + Cursor MCP (`@fleetloom/mcp` on npm) are in place. Packaging: GitHub Releases, Homebrew, and npx. Site: [fleetloom.theemate.com](https://fleetloom.theemate.com). See [docs/install.md](docs/install.md), [docs/mcp.md](docs/mcp.md), and [`.cursor/plans/go-first_fleetloom_03423d2a.plan.md`](.cursor/plans/go-first_fleetloom_03423d2a.plan.md).
+Go core + CLI + Cursor MCP (`@fleetloom/mcp` on npm) are in place. Packaging: GitHub Releases, Homebrew, and npx. Site: [fleetloom.theemate.com](https://fleetloom.theemate.com). See [docs/install.md](docs/install.md) and [docs/mcp.md](docs/mcp.md).
 
 ## Install
 

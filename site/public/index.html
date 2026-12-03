@@ -74,26 +74,21 @@
           </div>
 
           <div class="hero-visual">
-            <div class="terminal">
-              <div class="terminal-chrome" aria-hidden="true">
-                <span></span><span></span><span></span>
-              </div>
-              <div class="terminal-body">
-                <p>
-                  <span class="accent">$</span> fleetloom place --name
-                  batch-worker<br />
-                  <span class="indent">--tag cpu-heavy --min-ram-mb 2048</span>
-                </p>
-                <div class="terminal-result">
-                  <p class="accent">Deploy batch-worker to Lab CPU box.</p>
-                  <p class="muted-on-dark">
-                    Not Sovg-1: 900 MiB memory free, needs 2048 MiB.
-                  </p>
-                </div>
-              </div>
+            <div class="hero-demo">
+              <video
+                class="hero-demo__video"
+                controls
+                playsinline
+                preload="metadata"
+                poster="/assets/demo/03-punchline.png"
+              >
+                <source src="/assets/demo/demo.mp4" type="video/mp4" />
+                Your browser does not support the video tag.
+              </video>
             </div>
             <p class="caption">
-              Real placement logic, real reasons. Not a black box.
+              Real fleet status, then Cursor asks Fleetloom where TokenLedger
+              should land — deterministic placement, not a black box.
             </p>
           </div>
         </section>

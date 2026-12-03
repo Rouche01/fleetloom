@@ -192,6 +192,22 @@ h3 {
   gap: 0.75rem;
 }
 
+.hero-demo {
+  overflow: hidden;
+  border-radius: 0.5rem;
+  border: 1px solid color-mix(in srgb, var(--foreground) 12%, transparent);
+  background: #121214;
+  box-shadow: 0 18px 40px color-mix(in srgb, var(--foreground) 10%, transparent);
+}
+
+.hero-demo__video {
+  display: block;
+  width: 100%;
+  height: auto;
+  vertical-align: middle;
+  background: #121214;
+}
+
 .actions {
   display: flex;
   flex-wrap: wrap;

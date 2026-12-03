@@ -52,4 +52,4 @@ Expect the model to infer TokenLedger requirements from the repo, call `place_se
 
 ## After recording
 
-Drop your MP4/GIF next to these files as `demo.mp4` / `hero.gif` when ready; wire into README/site in the launch plan `demo-visuals` todo.
+`demo.mp4` is merged and wired into README + site hero. Optional: export a ~10s `hero.gif` from the Cursor half for Reddit.
