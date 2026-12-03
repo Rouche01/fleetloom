@@ -1,0 +1,13 @@
+Deploy tokenledger on Home ThinkPad; networking=tailscale_serve; stack=/opt/stacks/tokenledger; mem_limit≈1024MiB.
+Host: Home ThinkPad (home-thinkpad)
+Networking: tailscale_serve — Host is internal / Tailscale Serve capable — publish on a free container port and expose with Tailscale Serve instead of public 80/443
+Stack path: /opt/stacks/tokenledger
+Storage: /var/lib/tokenledger
+Suggested mem_limit: 1024 MiB
+Proxy: tailscale-serve (detected)
+Checklist:
+  - Configure Tailscale Serve (or Funnel) for the chosen port after the container is up
+  - Stateful workload — confirm backup/restore for persistent volumes before cutover
+  - Set mem_limit / deploy.resources.limits.memory to about 1024 MiB so neighbors keep their constraint floors
+  - Keep secrets in env files or a secret store — do not commit credentials into the stack directory
+  - Host note: Home linux box on Tailscale (richard-ThinkPad-E480). Reach with root@home-thinkpad; internal apps only.

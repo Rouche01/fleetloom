@@ -1,0 +1,7 @@
+Home ThinkPad and Sovg-1 are healthy; creatuuls-directus-directus-1 is the heaviest running service (1.2% CPU); Home ThinkPad has swap occupied (informational); Home ThinkPad and Sovg-1 need a reboot; peaceful_poitras on Home ThinkPad is unhealthy/exited; 2 unexpected running services.
+  - Home ThinkPad (ok): memAvail=4872MiB diskFree=153.5GiB load1=2.16 cores=8 containers=7
+  - Sovg-1 (ok): memAvail=1914MiB diskFree=53.7GiB load1=0.01 cores=2 containers=7
+Drift:
+  - [unhealthy_container] peaceful_poitras (Home ThinkPad): state=exited status=Exited (0) 2 months ago
+  - [unexpected_running] cloud-redis (Sovg-1): running container does not match any expectedServices entry
+  - [unexpected_running] cloud-db (Sovg-1): running container does not match any expectedServices entry

@@ -1,0 +1,65 @@
+{
+  "summary": "Deploy tokenledger on Home ThinkPad; networking=tailscale_serve; stack=/opt/stacks/tokenledger; mem_limit≈1024MiB.",
+  "serverId": "home-thinkpad",
+  "hostName": "Home ThinkPad",
+  "workload": {
+    "name": "tokenledger",
+    "tags": [
+      "internal-only"
+    ],
+    "requiredTags": [
+      "internal-only"
+    ],
+    "minMemoryFreeMb": 1024,
+    "minDiskFreeGb": 5,
+    "stateful": true,
+    "notes": "Node + SQLite AI spend tracker; encrypted keys; internal only"
+  },
+  "recommendedServerId": "home-thinkpad",
+  "topology": {
+    "proxy": "tailscale-serve",
+    "proxySource": "detected",
+    "storageMount": "/",
+    "dockerNetworks": [
+      "beszel_default",
+      "bridge",
+      "creatuuls-directus_default",
+      "deploy_default",
+      "host",
+      "jobsync-custom_default",
+      "none"
+    ],
+    "detectedProxies": [
+      {
+        "kind": "tailscale-serve",
+        "source": "tailscale"
+      }
+    ]
+  },
+  "networking": {
+    "strategy": "tailscale_serve",
+    "suggestedPorts": [
+      8081
+    ],
+    "detail": "Host is internal / Tailscale Serve capable — publish on a free container port and expose with Tailscale Serve instead of public 80/443"
+  },
+  "stackPath": "/opt/stacks/tokenledger",
+  "storageTarget": "/var/lib/tokenledger",
+  "suggestedMemoryLimitMb": 1024,
+  "headroom": {
+    "minMemoryFreeMb": 1536,
+    "minDiskFreeGb": 15,
+    "memoryAboveMinMb": 3308,
+    "diskAboveMinGb": 138.53226470947266,
+    "maxCpuLoadPerCore": 0.85,
+    "loadPerCore": 0.25875,
+    "maxDiskUsedPercent": 85
+  },
+  "checklist": [
+    "Configure Tailscale Serve (or Funnel) for the chosen port after the container is up",
+    "Stateful workload — confirm backup/restore for persistent volumes before cutover",
+    "Set mem_limit / deploy.resources.limits.memory to about 1024 MiB so neighbors keep their constraint floors",
+    "Keep secrets in env files or a secret store — do not commit credentials into the stack directory",
+    "Host note: Home linux box on Tailscale (richard-ThinkPad-E480). Reach with root@home-thinkpad; internal apps only."
+  ]
+}

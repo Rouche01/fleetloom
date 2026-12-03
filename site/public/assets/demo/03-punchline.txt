@@ -1,0 +1,3 @@
+Deploy tokenledger on Home ThinkPad; networking=tailscale_serve; stack=/opt/stacks/tokenledger; mem_limit≈1024MiB.
+Host: Home ThinkPad (home-thinkpad)
+Networking: tailscale_serve — Host is internal / Tailscale Serve capable — publish on a free container port and expose with Tailscale Serve instead of public 80/443
