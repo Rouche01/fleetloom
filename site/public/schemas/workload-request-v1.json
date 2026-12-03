@@ -1,0 +1,98 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://fleetloom.theemate.com/schemas/workload-request-v1.json",
+  "title": "Fleetloom WorkloadRequest",
+  "description": "Only input the placement scorer accepts. Natural language must reduce to these fields first; LLMs must never set recommendedServerId. Used by fleetloom place --request-file, place --plan items, and MCP place_service / advise_deploy (tool-only options like composePath are separate). See docs/ontology.md.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["name"],
+  "properties": {
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Workload / service name, e.g. nextcloud or batch-worker."
+    },
+    "tags": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "description": "Soft placement affinity tags (e.g. storage-heavy, public-apps)."
+    },
+    "requiredTags": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "description": "Hard-required host tags."
+    },
+    "forbiddenTags": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "description": "Hard-forbidden host tags."
+    },
+    "antiAffinityServices": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "description": "Reject hosts already running these services/containers."
+    },
+    "minMemoryFreeMb": {
+      "type": "number",
+      "minimum": 0,
+      "description": "Minimum available memory on the target host (MiB)."
+    },
+    "minDiskFreeGb": {
+      "type": "number",
+      "minimum": 0,
+      "description": "Minimum free disk on the target host (GiB)."
+    },
+    "maxLoadPerCore": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "description": "Maximum acceptable 1-minute load average per CPU core. Omit or 0 means unset in Go."
+    },
+    "minCpuCores": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Minimum host CPU cores."
+    },
+    "requiredPorts": {
+      "type": "array",
+      "items": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 65535
+      },
+      "description": "Host/published ports that must be free."
+    },
+    "needsGpu": {
+      "type": "boolean",
+      "description": "Require a GPU-capable host."
+    },
+    "minVramMb": {
+      "type": "number",
+      "minimum": 0,
+      "description": "Minimum free GPU VRAM (MiB)."
+    },
+    "stateful": {
+      "type": "boolean",
+      "description": "True for databases / persistent data apps that prefer RAM headroom."
+    },
+    "notes": {
+      "type": "string",
+      "description": "Short rationale or operator notes."
+    },
+    "preset": {
+      "type": "string",
+      "description": "Built-in preset name applied before explicit fields win: postgres, redis, nextcloud, jellyfin, web-api."
+    }
+  }
+}

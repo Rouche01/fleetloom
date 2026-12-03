@@ -1,0 +1,182 @@
+{
+  "@context": {
+    "@version": 1.1,
+    "@vocab": "https://fleetloom.theemate.com/ns/v1#",
+    "xsd": "http://www.w3.org/2001/XMLSchema#",
+    "fl": "https://fleetloom.theemate.com/ns/v1#",
+
+    "Host": "fl:Host",
+    "HostConfig": "fl:HostConfig",
+    "Container": "fl:Container",
+    "Mount": "fl:Mount",
+    "GPU": "fl:GPU",
+    "Proxy": "fl:Proxy",
+    "Workload": "fl:Workload",
+    "FleetSnapshot": "fl:FleetSnapshot",
+    "FleetStatus": "fl:FleetStatus",
+    "PlacementDecision": "fl:PlacementDecision",
+    "DriftFinding": "fl:DriftFinding",
+    "PolicyFinding": "fl:PolicyFinding",
+    "CollectionIssue": "fl:CollectionIssue",
+    "TeachNote": "fl:TeachNote",
+    "DeploymentBrief": "fl:DeploymentBrief",
+    "Headroom": "fl:Headroom",
+
+    "summary": "fl:summary",
+    "snapshot": "fl:snapshot",
+    "hosts": "fl:hosts",
+    "host": "fl:host",
+    "request": "fl:request",
+    "candidates": "fl:candidates",
+    "drift": "fl:drift",
+    "policyFindings": "fl:policyFindings",
+    "teachNotes": "fl:teachNotes",
+    "collectionIssues": "fl:collectionIssues",
+    "collectionErrors": "fl:collectionErrors",
+    "containers": "fl:containers",
+    "mounts": "fl:mounts",
+    "gpus": "fl:gpus",
+    "proxies": "fl:proxies",
+    "tags": "fl:hasTag",
+    "requiredTags": "fl:requiresTag",
+    "forbiddenTags": "fl:forbidsTag",
+    "expectedServices": "fl:expectsService",
+    "antiAffinityServices": "fl:antiAffinityService",
+    "serverId": {
+      "@id": "fl:serverId",
+      "@type": "@id"
+    },
+    "recommendedServerId": {
+      "@id": "fl:recommendedServerId",
+      "@type": "@id"
+    },
+    "name": "fl:name",
+    "hostname": "fl:hostname",
+    "sshHost": "fl:sshHost",
+    "reachable": {
+      "@id": "fl:reachable",
+      "@type": "xsd:boolean"
+    },
+    "enabled": {
+      "@id": "fl:enabled",
+      "@type": "xsd:boolean"
+    },
+    "stateful": {
+      "@id": "fl:stateful",
+      "@type": "xsd:boolean"
+    },
+    "needsNewServer": {
+      "@id": "fl:needsNewServer",
+      "@type": "xsd:boolean"
+    },
+    "needsGpu": {
+      "@id": "fl:needsGpu",
+      "@type": "xsd:boolean"
+    },
+    "collectedAt": {
+      "@id": "fl:collectedAt",
+      "@type": "xsd:dateTime"
+    },
+    "cpuCores": {
+      "@id": "fl:cpuCores",
+      "@type": "xsd:integer"
+    },
+    "load1": {
+      "@id": "fl:load1",
+      "@type": "xsd:double"
+    },
+    "load5": {
+      "@id": "fl:load5",
+      "@type": "xsd:double"
+    },
+    "load15": {
+      "@id": "fl:load15",
+      "@type": "xsd:double"
+    },
+    "memoryTotalMb": {
+      "@id": "fl:memoryTotalMb",
+      "@type": "xsd:integer"
+    },
+    "memoryUsedMb": {
+      "@id": "fl:memoryUsedMb",
+      "@type": "xsd:integer"
+    },
+    "memoryAvailMb": {
+      "@id": "fl:memoryAvailMb",
+      "@type": "xsd:integer"
+    },
+    "minMemoryFreeMb": {
+      "@id": "fl:minMemoryFreeMb",
+      "@type": "xsd:double"
+    },
+    "diskTotalGb": {
+      "@id": "fl:diskTotalGb",
+      "@type": "xsd:double"
+    },
+    "diskFreeGb": {
+      "@id": "fl:diskFreeGb",
+      "@type": "xsd:double"
+    },
+    "diskUsedPercent": {
+      "@id": "fl:diskUsedPercent",
+      "@type": "xsd:double"
+    },
+    "minDiskFreeGb": {
+      "@id": "fl:minDiskFreeGb",
+      "@type": "xsd:double"
+    },
+    "storageMount": "fl:storageMount",
+    "kind": "fl:kind",
+    "code": "fl:code",
+    "severity": "fl:severity",
+    "message": "fl:message",
+    "impact": "fl:impact",
+    "hint": "fl:hint",
+    "detail": "fl:detail",
+    "topic": "fl:topic",
+    "trigger": "fl:trigger",
+    "explanation": "fl:explanation",
+    "image": "fl:image",
+    "state": "fl:state",
+    "status": "fl:status",
+    "composeProject": "fl:composeProject",
+    "mountPoint": "fl:mountPoint",
+    "score": {
+      "@id": "fl:score",
+      "@type": "xsd:double"
+    },
+    "eligible": {
+      "@id": "fl:eligible",
+      "@type": "xsd:boolean"
+    },
+    "rejectReasons": "fl:rejectReason",
+    "scoreBreakdown": "fl:scoreBreakdown",
+    "headroom": "fl:headroom",
+    "workload": "fl:workload",
+    "networking": "fl:networking",
+    "topology": "fl:topology",
+    "checklist": "fl:checklist",
+    "notes": "fl:notes",
+    "preset": "fl:preset",
+    "version": {
+      "@id": "fl:version",
+      "@type": "xsd:integer"
+    },
+    "servers": "fl:servers",
+    "defaults": "fl:defaults",
+    "policies": "fl:policies",
+
+    "load-per-core": "fl:concept/load-per-core",
+    "memory-available": "fl:concept/memory-available",
+    "swap-pressure": "fl:concept/swap-pressure",
+    "storage-mount": "fl:concept/storage-mount",
+    "stateful-workload": "fl:concept/stateful-workload",
+    "anti-affinity": "fl:concept/anti-affinity",
+    "trust-boundary": "fl:concept/trust-boundary",
+    "proxy-ports": "fl:concept/proxy-ports",
+    "collection-degraded": "fl:concept/collection-degraded",
+    "needs-new-server": "fl:concept/needs-new-server"
+  },
+  "@id": "https://fleetloom.theemate.com/schemas/fleetloom-context.jsonld",
+  "description": "JSON-LD context for Fleetloom CLI/MCP JSON. Field names stay camelCase as emitted by Go; this document maps them to stable IRIs. Go types remain the source of truth — see docs/ontology.md."
+}

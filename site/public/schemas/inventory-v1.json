@@ -1,0 +1,298 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://fleetloom.theemate.com/schemas/inventory-v1.json",
+  "title": "Fleetloom inventory",
+  "description": "Versioned servers.json document. Go validation in internal/inventory remains authoritative; this schema is the machine-readable contract for editors and agents. See docs/ontology.md and docs/inventory.md.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "servers"],
+  "properties": {
+    "version": {
+      "type": "integer",
+      "const": 1,
+      "description": "Inventory schema version. Must be 1."
+    },
+    "defaults": {
+      "$ref": "#/$defs/defaults"
+    },
+    "policies": {
+      "type": "array",
+      "description": "Declarative fleet placement / audit rules.",
+      "items": {
+        "$ref": "#/$defs/policyRule"
+      }
+    },
+    "servers": {
+      "type": "array",
+      "minItems": 1,
+      "description": "SSH-reachable hosts Fleetloom may poll.",
+      "items": {
+        "$ref": "#/$defs/server"
+      }
+    }
+  },
+  "$defs": {
+    "knownTag": {
+      "type": "string",
+      "enum": [
+        "storage-heavy",
+        "cpu-heavy",
+        "memory-heavy",
+        "public-apps",
+        "internal-only",
+        "gpu"
+      ],
+      "description": "Built-in host role tag (KnownServerTags)."
+    },
+    "tag": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Host tag. Must be a known tag or listed in defaults.customTags. Unknown tags are rejected at load time."
+    },
+    "constraints": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Headroom thresholds for placement (hard rejects when live facts miss the bar).",
+      "properties": {
+        "minDiskFreeGb": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Reject if free disk on the scored mount is below this many GiB."
+        },
+        "minMemoryFreeMb": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Reject if available memory is below this many MiB."
+        },
+        "maxCpuLoadPerCore": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "Reject if load1 / cpuCores is above this ratio."
+        },
+        "maxDiskUsedPercent": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100,
+          "description": "Reject if disk used percent is above this."
+        }
+      }
+    },
+    "sshTarget": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["host"],
+      "properties": {
+        "host": {
+          "type": "string",
+          "minLength": 1,
+          "description": "SSH destination: config Host alias, MagicDNS name, or hostname."
+        },
+        "user": {
+          "type": "string",
+          "minLength": 1,
+          "description": "SSH username; overrides defaults.sshUser."
+        },
+        "port": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 65535,
+          "description": "SSH port; overrides defaults.sshPort."
+        },
+        "identityFile": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Optional key path. Prefer ~/.ssh/config when possible."
+        }
+      }
+    },
+    "deployProfile": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Pinned deploy conventions when auto-detect is ambiguous (advise-deploy).",
+      "properties": {
+        "stacksDir": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Absolute path for Compose stacks (e.g. /opt/stacks)."
+        },
+        "proxy": {
+          "type": "string",
+          "description": "Expected reverse proxy kind (caddy, traefik, nginx, …)."
+        },
+        "proxyNetwork": {
+          "type": "string",
+          "description": "Docker network apps should join for the proxy."
+        },
+        "domainSuffix": {
+          "type": "string",
+          "description": "Default domain suffix for public apps."
+        },
+        "notes": {
+          "type": "string",
+          "description": "Operator notes for deploy conventions."
+        }
+      }
+    },
+    "defaults": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "sshUser": {
+          "type": "string",
+          "minLength": 1
+        },
+        "sshPort": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 65535
+        },
+        "constraints": {
+          "$ref": "#/$defs/constraints"
+        },
+        "customTags": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "description": "Extra allowed host tags beyond KnownServerTags."
+        },
+        "memoryHeavyServices": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "description": "Service name substrings treated as memory-heavy for scoring."
+        }
+      }
+    },
+    "policyRule": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type"],
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Optional stable policy id for findings."
+        },
+        "type": {
+          "type": "string",
+          "enum": ["forbid_host_tags", "anti_affinity"]
+        },
+        "whenWorkloadTags": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "description": "If non-empty, rule applies when the workload has any of these tags; if empty, always applies."
+        },
+        "forbidHostTags": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "description": "Required when type is forbid_host_tags."
+        },
+        "antiAffinityServices": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "description": "Required when type is anti_affinity."
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "forbid_host_tags"
+              }
+            }
+          },
+          "then": {
+            "required": ["forbidHostTags"],
+            "properties": {
+              "forbidHostTags": {
+                "minItems": 1
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "anti_affinity"
+              }
+            }
+          },
+          "then": {
+            "required": ["antiAffinityServices"],
+            "properties": {
+              "antiAffinityServices": {
+                "minItems": 1
+              }
+            }
+          }
+        }
+      ]
+    },
+    "server": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "ssh"],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$",
+          "description": "Stable id in CLI/MCP output."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Display name; defaults to id."
+        },
+        "ssh": {
+          "$ref": "#/$defs/sshTarget"
+        },
+        "tags": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/tag"
+          }
+        },
+        "expectedServices": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "description": "Declared apps expected on the host (drift + scoring)."
+        },
+        "storageMount": {
+          "type": "string",
+          "pattern": "^/",
+          "description": "Absolute filesystem path used for storage-heavy scoring."
+        },
+        "deployProfile": {
+          "$ref": "#/$defs/deployProfile"
+        },
+        "constraints": {
+          "$ref": "#/$defs/constraints"
+        },
+        "notes": {
+          "type": "string"
+        },
+        "enabled": {
+          "type": "boolean",
+          "description": "When omitted, defaults to true. false skips poll and placement."
+        }
+      }
+    }
+  }
+}

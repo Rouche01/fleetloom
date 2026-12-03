@@ -16,6 +16,7 @@ on:
     paths:
       - "site/**"
       - "brand/logo/**"
+      - "schemas/**"
       - ".github/workflows/deploy-site.yml"
   workflow_dispatch:
 
