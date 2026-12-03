@@ -8,6 +8,8 @@ Fleetloom polls your hosts, summarizes health in human language, and recommends 
 
 **Requirements:** hosts you can reach with local `ssh`, ideally running Docker (for container inventory/stats). **Tailscale is optional** — great for access + `discover`, but not required for `status` / `place`.
 
+**Safety:** remote access is **read-only** (probe commands over `ssh`; nothing installed or uploaded). Details: [docs/safety.md](docs/safety.md).
+
 ### Demo
 
 `fleetloom status` → ask Cursor where to deploy a real project (TokenLedger) → deterministic placement on the fleet:
@@ -92,6 +94,7 @@ Full field-by-field guide: [docs/inventory.md](docs/inventory.md).
 ## Design principles
 
 - Central controller over SSH first (no agent on every host yet); Tailscale optional
+- Read-only remote probes — see [docs/safety.md](docs/safety.md)
 - Deterministic capacity/placement rules first; optional natural-language inference only at the edge
 - Thin product: do not reinvent Beszel/Netdata
 - Shared vocabulary: host, workload, drift, and related concepts are named in [docs/ontology.md](docs/ontology.md) (Go types remain the source of truth); JSON Schema + optional JSON-LD context in [`schemas/`](schemas/)

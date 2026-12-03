@@ -30,7 +30,10 @@ func newRootCmd() *cobra.Command {
 	root := &cobra.Command{
 		Use:           "fleetloom",
 		Short:         "Plain-English fleet awareness for SSH-reachable hosts",
-		Long:          "Fleetloom polls SSH-reachable hosts (Tailscale optional), summarizes health, and recommends where to place workloads.",
+		Long: `Fleetloom polls SSH-reachable hosts (Tailscale optional), summarizes health, and recommends where to place workloads.
+
+Remote access is read-only: Fleetloom runs probe commands over ssh and never installs software, uploads files, or changes services on your hosts.
+Details: https://github.com/Rouche01/fleetloom/blob/main/docs/safety.md`,
 		SilenceUsage:  true,
 		SilenceErrors: true,
 	}

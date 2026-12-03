@@ -2,6 +2,8 @@
 
 Install the `fleetloom` CLI, bootstrap an inventory, then poll your SSH hosts. You do **not** need a repo checkout for day-to-day use.
 
+Remote polls are **read-only** — see [safety.md](safety.md) for what Fleetloom runs over SSH.
+
 ## Homebrew (recommended)
 
 macOS or Linux with [Homebrew](https://brew.sh):
