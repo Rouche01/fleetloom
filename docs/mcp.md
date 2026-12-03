@@ -97,9 +97,9 @@ Or install from [GitHub Releases](https://github.com/Rouche01/fleetloom/releases
 
 Ensure `fleetloom` is on your `PATH`, then click:
 
-[![Add to Cursor](https://cursor.com/deeplink/mcp-install-dark.svg)](https://cursor.com/en/install-mcp?name=fleetloom&config=eyJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsIkBmbGVldGxvb20vbWNwQDAuMi4yIl0sImVudiI6eyJGTEVFVExPT01fQklOIjoiZmxlZXRsb29tIiwiRkxFRVRMT09NX0lOVkVOVE9SWSI6In4vLmNvbmZpZy9mbGVldGxvb20vc2VydmVycy5qc29uIn19)
+[![Add to Cursor](https://cursor.com/deeplink/mcp-install-dark.svg)](https://cursor.com/en/install-mcp?name=fleetloom&config=eyJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsIkBmbGVldGxvb20vbWNwQDAuMi4zIl0sImVudiI6eyJGTEVFVExPT01fQklOIjoiZmxlZXRsb29tIiwiRkxFRVRMT09NX0lOVkVOVE9SWSI6In4vLmNvbmZpZy9mbGVldGxvb20vc2VydmVycy5qc29uIn19)
 
-That installs an MCP entry using `npx -y @fleetloom/mcp@0.2.2`, `FLEETLOOM_BIN=fleetloom` (adapter resolves Homebrew paths), and `FLEETLOOM_INVENTORY=~/.config/fleetloom/servers.json` (`~` is expanded by the adapter).
+That installs an MCP entry using `npx -y @fleetloom/mcp@0.2.3`, `FLEETLOOM_BIN=fleetloom` (adapter resolves Homebrew paths), and `FLEETLOOM_INVENTORY=~/.config/fleetloom/servers.json` (`~` is expanded by the adapter).
 
 ### 3. Or wire Cursor manually (`~/.cursor/mcp.json`)
 
@@ -108,7 +108,7 @@ That installs an MCP entry using `npx -y @fleetloom/mcp@0.2.2`, `FLEETLOOM_BIN=f
 ```json
 "fleetloom": {
   "command": "npx",
-  "args": ["-y", "@fleetloom/mcp@0.2.2"],
+  "args": ["-y", "@fleetloom/mcp@0.2.3"],
   "env": {
     "FLEETLOOM_BIN": "/opt/homebrew/bin/fleetloom",
     "FLEETLOOM_INVENTORY": "~/.config/fleetloom/servers.json"
@@ -166,7 +166,7 @@ Or start the MCP process (stdio; Ctrl+C after it stays up cleanly):
 ```bash
 FLEETLOOM_BIN="$(brew --prefix)/bin/fleetloom" \
 FLEETLOOM_INVENTORY="$HOME/.config/fleetloom/servers.json" \
-npx -y @fleetloom/mcp@0.2.2
+npx -y @fleetloom/mcp@0.2.3
 ```
 
 ## Develop the adapter from source
