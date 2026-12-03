@@ -5,6 +5,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
+import type { Icon, ListToolsResult } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
 import {
   adviseDeploy,
@@ -179,6 +180,41 @@ function resolveInventory(
   return configInventory;
 }
 
+/**
+ * SDK 1.32.x registerTool config typing / runtime omit `icons` even though the
+ * Tool schema includes them. Spread keeps them on the config object for forward
+ * compatibility; patchToolsListIcons ensures tools/list still emits them.
+ */
+function toolIconSpread(icons: Icon[]): object {
+  return icons.length > 0 ? { icons } : {};
+}
+
+type RequestHandler = (
+  request: unknown,
+  extra: unknown,
+) => unknown | Promise<unknown>;
+
+/** Inject tool.icons into tools/list until McpServer.registerTool forwards them. */
+function patchToolsListIcons(server: McpServer, icons: Icon[]): void {
+  if (icons.length === 0) return;
+  const protocol = (
+    server as unknown as {
+      server: { _requestHandlers: Map<string, RequestHandler> };
+    }
+  ).server;
+  const prev = protocol._requestHandlers.get("tools/list");
+  if (!prev) return;
+  protocol._requestHandlers.set("tools/list", async (request, extra) => {
+    const result = (await prev(request, extra)) as ListToolsResult;
+    return {
+      ...result,
+      tools: result.tools.map((tool) =>
+        tool.icons?.length ? tool : { ...tool, icons },
+      ),
+    };
+  });
+}
+
 async function main() {
   const config = loadConfig();
   const icons = fleetloomIcons();
@@ -195,6 +231,7 @@ async function main() {
   server.registerTool(
     "fleet_status",
     {
+      ...toolIconSpread(icons),
       description:
         "Poll the Tailscale/SSH fleet and return a plain-English health summary plus structured host facts. Degraded hosts include collectionIssues (code, severity, impact, hint)—use those hints when collection is partial. Use when the user asks how the fleet looks, which hosts are under pressure, or for live capacity. Optional teach=true adds trigger-driven teachNotes (ontology concept slugs).",
       inputSchema: {
@@ -233,6 +270,7 @@ async function main() {
   server.registerTool(
     "list_servers",
     {
+      ...toolIconSpread(icons),
       description:
         "List configured Fleetloom servers, tags, and optional live capacity. Use to see known hosts before placement.",
       inputSchema: {
@@ -269,6 +307,7 @@ async function main() {
   server.registerTool(
     "fleet_doctor",
     {
+      ...toolIconSpread(icons),
       description:
         "Diagnose Fleetloom setup: validate inventory schema, probe SSH reachability/latency per host, required remote tools (free/df/nproc), and Docker daemon access. Use when status/placement fails or a host looks misconfigured.",
       inputSchema: {
@@ -297,6 +336,7 @@ async function main() {
   server.registerTool(
     "fleet_maintenance",
     {
+      ...toolIconSpread(icons),
       description:
         "Report pending host maintenance: reboot-required packages, kernel running vs newest installed, failed systemd units, and optional needrestart service hints. Read-only — never reboots or restarts. Use when the user asks what maintenance is pending; do not conflate this with capacity/pressure.",
       inputSchema: {
@@ -333,6 +373,7 @@ async function main() {
   server.registerTool(
     "place_service",
     {
+      ...toolIconSpread(icons),
       description:
         "Recommend where to deploy a workload on the fleet. Infer structured infra requirements (or pass composePath/preset). Fleetloom scores live host facts and returns a ranked recommendation with optional scoreBreakdown; do not invent the host yourself. Optional teach=true adds teachNotes for request/placement signals.",
       inputSchema: {
@@ -399,6 +440,7 @@ async function main() {
   server.registerTool(
     "place_workloads",
     {
+      ...toolIconSpread(icons),
       description:
         "Sequentially place multiple workloads (what-if plan). Each placement virtualizes capacity/ports/anti-affinity so later workloads do not stack onto the same host unrealistically.",
       inputSchema: {
@@ -450,6 +492,7 @@ async function main() {
   server.registerTool(
     "fleet_headroom",
     {
+      ...toolIconSpread(icons),
       description:
         "Report usable capacity above configured constraints per host and tag profile, plus next-server sizing when profiles are saturated.",
       inputSchema: {
@@ -473,6 +516,7 @@ async function main() {
   server.registerTool(
     "suggest_rebalance",
     {
+      ...toolIconSpread(icons),
       description:
         "Suggest one read-only container move that best relieves pressure on a stressed host. Never executes changes.",
       inputSchema: {
@@ -504,6 +548,7 @@ async function main() {
   server.registerTool(
     "advise_deploy",
     {
+      ...toolIconSpread(icons),
       description:
         "Host-grounded deployment brief for a workload: reverse-proxy/network conventions, stack path, memory guardrail, and pre-flight checklist. Read-only — does not deploy. Use after place_service or with serverId to pin a host. Write Compose/proxy files from this brief; never invent host topology. Optional teach=true adds teachNotes for proxy/storage/stateful signals.",
       inputSchema: {
@@ -573,6 +618,7 @@ async function main() {
   server.registerTool(
     "explain_host",
     {
+      ...toolIconSpread(icons),
       description:
         "Deep-dive one host: mounts, swap, memory PSI, containers by Compose project, expected-service drift, usable headroom, and constraints. Optional teach=true adds teachNotes for observed host signals.",
       inputSchema: {
@@ -607,6 +653,7 @@ async function main() {
   server.registerTool(
     "find_service",
     {
+      ...toolIconSpread(icons),
       description:
         "Locate services across hosts by container name, image, Compose project, expected service, or published port.",
       inputSchema: {
@@ -631,6 +678,7 @@ async function main() {
   server.registerTool(
     "compare_hosts",
     {
+      ...toolIconSpread(icons),
       description:
         "Side-by-side comparison of two or more hosts: capacity, headroom, tags, and active stacks.",
       inputSchema: {
@@ -828,6 +876,9 @@ Do not invent numbers — use tool results.`,
       ],
     }),
   );
+
+  // SDK registerTool drops icons from tools/list; patch until upstream forwards them.
+  patchToolsListIcons(server, icons);
 
   const transport = new StdioServerTransport();
   await server.connect(transport);

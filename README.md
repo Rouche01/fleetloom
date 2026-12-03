@@ -43,7 +43,7 @@ Works with any MCP client. Fastest path in Cursor:
 1. Install the CLI (above) and ensure `fleetloom` is on your `PATH`
 2. Click **Add to Cursor**:
 
-[![Add to Cursor](https://cursor.com/deeplink/mcp-install-dark.svg)](cursor://anysphere.cursor-deeplink/mcp/install?name=fleetloom&config=eyJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsIkBmbGVldGxvb20vbWNwQDAuMi4zIl0sImVudiI6eyJGTEVFVExPT01fQklOIjoiZmxlZXRsb29tIiwiRkxFRVRMT09NX0lOVkVOVE9SWSI6In4vLmNvbmZpZy9mbGVldGxvb20vc2VydmVycy5qc29uIn19)
+[![Add to Cursor](https://cursor.com/deeplink/mcp-install-dark.svg)](cursor://anysphere.cursor-deeplink/mcp/install?name=fleetloom&config=eyJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsIkBmbGVldGxvb20vbWNwQDAuMi40Il0sImVudiI6eyJGTEVFVExPT01fQklOIjoiZmxlZXRsb29tIiwiRkxFRVRMT09NX0lOVkVOVE9SWSI6In4vLmNvbmZpZy9mbGVldGxvb20vc2VydmVycy5qc29uIn19)
 
 Claude Desktop, Claude Code, VS Code, Windsurf, and troubleshooting (`spawn npx ENOENT`): [docs/mcp.md](docs/mcp.md).
 
@@ -87,7 +87,7 @@ Full field-by-field guide: [docs/inventory.md](docs/inventory.md).
 ## Interfaces
 
 - **CLI:** `fleetloom status`, `fleetloom place`, `fleetloom list-servers`, `discover`, `init` — install in [docs/install.md](docs/install.md)
-- **MCP:** `npx -y @fleetloom/mcp@0.2.3` → status/place/doctor/maintenance/headroom/rebalance/advise-deploy and more — [docs/mcp.md](docs/mcp.md)
+- **MCP:** `npx -y @fleetloom/mcp@0.2.4` → status/place/doctor/maintenance/headroom/rebalance/advise-deploy and more — [docs/mcp.md](docs/mcp.md)
 
 ## Design principles
 
