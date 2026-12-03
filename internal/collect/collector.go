@@ -85,7 +85,7 @@ func (c *Collector) collectOne(ctx context.Context, server inventory.ResolvedSer
 
 	out, err := runner.Run(ctx, server.SSH, remoteScript)
 	if err != nil {
-		return model.HostFacts{
+		facts := model.HostFacts{
 			ServerID:         server.ID,
 			Name:             server.Name,
 			Tags:             append([]string(nil), server.Tags...),
@@ -94,8 +94,9 @@ func (c *Collector) collectOne(ctx context.Context, server inventory.ResolvedSer
 			Reachable:        false,
 			CollectedAt:      now,
 			Containers:       []model.ContainerFacts{},
-			CollectionErrors: []string{err.Error()},
 		}
+		issueSSHUnreachable(&facts, err.Error())
+		return facts
 	}
 	return ParseRemoteOutput(server, out, now)
 }

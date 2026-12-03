@@ -47,8 +47,15 @@ func (a *App) Host(ctx context.Context, serverID string) (*model.HostDetail, err
 			Tags:             append([]string(nil), server.Tags...),
 			ExpectedServices: append([]string(nil), server.ExpectedServices...),
 			Reachable:        false,
-			CollectionErrors: []string{"host was not included in the live poll (disabled or unreachable)"},
 		}
+		facts.AppendCollectionIssue(model.NewCollectionIssue(
+			"facts.missing",
+			model.CollectionSeverityError,
+			"host was not included in the live poll (disabled or unreachable)",
+			"Placement and explain use incomplete host facts",
+			"Ensure the host is enabled and included in a live poll (fleetloom status)",
+			"",
+		))
 	}
 
 	driftAll := analyze.DetectDrift(model.FleetSnapshot{Hosts: []model.HostFacts{facts}})

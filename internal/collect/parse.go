@@ -59,7 +59,6 @@ func ParseRemoteOutput(server inventory.ResolvedServer, raw string, collectedAt 
 		ComposeStackDirs:  []model.ComposeStackDir{},
 		Proxies:           []model.ProxyFacts{},
 		ContainerNetworks: map[string][]string{},
-		CollectionErrors:  []string{},
 	}
 
 	if v := strings.TrimSpace(sections[markerHostname]); v != "" {
@@ -68,35 +67,35 @@ func ParseRemoteOutput(server inventory.ResolvedServer, raw string, collectedAt 
 
 	if v := strings.TrimSpace(sections[markerUptime]); v != "" {
 		if load1, load5, load15, err := parseUptime(v); err != nil {
-			facts.CollectionErrors = append(facts.CollectionErrors, "uptime: "+err.Error())
+			issueUptimeParse(&facts, err)
 		} else {
 			facts.Load1, facts.Load5, facts.Load15 = load1, load5, load15
 		}
 	} else {
-		facts.CollectionErrors = append(facts.CollectionErrors, "uptime: missing")
+		issueUptimeMissing(&facts)
 	}
 
 	if v := strings.TrimSpace(sections[markerNproc]); v != "" {
 		if cores, err := strconv.Atoi(firstLine(v)); err != nil {
-			facts.CollectionErrors = append(facts.CollectionErrors, "nproc: "+err.Error())
+			issueNprocParse(&facts, err)
 		} else {
 			facts.CPUCores = cores
 		}
 	} else {
-		facts.CollectionErrors = append(facts.CollectionErrors, "nproc: missing")
+		issueNprocMissing(&facts)
 	}
 
 	if v := strings.TrimSpace(sections[markerFree]); v != "" {
 		if err := parseFree(v, &facts); err != nil {
-			facts.CollectionErrors = append(facts.CollectionErrors, "free: "+err.Error())
+			issueFreeParse(&facts, err)
 		}
 	} else {
-		facts.CollectionErrors = append(facts.CollectionErrors, "free: missing")
+		issueFreeMissing(&facts)
 	}
 
 	if v := strings.TrimSpace(sections[markerMemoryPSI]); v != "" {
 		if psi, err := parseMemoryPSI(v); err != nil {
-			facts.CollectionErrors = append(facts.CollectionErrors, "memory_psi: "+err.Error())
+			issueMemoryPSIParse(&facts, err)
 		} else {
 			facts.MemoryPSI = psi
 		}
@@ -104,7 +103,7 @@ func ParseRemoteOutput(server inventory.ResolvedServer, raw string, collectedAt 
 
 	if v := strings.TrimSpace(sections[markerUptimeSec]); v != "" {
 		if sec, err := parseUptimeSeconds(v); err != nil {
-			facts.CollectionErrors = append(facts.CollectionErrors, "uptime_sec: "+err.Error())
+			issueUptimeSecParse(&facts, err)
 		} else {
 			facts.UptimeSeconds = sec
 		}
@@ -112,12 +111,12 @@ func ParseRemoteOutput(server inventory.ResolvedServer, raw string, collectedAt 
 
 	if v := strings.TrimSpace(sections[markerDF]); v != "" {
 		if err := parseDF(v, &facts); err != nil {
-			facts.CollectionErrors = append(facts.CollectionErrors, "df: "+err.Error())
+			issueDFParse(&facts, err)
 		} else {
 			applyPrimaryDisk(&facts)
 		}
 	} else {
-		facts.CollectionErrors = append(facts.CollectionErrors, "df: missing")
+		issueDFMissing(&facts)
 	}
 
 	if v := strings.TrimSpace(sections[markerReboot]); v != "" {
@@ -164,14 +163,24 @@ func ParseRemoteOutput(server inventory.ResolvedServer, raw string, collectedAt 
 	}
 	statsSection := strings.TrimSpace(sections[markerDockerStats])
 	if psSection == "" && statsSection == "" {
-		facts.CollectionErrors = append(facts.CollectionErrors, "docker: no container data (daemon missing or inaccessible)")
+		switch facts.DockerPSFormat {
+		case "rich", "simple", "minimal":
+			// Ladder succeeded with empty output → daemon OK, no containers.
+			issueDockerEmpty(&facts)
+		default:
+			issueDockerUnavailable(&facts)
+		}
 	} else {
 		if psSection != "" {
 			for _, c := range parseDockerPS(psSection) {
 				psByID[c.ID] = c
 			}
+			switch facts.DockerPSFormat {
+			case "simple", "minimal":
+				issueDockerPSFormatDegraded(&facts)
+			}
 		} else {
-			facts.CollectionErrors = append(facts.CollectionErrors, "docker ps: missing")
+			issueDockerPSMissing(&facts)
 		}
 		if statsSection != "" {
 			for _, c := range parseDockerStats(statsSection) {
@@ -194,7 +203,7 @@ func ParseRemoteOutput(server inventory.ResolvedServer, raw string, collectedAt 
 				}
 			}
 		} else {
-			facts.CollectionErrors = append(facts.CollectionErrors, "docker stats: missing")
+			issueDockerStatsMissing(&facts)
 		}
 		for _, c := range psByID {
 			facts.Containers = append(facts.Containers, c)
@@ -486,8 +495,7 @@ func applyPrimaryDisk(facts *model.HostFacts) {
 			}
 		}
 		if !found {
-			facts.CollectionErrors = append(facts.CollectionErrors,
-				fmt.Sprintf("storageMount %q not found in df output; using fallback mount", prefer))
+			issueStorageMountNotFound(facts, prefer)
 			for _, m := range facts.Mounts {
 				if m.MountPoint == "/" {
 					chosen = m

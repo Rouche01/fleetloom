@@ -43,7 +43,7 @@ func writeStatus(out io.Writer, result *model.FleetStatus) error {
 			state := "ok"
 			if !h.Reachable {
 				state = "unreachable"
-			} else if len(h.CollectionErrors) > 0 {
+			} else if h.CollectionDegraded() {
 				state = "degraded"
 			}
 			rows = append(rows, []string{

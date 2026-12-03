@@ -173,6 +173,159 @@ func TestParseRemoteOutputStorageMount(t *testing.T) {
 	}
 }
 
+func TestParseRemoteOutputIssuesDockerUnavailable(t *testing.T) {
+	t.Parallel()
+
+	raw, err := os.ReadFile(filepath.Join("..", "..", "testdata", "sample", "remote_no_docker.txt"))
+	if err != nil {
+		t.Fatalf("read fixture: %v", err)
+	}
+	facts := collect.ParseRemoteOutput(
+		inventory.ResolvedServer{ID: "lab-cpu", Name: "Lab CPU box"},
+		string(raw),
+		time.Now().UTC(),
+	)
+	if !facts.CollectionDegraded() {
+		t.Fatal("expected degraded for docker unavailable")
+	}
+	found := false
+	for _, issue := range facts.CollectionIssues {
+		if issue.Code == "docker.unavailable" && issue.Severity == "error" && issue.Hint != "" {
+			found = true
+			break
+		}
+	}
+	if !found {
+		t.Fatalf("expected docker.unavailable issue, got %#v", facts.CollectionIssues)
+	}
+}
+
+func TestParseRemoteOutputIssuesDockerPSStatsOnly(t *testing.T) {
+	t.Parallel()
+
+	raw := `__FLEETLOOM_HOSTNAME__
+host-b
+__FLEETLOOM_UPTIME__
+ 12:00:00 up 1 day,  1 user,  load average: 0.10, 0.20, 0.30
+__FLEETLOOM_UPTIME_SEC__
+86400.00 86000.00
+__FLEETLOOM_NPROC__
+2
+__FLEETLOOM_FREE__
+              total        used        free      shared  buff/cache   available
+Mem:     2147483648   536870912   536870912           0  1073741824  1610612736
+Swap:             0           0           0
+__FLEETLOOM_MEMORY_PSI__
+__FLEETLOOM_DF__
+Filesystem     1024-blocks      Used Available Capacity Mounted on
+/dev/sda1         10485760   5242880   5242880      50% /
+__FLEETLOOM_REBOOT__
+no
+__FLEETLOOM_REBOOT_PKGS__
+__FLEETLOOM_KERNEL__
+6.8.0
+__FLEETLOOM_KERNEL_LATEST__
+6.8.0
+__FLEETLOOM_NEEDRESTART__
+__FLEETLOOM_FAILED_UNITS__
+__FLEETLOOM_PORTS__
+__FLEETLOOM_GPU__
+__FLEETLOOM_DOCKER_PS__
+__FLEETLOOM_DOCKER_PS_FMT__
+none
+__FLEETLOOM_DOCKER_STATS__
+aaa111bbb222	webapp	2.50%	64MiB / 512MiB	12.50%
+__FLEETLOOM_DOCKER_NETWORKS__
+__FLEETLOOM_COMPOSE_DIRS__
+__FLEETLOOM_CONTAINER_NETWORKS__
+__FLEETLOOM_TAILSCALE_SERVE__
+no
+__FLEETLOOM_END__
+`
+	facts := collect.ParseRemoteOutput(
+		inventory.ResolvedServer{ID: "host-b", Name: "Host B"},
+		raw,
+		time.Now().UTC(),
+	)
+	if !facts.CollectionDegraded() {
+		t.Fatal("stats-only should warn/degrade")
+	}
+	if len(facts.Containers) != 1 {
+		t.Fatalf("containers = %d, want 1 from stats", len(facts.Containers))
+	}
+	found := false
+	for _, issue := range facts.CollectionIssues {
+		if issue.Code == "docker.ps" && issue.Severity == "warn" && issue.Impact != "" && issue.Hint != "" {
+			found = true
+			break
+		}
+	}
+	if !found {
+		t.Fatalf("expected docker.ps warn issue, got %#v", facts.CollectionIssues)
+	}
+}
+
+func TestParseRemoteOutputIssuesDockerEmptyInfo(t *testing.T) {
+	t.Parallel()
+
+	raw := `__FLEETLOOM_HOSTNAME__
+host-c
+__FLEETLOOM_UPTIME__
+ 12:00:00 up 1 day,  1 user,  load average: 0.10, 0.20, 0.30
+__FLEETLOOM_UPTIME_SEC__
+86400.00 86000.00
+__FLEETLOOM_NPROC__
+2
+__FLEETLOOM_FREE__
+              total        used        free      shared  buff/cache   available
+Mem:     2147483648   536870912   536870912           0  1073741824  1610612736
+Swap:             0           0           0
+__FLEETLOOM_MEMORY_PSI__
+__FLEETLOOM_DF__
+Filesystem     1024-blocks      Used Available Capacity Mounted on
+/dev/sda1         10485760   5242880   5242880      50% /
+__FLEETLOOM_REBOOT__
+no
+__FLEETLOOM_REBOOT_PKGS__
+__FLEETLOOM_KERNEL__
+6.8.0
+__FLEETLOOM_KERNEL_LATEST__
+6.8.0
+__FLEETLOOM_NEEDRESTART__
+__FLEETLOOM_FAILED_UNITS__
+__FLEETLOOM_PORTS__
+__FLEETLOOM_GPU__
+__FLEETLOOM_DOCKER_PS__
+__FLEETLOOM_DOCKER_PS_FMT__
+rich
+__FLEETLOOM_DOCKER_STATS__
+__FLEETLOOM_DOCKER_NETWORKS__
+__FLEETLOOM_COMPOSE_DIRS__
+__FLEETLOOM_CONTAINER_NETWORKS__
+__FLEETLOOM_TAILSCALE_SERVE__
+no
+__FLEETLOOM_END__
+`
+	facts := collect.ParseRemoteOutput(
+		inventory.ResolvedServer{ID: "host-c", Name: "Host C"},
+		raw,
+		time.Now().UTC(),
+	)
+	if facts.CollectionDegraded() {
+		t.Fatalf("empty docker with successful format should not degrade, issues=%#v", facts.CollectionIssues)
+	}
+	found := false
+	for _, issue := range facts.CollectionIssues {
+		if issue.Code == "docker.empty" && issue.Severity == "info" {
+			found = true
+			break
+		}
+	}
+	if !found {
+		t.Fatalf("expected docker.empty info, got %#v", facts.CollectionIssues)
+	}
+}
+
 func TestParseRemoteOutputDockerPSSimpleLadder(t *testing.T) {
 	t.Parallel()
 
@@ -242,5 +395,18 @@ __FLEETLOOM_END__
 	}
 	if c.CPUPercent != 2.5 {
 		t.Fatalf("cpuPercent = %v, want 2.5", c.CPUPercent)
+	}
+	foundFmt := false
+	for _, issue := range facts.CollectionIssues {
+		if issue.Code == "docker.ps.format" && issue.Severity == "info" {
+			foundFmt = true
+			break
+		}
+	}
+	if !foundFmt {
+		t.Fatalf("expected docker.ps.format info for simple ladder, got %#v", facts.CollectionIssues)
+	}
+	if facts.CollectionDegraded() {
+		t.Fatal("simple format info should not degrade host")
 	}
 }

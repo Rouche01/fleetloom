@@ -44,8 +44,15 @@ func Score(req model.WorkloadRequest, servers []inventory.ResolvedServer, snap *
 				Tags:             server.Tags,
 				ExpectedServices: server.ExpectedServices,
 				Reachable:        false,
-				CollectionErrors: []string{"no live facts for host"},
 			}
+			facts.AppendCollectionIssue(model.NewCollectionIssue(
+				"facts.missing",
+				model.CollectionSeverityError,
+				"no live facts for host",
+				"Placement and explain use incomplete host facts",
+				"Ensure the host is enabled and included in a live poll (fleetloom status)",
+				"",
+			))
 		}
 		candidates = append(candidates, scoreOne(req, server, facts, opts))
 	}
