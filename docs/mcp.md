@@ -16,9 +16,9 @@ project/chat → Cursor LLM → place_service(WorkloadRequest)
 
 | Tool | Maps to | Purpose |
 | --- | --- | --- |
-| `fleet_status` | `fleetloom status --json` | Fleet health summary + host facts |
+| `fleet_status` | `fleetloom status --json` | Fleet health summary + host facts (`collectionIssues` on degraded hosts) |
 | `list_servers` | `fleetloom list-servers --json` | Configured hosts (optional `--live`) |
-| `fleet_doctor` | `fleetloom doctor --json` | Inventory/SSH/tools/Docker diagnostics |
+| `fleet_doctor` | `fleetloom doctor --json` | Inventory/SSH/tools/Docker diagnostics (incl. ps/stats format probes) |
 | `fleet_maintenance` | `fleetloom maintenance --json` | Pending reboot/kernel/failed units/needrestart (read-only) |
 | `fleet_headroom` | `fleetloom headroom --json` | Usable capacity above constraints + next-server sizing |
 | `suggest_rebalance` | `fleetloom rebalance --json` | One advisory move to relieve pressure |
@@ -47,6 +47,8 @@ Use these so Cursor translates chat intent into Fleetloom tool calls **without i
 | `placement_check` | “Where should I deploy X?” → `place_service` |
 | `capacity_planning` | Headroom / compare hosts for planning |
 | (follow-up) | After placement: `advise_deploy` for proxy/stack/memory checklist |
+
+When `fleet_status` marks a host **degraded**, read `snapshot.hosts[].collectionIssues` (code / impact / hint) before guessing. Use `fleet_doctor` for the same Docker format ladder probes. See [inventory.md — Degraded collection](inventory.md#degraded-collection--collectionissues).
 
 ### Natural-language placement examples
 

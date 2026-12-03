@@ -28,7 +28,7 @@ Local `servers.json` in this repo is gitignored so machine-specific details stay
 A useful host is one that is:
 
 1. **SSH-reachable** from the machine running Fleetloom — `ssh <host>` works (alias, MagicDNS name, VPN hostname, or IP via `~/.ssh/config`)
-2. Preferably a **Docker host** — Fleetloom collects `docker ps` / `docker stats` for service-level advice. Hosts without Docker still get CPU/RAM/disk facts; container details will be missing/degraded
+2. Preferably a **Docker host** — Fleetloom collects `docker ps` / `docker stats` for service-level advice (with a format fallback ladder for older CLIs). Hosts without Docker still get CPU/RAM/disk facts; container details will be missing/degraded
 
 Tailscale is **not required**. WireGuard, LAN SSH, jump hosts, and public VPS SSH all work if `ssh` can reach them. Tailscale is only special for the optional `discover` command.
 
@@ -196,6 +196,22 @@ Allowed values:
 - **Memory pressure vs swap**: “under pressure” uses MemAvailable floors and recent `/proc/pressure/memory` PSI (`some`/`full` **avg10** with floors). Swap occupancy alone (cold pages left after reclaim) is informational only.
 - **Disk / load hardening**: high disk used% only counts with scarce free GiB; CPU pressure prefers sustained **load5**/core so brief load1 spikes do not flag the host.
 - **Maintenance vs capacity**: use `fleetloom maintenance` / `fleet_maintenance` for reboot packages, kernel drift, failed units, and needrestart hints. Keep `status`/`headroom` for live fitness — do not treat stale swap as reboot-required.
+
+## Degraded collection & `collectionIssues`
+
+When a poll partially fails (missing tool, Docker format gap, bad `storageMount`, etc.), hosts may show as **`degraded`** in `fleetloom status` instead of looking fully healthy.
+
+- Structured field: `collectionIssues[]` on each host (`code`, `severity`, `message`, `impact`, `hint`, optional `detail`)
+- Compatibility: `collectionErrors[]` is derived from those issues for older consumers
+- **Severity**: `info` does not degrade the host; `warn` / `error` do
+- Human status lists warn/error issues with **impact** + **hint**; the fleet summary mentions degraded hosts in plain English
+- Codes use `component.topic` (e.g. `docker.ps`, `disk.df.missing`) so new failures do not need new UI paths
+- Run **`fleetloom doctor`** / **`fleet_doctor`** for the same Docker format/stats probes and aligned hints
+
+```bash
+fleetloom status --json   # inspect snapshot.hosts[].collectionIssues
+fleetloom doctor          # SSH/tools/Docker format ladder
+```
 
 Keep `expectedServices` short and human-meaningful (`nextcloud`, `vaultwarden`), not every sidecar container.
 

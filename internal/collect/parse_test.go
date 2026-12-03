@@ -173,6 +173,42 @@ func TestParseRemoteOutputStorageMount(t *testing.T) {
 	}
 }
 
+func TestParseRemoteOutputIssuesStorageMount(t *testing.T) {
+	t.Parallel()
+
+	raw, err := os.ReadFile(filepath.Join("..", "..", "testdata", "sample", "remote_ok.txt"))
+	if err != nil {
+		t.Fatalf("read fixture: %v", err)
+	}
+	facts := collect.ParseRemoteOutput(
+		inventory.ResolvedServer{
+			ID:           "sovg-1",
+			Name:         "Sovg-1",
+			StorageMount: "/mnt/does-not-exist",
+			SSH:          inventory.SSHTarget{Host: "sovg-1"},
+		},
+		string(raw),
+		time.Now().UTC(),
+	)
+	if !facts.CollectionDegraded() {
+		t.Fatal("missing storageMount should warn/degrade")
+	}
+	found := false
+	for _, issue := range facts.CollectionIssues {
+		if issue.Code == "storageMount.not_found" && issue.Severity == "warn" && issue.Hint != "" {
+			found = true
+			break
+		}
+	}
+	if !found {
+		t.Fatalf("expected storageMount.not_found, got %#v", facts.CollectionIssues)
+	}
+	// Still picks a usable fallback mount (not empty disk facts).
+	if facts.DiskFreeGB <= 0 {
+		t.Fatalf("expected fallback disk facts, got free=%v", facts.DiskFreeGB)
+	}
+}
+
 func TestParseRemoteOutputIssuesDockerUnavailable(t *testing.T) {
 	t.Parallel()
 

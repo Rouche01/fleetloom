@@ -93,6 +93,36 @@ func TestFleetSummaryHealthy(t *testing.T) {
 	}
 }
 
+func TestDegradingIssuesSkipsInfo(t *testing.T) {
+	t.Parallel()
+
+	var h model.HostFacts
+	h.AppendCollectionIssue(model.NewCollectionIssue(
+		"docker.empty",
+		model.CollectionSeverityInfo,
+		"no containers",
+		"",
+		"",
+		"",
+	))
+	h.AppendCollectionIssue(model.NewCollectionIssue(
+		"docker.ps",
+		model.CollectionSeverityWarn,
+		"ps missing",
+		"partial",
+		"hint here",
+		"",
+	))
+	got := summarize.DegradingIssues(h)
+	if len(got) != 1 || got[0].Code != "docker.ps" {
+		t.Fatalf("DegradingIssues = %#v", got)
+	}
+	issue, ok := summarize.PrimaryDegradingIssue(h)
+	if !ok || issue.Code != "docker.ps" {
+		t.Fatalf("PrimaryDegradingIssue = %#v ok=%v", issue, ok)
+	}
+}
+
 func TestFleetSummaryCollectionDegraded(t *testing.T) {
 	t.Parallel()
 
