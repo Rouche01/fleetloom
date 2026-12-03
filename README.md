@@ -19,12 +19,12 @@ Fleetloom polls your hosts, summarizes health in human language, and recommends 
 ## Stack
 
 - **Core / CLI:** Go (`cmd/fleetloom`, `internal/…`)
-- **Cursor MCP:** thin TypeScript wrapper around the Go CLI’s `--json` output
+- **MCP server:** thin TypeScript wrapper (`@fleetloom/mcp`) around the Go CLI’s `--json` output — works in Cursor, Claude Desktop/Code, VS Code, Windsurf, and other MCP clients
 - Placement stays **deterministic**; natural-language intent may later fill a structured `WorkloadRequest`, but never picks the host
 
 ## Status
 
-Go core + CLI + Cursor MCP (`@fleetloom/mcp` on npm) are in place. Packaging: GitHub Releases, Homebrew, and npx. Site: [fleetloom.theemate.com](https://fleetloom.theemate.com). See [docs/install.md](docs/install.md) and [docs/mcp.md](docs/mcp.md).
+Go core + CLI + MCP adapter (`@fleetloom/mcp` on npm) are in place. Packaging: GitHub Releases, Homebrew, and npx. Site: [fleetloom.theemate.com](https://fleetloom.theemate.com). See [docs/install.md](docs/install.md) and [docs/mcp.md](docs/mcp.md).
 
 ## Install
 
@@ -36,20 +36,16 @@ fleetloom init          # ~/.config/fleetloom/servers.json — edit your hosts
 fleetloom status        # needs working SSH to inventory hosts
 ```
 
-### Cursor MCP
+### MCP server
+
+Works with any MCP client. Fastest path in Cursor:
 
 1. Install the CLI (above) and ensure `fleetloom` is on your `PATH`
 2. Click **Add to Cursor**:
 
 [![Add to Cursor](https://cursor.com/deeplink/mcp-install-dark.svg)](cursor://anysphere.cursor-deeplink/mcp/install?name=fleetloom&config=eyJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsIkBmbGVldGxvb20vbWNwQDAuMi4zIl0sImVudiI6eyJGTEVFVExPT01fQklOIjoiZmxlZXRsb29tIiwiRkxFRVRMT09NX0lOVkVOVE9SWSI6In4vLmNvbmZpZy9mbGVldGxvb20vc2VydmVycy5qc29uIn19)
 
-Or paste this deeplink into your browser:
-
-```text
-cursor://anysphere.cursor-deeplink/mcp/install?name=fleetloom&config=eyJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsIkBmbGVldGxvb20vbWNwQDAuMi4zIl0sImVudiI6eyJGTEVFVExPT01fQklOIjoiZmxlZXRsb29tIiwiRkxFRVRMT09NX0lOVkVOVE9SWSI6In4vLmNvbmZpZy9mbGVldGxvb20vc2VydmVycy5qc29uIn19
-```
-
-Manual JSON and more detail: [docs/mcp.md](docs/mcp.md).
+Claude Desktop, Claude Code, VS Code, Windsurf, and troubleshooting (`spawn npx ENOENT`): [docs/mcp.md](docs/mcp.md).
 
 ## Quick start
 
@@ -91,7 +87,7 @@ Full field-by-field guide: [docs/inventory.md](docs/inventory.md).
 ## Interfaces
 
 - **CLI:** `fleetloom status`, `fleetloom place`, `fleetloom list-servers`, `discover`, `init` — install in [docs/install.md](docs/install.md)
-- **Cursor MCP:** `npx -y @fleetloom/mcp@0.2.3` → status/place/doctor/maintenance/headroom/rebalance/advise-deploy and more — [docs/mcp.md](docs/mcp.md)
+- **MCP:** `npx -y @fleetloom/mcp@0.2.3` → status/place/doctor/maintenance/headroom/rebalance/advise-deploy and more — [docs/mcp.md](docs/mcp.md)
 
 ## Design principles
 

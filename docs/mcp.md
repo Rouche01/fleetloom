@@ -1,15 +1,15 @@
-# Fleetloom Cursor MCP
+# Fleetloom MCP
 
-Thin TypeScript adapter ([`@fleetloom/mcp`](https://www.npmjs.com/package/@fleetloom/mcp)). Cursor’s model infers structured placement requirements; the Go CLI does scoring against your SSH-reachable inventory (Tailscale optional).
+Thin TypeScript adapter ([`@fleetloom/mcp`](https://www.npmjs.com/package/@fleetloom/mcp)) for any [Model Context Protocol](https://modelcontextprotocol.io) client (Cursor, Claude Desktop, Claude Code, VS Code, Windsurf, …). The host model infers structured placement requirements; the Go CLI scores your SSH-reachable inventory (Tailscale optional).
 
 Shared concepts (`WorkloadRequest`, host facts, drift, headroom, …): [ontology.md](ontology.md).
 
 `place_service` / `advise_deploy` / `place_workloads` workload fields match [`schemas/workload-request-v1.json`](../schemas/workload-request-v1.json). Tool-only options (`composePath`, `explain`, `advise`, pinned `serverId`) are not part of `WorkloadRequest`.
 
-The MCP process advertises Fleetloom brand icons in `serverInfo.icons` (packaged PNGs + `https://fleetloom.theemate.com/assets/…` fallbacks). **Cursor’s MCP settings UI currently ignores custom `serverInfo.icons` and shows a letter avatar** (Cursor staff confirmed this client gap; MCP Inspector can show the logo when Cursor does not). Keep shipping icons for clients that render them; don’t treat the letter “F” in Cursor as a packaging failure.
+The MCP process advertises Fleetloom brand icons in `serverInfo.icons` (packaged PNGs + `https://fleetloom.theemate.com/assets/…` fallbacks). **Cursor’s MCP settings UI currently ignores custom `serverInfo.icons` and shows a letter avatar** (Cursor staff confirmed this client gap; MCP Inspector and other clients may show the logo). Keep shipping icons for clients that render them; don’t treat the letter “F” in Cursor as a packaging failure.
 
 ```text
-project/chat → Cursor LLM → place_service(WorkloadRequest)
+project/chat → MCP host LLM → place_service(WorkloadRequest)
                               ↓
                      fleetloom place --json
                               ↓
@@ -43,7 +43,7 @@ project/chat → Cursor LLM → place_service(WorkloadRequest)
 
 ## Prompts (NL → structured tools)
 
-Use these so Cursor translates chat intent into Fleetloom tool calls **without inventing hosts**:
+Use these so the host model translates chat intent into Fleetloom tool calls **without inventing hosts**:
 
 | Prompt | Use when |
 | --- | --- |
@@ -57,7 +57,7 @@ When `fleet_status` marks a host **degraded**, read `snapshot.hosts[].collection
 
 ### Natural-language placement examples
 
-Ask Cursor things like:
+Ask your MCP client things like:
 
 - “What maintenance is pending on my fleet?” / “Does home-thinkpad need a reboot?”
 - “Where should I put a stateful Postgres that needs 2 GiB RAM and shouldn’t sit next to Nextcloud?”
@@ -87,7 +87,7 @@ Example structured args after NL inference (WorkloadRequest fields only):
 
 ## Setup
 
-No Fleetloom git clone required. Install the CLI, then point Cursor at the published MCP package.
+No Fleetloom git clone required. Install the Go CLI, then register `@fleetloom/mcp` in your MCP client.
 
 ### 1. Install the Go CLI
 
@@ -98,34 +98,101 @@ fleetloom init   # ~/.config/fleetloom/servers.json — edit your hosts
 
 Or install from [GitHub Releases](https://github.com/Rouche01/fleetloom/releases) / `go install` and put `fleetloom` on your `PATH`. Full options: [install.md](install.md).
 
-### 2. Add to Cursor (one click)
+### 2. Shared server block
 
-Ensure `fleetloom` is on your `PATH`, then click:
-
-[![Add to Cursor](https://cursor.com/deeplink/mcp-install-dark.svg)](cursor://anysphere.cursor-deeplink/mcp/install?name=fleetloom&config=eyJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsIkBmbGVldGxvb20vbWNwQDAuMi4zIl0sImVudiI6eyJGTEVFVExPT01fQklOIjoiZmxlZXRsb29tIiwiRkxFRVRMT09NX0lOVkVOVE9SWSI6In4vLmNvbmZpZy9mbGVldGxvb20vc2VydmVycy5qc29uIn19)
-
-That uses the `cursor://` deeplink (opens Cursor directly—no flash-close browser tab). If the OS does not handle the protocol, use the [web install fallback](https://cursor.com/en/install-mcp?name=fleetloom&config=eyJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsIkBmbGVldGxvb20vbWNwQDAuMi4zIl0sImVudiI6eyJGTEVFVExPT01fQklOIjoiZmxlZXRsb29tIiwiRkxFRVRMT09NX0lOVkVOVE9SWSI6In4vLmNvbmZpZy9mbGVldGxvb20vc2VydmVycy5qc29uIn19).
-
-Config: `npx -y @fleetloom/mcp@0.2.3`, `FLEETLOOM_BIN=fleetloom` (adapter resolves Homebrew paths), and `FLEETLOOM_INVENTORY=~/.config/fleetloom/servers.json` (`~` is expanded by the adapter).
-
-### 3. Or wire Cursor manually (`~/.cursor/mcp.json`)
-
-**Published (pin the version — avoid unpinned `npx @fleetloom/mcp`):**
+Pin a version (avoid unpinned `npx @fleetloom/mcp`). `env` is optional: the adapter expands `~` in `FLEETLOOM_INVENTORY` and probes Homebrew folders for `fleetloom`.
 
 ```json
 "fleetloom": {
   "command": "npx",
   "args": ["-y", "@fleetloom/mcp@0.2.3"],
   "env": {
-    "FLEETLOOM_BIN": "/opt/homebrew/bin/fleetloom",
+    "FLEETLOOM_BIN": "fleetloom",
     "FLEETLOOM_INVENTORY": "~/.config/fleetloom/servers.json"
   }
 }
 ```
 
-On Intel Homebrew use `/usr/local/bin/fleetloom`. See [adapters/mcp-ts/mcp.example.json](../adapters/mcp-ts/mcp.example.json).
+Prefer an absolute `FLEETLOOM_BIN` if the client’s PATH is minimal (Apple Silicon Homebrew: `/opt/homebrew/bin/fleetloom`, Intel: `/usr/local/bin/fleetloom`).
 
-**Local checkout (recommended while developing MCP tools):**
+Only the **config file** and **top-level key** differ by client:
+
+| Client | Config file | Top-level key | Notes |
+| --- | --- | --- | --- |
+| Cursor | `~/.cursor/mcp.json` | `mcpServers` | One-click deeplink below |
+| Claude Desktop | `claude_desktop_config.json` | `mcpServers` | Same JSON shape as Cursor |
+| Claude Code | CLI | n/a | `claude mcp add …` |
+| VS Code | `.vscode/mcp.json` or user MCP settings | `servers` | Requires `"type": "stdio"` |
+| Windsurf | `~/.codeium/windsurf/mcp_config.json` | `mcpServers` | Same JSON shape as Cursor |
+
+### 3. Cursor
+
+[![Add to Cursor](https://cursor.com/deeplink/mcp-install-dark.svg)](cursor://anysphere.cursor-deeplink/mcp/install?name=fleetloom&config=eyJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsIkBmbGVldGxvb20vbWNwQDAuMi4zIl0sImVudiI6eyJGTEVFVExPT01fQklOIjoiZmxlZXRsb29tIiwiRkxFRVRMT09NX0lOVkVOVE9SWSI6In4vLmNvbmZpZy9mbGVldGxvb20vc2VydmVycy5qc29uIn19)
+
+If the OS does not handle `cursor://`, use the [web install fallback](https://cursor.com/en/install-mcp?name=fleetloom&config=eyJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsIkBmbGVldGxvb20vbWNwQDAuMi4zIl0sImVudiI6eyJGTEVFVExPT01fQklOIjoiZmxlZXRsb29tIiwiRkxFRVRMT09NX0lOVkVOVE9SWSI6In4vLmNvbmZpZy9mbGVldGxvb20vc2VydmVycy5qc29uIn19).
+
+Manual `~/.cursor/mcp.json`:
+
+```json
+{
+  "mcpServers": {
+    "fleetloom": {
+      "command": "npx",
+      "args": ["-y", "@fleetloom/mcp@0.2.3"],
+      "env": {
+        "FLEETLOOM_BIN": "fleetloom",
+        "FLEETLOOM_INVENTORY": "~/.config/fleetloom/servers.json"
+      }
+    }
+  }
+}
+```
+
+See [adapters/mcp-ts/mcp.example.json](../adapters/mcp-ts/mcp.example.json).
+
+### 4. Claude Desktop
+
+Edit `claude_desktop_config.json` (macOS: `~/Library/Application Support/Claude/claude_desktop_config.json`) and use the same `mcpServers.fleetloom` object as Cursor above. Restart Claude Desktop after saving.
+
+### 5. Claude Code
+
+```bash
+claude mcp add fleetloom -- npx -y @fleetloom/mcp@0.2.3
+```
+
+Set env vars in your shell or Claude Code MCP settings if you need a non-default inventory / binary path (`FLEETLOOM_INVENTORY`, `FLEETLOOM_BIN`).
+
+### 6. VS Code
+
+Project file `.vscode/mcp.json` (or user MCP settings). VS Code uses a `servers` key and requires `"type": "stdio"`:
+
+```json
+{
+  "servers": {
+    "fleetloom": {
+      "type": "stdio",
+      "command": "npx",
+      "args": ["-y", "@fleetloom/mcp@0.2.3"],
+      "env": {
+        "FLEETLOOM_BIN": "fleetloom",
+        "FLEETLOOM_INVENTORY": "~/.config/fleetloom/servers.json"
+      }
+    }
+  }
+}
+```
+
+Optional install link (VS Code builds that support it):
+
+```text
+vscode:mcp/install?%7B%22name%22%3A%22fleetloom%22%2C%22command%22%3A%22npx%22%2C%22args%22%3A%5B%22-y%22%2C%22%40fleetloom%2Fmcp%400.2.3%22%5D%2C%22env%22%3A%7B%22FLEETLOOM_BIN%22%3A%22fleetloom%22%2C%22FLEETLOOM_INVENTORY%22%3A%22~%2F.config%2Ffleetloom%2Fservers.json%22%7D%7D
+```
+
+### 7. Windsurf
+
+Edit `~/.codeium/windsurf/mcp_config.json` with the same `mcpServers.fleetloom` object as Cursor. Restart Windsurf after saving.
+
+### Local checkout (developing the adapter)
 
 ```json
 "fleetloom": {
@@ -140,21 +207,27 @@ On Intel Homebrew use `/usr/local/bin/fleetloom`. See [adapters/mcp-ts/mcp.examp
 
 Run `npm run build` in `adapters/mcp-ts` after adapter changes. See [adapters/mcp-ts/mcp.local.example.json](../adapters/mcp-ts/mcp.local.example.json).
 
-Notes:
+### Troubleshooting
 
-- Cursor’s MCP process often has a **minimal PATH** (no Homebrew). The adapter resolves common locations (`/opt/homebrew/bin`, `/usr/local/bin`), but if start still fails set `FLEETLOOM_BIN` to an absolute path: `$(brew --prefix)/bin/fleetloom`.
-- After changing MCP config or publishing a new tool set: toggle the server off/on (or quit Cursor), then **start a new Agent chat**. Open chats can keep an old tool catalog even when disk/npm already has the new package.
+**`spawn npx ENOENT` (common on macOS GUI apps)**  
+Desktop clients often do **not** load your shell `PATH`. If Node came from nvm/fnm/asdf, `npx` is missing. Fix: set `command` to the absolute path from `which npx` (example: `/Users/you/.nvm/versions/node/v22.11.0/bin/npx`), and keep the same `args`.
+
+**`fleetloom` not found**  
+Set `FLEETLOOM_BIN` to `$(brew --prefix)/bin/fleetloom` (absolute). The adapter also probes `/opt/homebrew/bin` and `/usr/local/bin` when `FLEETLOOM_BIN=fleetloom`.
+
+**Stale tools after upgrade**  
+Toggle the MCP server off/on (or quit the client), then start a **new** chat. Open chats can keep an old tool catalog.
 
 ### Environment
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
-| `FLEETLOOM_BIN` | `fleetloom` on `PATH` | Go binary to execute |
+| `FLEETLOOM_BIN` | `fleetloom` on `PATH` (+ Homebrew probes) | Go binary to execute |
 | `FLEETLOOM_INVENTORY` | Go CLI default (`~/.config/fleetloom/servers.json` when present) | Inventory file |
 
 Each tool also accepts an optional `inventory` argument to override the path for one call.
 
-## Smoke test without Cursor
+## Smoke test without an MCP client
 
 ```bash
 fleetloom place -i ~/.config/fleetloom/servers.json --json \
@@ -188,7 +261,7 @@ npm run build
 npm start
 ```
 
-Point Cursor at `node` + the absolute path to `dist/index.js` instead of `npx` while iterating.
+Point your MCP client at `node` + the absolute path to `dist/index.js` instead of `npx` while iterating.
 
 If you are also hacking on the Go CLI:
 
