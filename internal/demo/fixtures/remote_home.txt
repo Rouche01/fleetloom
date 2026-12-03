@@ -1,5 +1,5 @@
 __FLEETLOOM_HOSTNAME__
-home-thinkpad
+home-box
 __FLEETLOOM_UPTIME__
  09:01:00 up 1 day,  0:10,  2 users,  load average: 1.10, 0.90, 0.80
 __FLEETLOOM_UPTIME_SEC__

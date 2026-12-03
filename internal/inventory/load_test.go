@@ -143,18 +143,18 @@ func TestFindServerCaseInsensitive(t *testing.T) {
 
 	inv, err := inventory.Parse([]byte(`{
 		"version": 1,
-		"servers": [{"id": "sovg-1", "ssh": {"host": "sovg-1"}}]
+		"servers": [{"id": "vps-1", "ssh": {"host": "vps-1"}}]
 	}`))
 	if err != nil {
 		t.Fatalf("Parse: %v", err)
 	}
 
-	got, ok := inventory.FindServer(inv, "Sovg-1")
+	got, ok := inventory.FindServer(inv, "VPS-1")
 	if !ok {
-		t.Fatal("expected to find Sovg-1")
+		t.Fatal("expected to find VPS-1")
 	}
-	if got.ID != "sovg-1" {
-		t.Fatalf("id = %q, want sovg-1", got.ID)
+	if got.ID != "vps-1" {
+		t.Fatalf("id = %q, want vps-1", got.ID)
 	}
 	if _, ok := inventory.FindServer(inv, "missing"); ok {
 		t.Fatal("expected missing lookup to fail")

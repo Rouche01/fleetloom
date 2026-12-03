@@ -13,7 +13,7 @@ import (
 	"github.com/Rouche01/fleetloom/internal/model"
 )
 
-//go:embed fixtures/servers.json fixtures/remote_sovg1.txt fixtures/remote_home.txt
+//go:embed fixtures/demo-inventory.json fixtures/remote_vps1.txt fixtures/remote_home.txt
 var fixtures embed.FS
 
 const (
@@ -40,7 +40,7 @@ func (f *fixtureRunner) Run(_ context.Context, target inventory.SSHTarget, _ str
 // NewApp returns an App that serves the embedded sample inventory and remote
 // probe fixtures. It never opens SSH connections.
 func NewApp() (*app.App, error) {
-	rawInv, err := fixtures.ReadFile("fixtures/servers.json")
+	rawInv, err := fixtures.ReadFile("fixtures/demo-inventory.json")
 	if err != nil {
 		return nil, fmt.Errorf("demo inventory: %w", err)
 	}
@@ -49,21 +49,21 @@ func NewApp() (*app.App, error) {
 		return nil, fmt.Errorf("demo inventory: %w", err)
 	}
 
-	sovg, err := fixtures.ReadFile("fixtures/remote_sovg1.txt")
+	sovg, err := fixtures.ReadFile("fixtures/remote_vps1.txt")
 	if err != nil {
-		return nil, fmt.Errorf("demo fixture sovg-1: %w", err)
+		return nil, fmt.Errorf("demo fixture vps-1: %w", err)
 	}
 	home, err := fixtures.ReadFile("fixtures/remote_home.txt")
 	if err != nil {
-		return nil, fmt.Errorf("demo fixture home-thinkpad: %w", err)
+		return nil, fmt.Errorf("demo fixture home-box: %w", err)
 	}
 
 	return &app.App{
 		Inventory: inv,
 		Collector: &collect.Collector{
 			Runner: &fixtureRunner{out: map[string]string{
-				"sovg-1":         string(sovg),
-				"home-thinkpad":  string(home),
+				"vps-1":    string(sovg),
+				"home-box": string(home),
 			}},
 			Cache: collect.NewCache(0),
 			Now:   func() time.Time { return time.Date(2026, 12, 3, 12, 0, 0, 0, time.UTC) },

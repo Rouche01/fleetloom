@@ -19,10 +19,10 @@
   ],
   "servers": [
     {
-      "id": "sovg-1",
-      "name": "Sovg-1",
+      "id": "vps-1",
+      "name": "Public VPS",
       "ssh": {
-        "host": "sovg-1"
+        "host": "vps-1"
       },
       "tags": ["public-apps", "storage-heavy", "memory-heavy"],
       "expectedServices": [
@@ -42,10 +42,10 @@
       "notes": "Primary public apps host. Prefer an SSH config Host alias that points at the Tailscale MagicDNS name."
     },
     {
-      "id": "home-thinkpad",
-      "name": "Home ThinkPad",
+      "id": "home-box",
+      "name": "Home server",
       "ssh": {
-        "host": "home-thinkpad"
+        "host": "home-box"
       },
       "tags": ["internal-only", "cpu-heavy"],
       "expectedServices": [

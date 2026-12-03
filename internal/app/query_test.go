@@ -45,19 +45,19 @@ func TestHostFindCompare(t *testing.T) {
 		InventoryPath: invPath,
 		Collector: &collect.Collector{
 			Runner: &mapRunner{out: map[string]string{
-				"sovg-1":        string(okRaw),
-				"home-thinkpad": string(okRaw),
+				"vps-1":        string(okRaw),
+				"home-box": string(okRaw),
 			}},
 			Cache: collect.NewCache(0),
 			Now:   func() time.Time { return time.Date(2026, 12, 1, 18, 0, 0, 0, time.UTC) },
 		},
 	}
 
-	detail, err := a.Host(context.Background(), "sovg-1")
+	detail, err := a.Host(context.Background(), "vps-1")
 	if err != nil {
 		t.Fatalf("Host: %v", err)
 	}
-	if detail.Summary == "" || detail.ServerID != "sovg-1" {
+	if detail.Summary == "" || detail.ServerID != "vps-1" {
 		t.Fatalf("detail = %#v", detail)
 	}
 	if len(detail.ComposeGroups) == 0 {
@@ -72,7 +72,7 @@ func TestHostFindCompare(t *testing.T) {
 		t.Fatal("expected nextcloud matches")
 	}
 
-	cmp, err := a.Compare(context.Background(), []string{"sovg-1", "home-thinkpad"})
+	cmp, err := a.Compare(context.Background(), []string{"vps-1", "home-box"})
 	if err != nil {
 		t.Fatalf("Compare: %v", err)
 	}

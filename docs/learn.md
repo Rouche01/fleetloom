@@ -13,11 +13,11 @@ fleetloom status --demo --teach
 ```
 
 ```text
-Home ThinkPad and Sovg-1 are healthy; nextcloud is the heaviest running service (8.4% CPU); no host is under immediate pressure.
-  - Home ThinkPad (ok): memAvail=23841MiB diskFree=160.2GiB load1=1.10 cores=8 containers=3
-  - Sovg-1 (ok): memAvail=6474MiB diskFree=45.0GiB load1=0.42 cores=4 containers=3
+Home server and Public VPS are healthy; nextcloud is the heaviest running service (8.4% CPU); no host is under immediate pressure.
+  - Home server (ok): memAvail=23841MiB diskFree=160.2GiB load1=1.10 cores=8 containers=3
+  - Public VPS (ok): memAvail=6474MiB diskFree=45.0GiB load1=0.42 cores=4 containers=3
 Teach:
-  - [proxy-ports] Sovg-1 proxy/ports in use on common HTTP ports
+  - [proxy-ports] Public VPS proxy/ports in use on common HTTP ports
     If a reverse proxy already owns 80/443, attach new apps to its Docker network instead of publishing those ports again on the host.
 ```
 

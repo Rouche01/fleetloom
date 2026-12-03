@@ -1,0 +1,60 @@
+{
+  "version": 1,
+  "defaults": {
+    "sshUser": "demo",
+    "constraints": {
+      "minDiskFreeGb": 15,
+      "minMemoryFreeMb": 1024,
+      "maxCpuLoadPerCore": 0.85,
+      "maxDiskUsedPercent": 85
+    }
+  },
+  "policies": [
+    {
+      "id": "no-public-on-internal",
+      "type": "forbid_host_tags",
+      "whenWorkloadTags": ["public-apps"],
+      "forbidHostTags": ["internal-only"]
+    }
+  ],
+  "servers": [
+    {
+      "id": "vps-1",
+      "name": "Public VPS",
+      "ssh": {
+        "host": "vps-1"
+      },
+      "tags": ["public-apps", "storage-heavy", "memory-heavy"],
+      "expectedServices": [
+        "vaultwarden",
+        "nextcloud",
+        "caddy"
+      ],
+      "storageMount": "/",
+      "deployProfile": {
+        "stacksDir": "/opt/stacks",
+        "proxy": "caddy",
+        "proxyNetwork": "proxy",
+        "domainSuffix": "example.com"
+      },
+      "notes": "Bundled demo host (public apps)."
+    },
+    {
+      "id": "home-box",
+      "name": "Home server",
+      "ssh": {
+        "host": "home-box"
+      },
+      "tags": ["internal-only", "cpu-heavy"],
+      "expectedServices": [
+        "beszel",
+        "jobsync",
+        "directus"
+      ],
+      "constraints": {
+        "minMemoryFreeMb": 1536
+      },
+      "notes": "Bundled demo host (internal / CPU)."
+    }
+  ]
+}

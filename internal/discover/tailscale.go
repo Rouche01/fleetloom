@@ -101,7 +101,7 @@ func peerFromJSON(p *peerJSON, self bool) Peer {
 	}
 }
 
-// MagicDNSShortName returns the first DNS label, e.g. home-thinkpad.
+// MagicDNSShortName returns the first DNS label, e.g. home-box.
 func MagicDNSShortName(dnsName string) string {
 	dnsName = strings.TrimSuffix(strings.TrimSpace(dnsName), ".")
 	if dnsName == "" {
