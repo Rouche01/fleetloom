@@ -26,6 +26,14 @@ func Host(detail model.HostDetail) string {
 	if len(detail.Drift) > 0 {
 		parts = append(parts, fmt.Sprintf("%d drift finding(s)", len(detail.Drift)))
 	}
+	if issue, ok := PrimaryDegradingIssue(detail.Facts); ok {
+		brief := FormatIssueBrief(issue)
+		if hint := strings.TrimSpace(issue.Hint); hint != "" {
+			parts = append(parts, fmt.Sprintf("degraded: %s (%s)", brief, hint))
+		} else {
+			parts = append(parts, fmt.Sprintf("degraded: %s", brief))
+		}
+	}
 	running := 0
 	for _, c := range detail.Facts.Containers {
 		if strings.EqualFold(c.State, "running") || strings.HasPrefix(strings.ToLower(c.Status), "up") {

@@ -67,6 +67,7 @@ func writeStatus(out io.Writer, result *model.FleetStatus) error {
 					row[0], row[1], row[2], row[3], row[4], row[5], row[6])
 			}
 		}
+		writeCollectionIssues(w, result.Snapshot.Hosts)
 		if len(result.Drift) > 0 {
 			fmt.Fprintln(w, "Drift:")
 			for _, d := range result.Drift {

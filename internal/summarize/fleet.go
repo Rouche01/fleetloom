@@ -43,6 +43,7 @@ func Fleet(snap model.FleetSnapshot) string {
 	var heaviestName string
 	var heaviestCPU float64
 	var rebootHosts, failedUnitHosts, swapHosts []string
+	degradedCount := 0
 
 	for _, h := range snap.Hosts {
 		label := displayName(h)
@@ -54,9 +55,13 @@ func Fleet(snap model.FleetSnapshot) string {
 		if swapOccupied {
 			swapHosts = append(swapHosts, label)
 		}
+		degraded := h.CollectionDegraded()
+		if degraded {
+			degradedCount++
+		}
 		if underPressure {
 			pressure = append(pressure, label)
-		} else {
+		} else if !degraded {
 			healthy = append(healthy, label)
 		}
 		if h.RebootRequired {
@@ -90,6 +95,9 @@ func Fleet(snap model.FleetSnapshot) string {
 	} else if len(unreachable) > 1 {
 		parts = append(parts, fmt.Sprintf("%s are unreachable", joinNames(unreachable)))
 	}
+	if degradePart := collectionDegradeSummary(snap.Hosts); degradePart != "" {
+		parts = append(parts, degradePart)
+	}
 	if heaviestName != "" {
 		parts = append(parts, fmt.Sprintf("%s is the heaviest running service (%.1f%% CPU)", heaviestName, heaviestCPU))
 	}
@@ -111,7 +119,7 @@ func Fleet(snap model.FleetSnapshot) string {
 	if driftPart := summarizeDrift(snap.Drift); driftPart != "" {
 		parts = append(parts, driftPart)
 	}
-	if len(pressure) == 0 && len(unreachable) == 0 && len(snap.Drift) == 0 &&
+	if len(pressure) == 0 && len(unreachable) == 0 && degradedCount == 0 && len(snap.Drift) == 0 &&
 		len(rebootHosts) == 0 && len(failedUnitHosts) == 0 {
 		parts = append(parts, "no host is under immediate pressure")
 	}

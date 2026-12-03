@@ -93,6 +93,69 @@ func TestFleetSummaryHealthy(t *testing.T) {
 	}
 }
 
+func TestFleetSummaryCollectionDegraded(t *testing.T) {
+	t.Parallel()
+
+	var host model.HostFacts
+	host.ServerID = "sovg-1"
+	host.Name = "Sovg-1"
+	host.Reachable = true
+	host.CPUCores = 4
+	host.Load1 = 0.2
+	host.MemoryAvailMB = 6000
+	host.DiskUsedPercent = 40
+	host.AppendCollectionIssue(model.NewCollectionIssue(
+		"docker.ps",
+		model.CollectionSeverityWarn,
+		"docker ps data missing; using docker stats only",
+		"identity may be incomplete",
+		"Run fleetloom doctor",
+		"",
+	))
+
+	summary := summarize.Fleet(model.FleetSnapshot{Hosts: []model.HostFacts{host}})
+	if strings.Contains(summary, "is healthy") {
+		t.Fatalf("degraded host must not be called healthy: %q", summary)
+	}
+	if !strings.Contains(summary, "degraded") {
+		t.Fatalf("expected degraded note in %q", summary)
+	}
+	if !strings.Contains(summary, "docker.ps") && !strings.Contains(summary, "docker ps data missing") {
+		t.Fatalf("expected issue brief in %q", summary)
+	}
+	if !strings.Contains(summary, "fleetloom doctor") {
+		t.Fatalf("expected hint in %q", summary)
+	}
+}
+
+func TestHostSummaryIncludesCollectionIssue(t *testing.T) {
+	t.Parallel()
+
+	var facts model.HostFacts
+	facts.Reachable = true
+	facts.MemoryAvailMB = 4000
+	facts.DiskFreeGB = 20
+	facts.AppendCollectionIssue(model.NewCollectionIssue(
+		"docker.unavailable",
+		model.CollectionSeverityError,
+		"no container data",
+		"containers unavailable",
+		"run fleetloom doctor",
+		"",
+	))
+	summary := summarize.Host(model.HostDetail{
+		ServerID: "lab",
+		Name:     "Lab",
+		Facts:    facts,
+	})
+	if !strings.Contains(strings.ToLower(summary), "degraded") {
+		t.Fatalf("summary = %q", summary)
+	}
+	if !strings.Contains(summary, "fleetloom doctor") {
+		t.Fatalf("expected hint in %q", summary)
+	}
+}
+
 func TestFleetSummaryIncludesDrift(t *testing.T) {
 	t.Parallel()
 

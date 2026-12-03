@@ -66,6 +66,7 @@ func writeHost(out io.Writer, detail *model.HostDetail) error {
 				}
 			}
 		}
+		writeCollectionIssues(w, []model.HostFacts{detail.Facts})
 		if len(detail.Drift) > 0 {
 			fmt.Fprintln(w, "Drift:")
 			for _, d := range detail.Drift {

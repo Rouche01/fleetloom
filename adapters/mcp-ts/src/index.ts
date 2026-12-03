@@ -165,7 +165,7 @@ async function main() {
     "fleet_status",
     {
       description:
-        "Poll the Tailscale/SSH fleet and return a plain-English health summary plus structured host facts. Use when the user asks how the fleet looks, which hosts are under pressure, or for live capacity.",
+        "Poll the Tailscale/SSH fleet and return a plain-English health summary plus structured host facts. Degraded hosts include collectionIssues (code, severity, impact, hint)—use those hints when collection is partial. Use when the user asks how the fleet looks, which hosts are under pressure, or for live capacity.",
       inputSchema: {
         inventory: z
           .string()
