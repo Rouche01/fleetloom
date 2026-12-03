@@ -27,6 +27,15 @@ const (
 	codeSSHUnreachable = "ssh.unreachable"
 )
 
+// Shared remediation hints (collection issues + doctor checks).
+const (
+	hintDockerUnavailable = "Install Docker (or ensure the SSH user can run docker info / docker ps). Start dockerd or add the user to the docker group, then re-login."
+	hintDockerPS          = "Check that docker ps -a --format works for the SSH user (try without Go template Labels if needed)"
+	hintDockerStats       = "Check that docker stats --no-stream --format works for the SSH user"
+	hintDockerPSFormat    = "Upgrade the Docker CLI if you need compose labels from docker ps; Fleetloom falls back to simpler formats automatically"
+	hintSSHUnreachable    = "Check Tailscale/SSH alias, user, IdentityFile, and that BatchMode SSH works without a password prompt; run fleetloom doctor"
+)
+
 func appendIssue(facts *model.HostFacts, code string, severity model.CollectionIssueSeverity, message, impact, hint, detail string) {
 	facts.AppendCollectionIssue(model.NewCollectionIssue(code, severity, message, impact, hint, detail))
 }
@@ -123,7 +132,7 @@ func issueDockerUnavailable(facts *model.HostFacts) {
 	appendIssue(facts, codeDockerUnavailable, model.CollectionSeverityError,
 		"no container data (daemon missing or inaccessible)",
 		"Container inventory, service drift, and per-service CPU/mem advice are unavailable",
-		"Install Docker (or ensure the SSH user can run docker), then run fleetloom doctor",
+		hintDockerUnavailable,
 		facts.DockerPSFormat)
 }
 
@@ -139,7 +148,7 @@ func issueDockerPSMissing(facts *model.HostFacts) {
 	appendIssue(facts, codeDockerPS, model.CollectionSeverityWarn,
 		"docker ps data missing; using docker stats only",
 		"Container identity (image/state/ports/compose) may be incomplete; CPU/mem still collected",
-		"Check that docker ps -a --format works for the SSH user, or run fleetloom doctor",
+		hintDockerPS,
 		facts.DockerPSFormat)
 }
 
@@ -147,7 +156,7 @@ func issueDockerStatsMissing(facts *model.HostFacts) {
 	appendIssue(facts, codeDockerStats, model.CollectionSeverityWarn,
 		"docker stats data missing; using docker ps only",
 		"No live per-container CPU/mem; identity and state still collected",
-		"Check that docker stats --no-stream works for the SSH user, or run fleetloom doctor",
+		hintDockerStats,
 		facts.DockerPSFormat)
 }
 
@@ -155,7 +164,7 @@ func issueDockerPSFormatDegraded(facts *model.HostFacts) {
 	appendIssue(facts, codeDockerPSFormat, model.CollectionSeverityInfo,
 		fmt.Sprintf("docker ps used %s format (rich format unavailable)", facts.DockerPSFormat),
 		"Compose project labels may be missing; container identity and stats still collected",
-		"Upgrade the Docker CLI if you need compose labels from docker ps",
+		hintDockerPSFormat,
 		facts.DockerPSFormat)
 }
 
@@ -163,6 +172,6 @@ func issueSSHUnreachable(facts *model.HostFacts, detail string) {
 	appendIssue(facts, codeSSHUnreachable, model.CollectionSeverityError,
 		"SSH poll failed",
 		"No live facts for this host",
-		"Check Tailscale/SSH alias, user, IdentityFile, and that BatchMode SSH works; run fleetloom doctor",
+		hintSSHUnreachable,
 		detail)
 }

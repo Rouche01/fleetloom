@@ -12,11 +12,13 @@ import (
 
 // DoctorProbe is the parsed result of a single-host doctor SSH script.
 type DoctorProbe struct {
-	ToolsOK       map[string]bool
-	DockerOK      bool
-	DockerPresent bool
-	RawError      string
-	LatencyMS     int64
+	ToolsOK        map[string]bool
+	DockerOK       bool
+	DockerPresent  bool
+	DockerPSFormat string // rich|simple|minimal|none
+	DockerStatsOK  bool
+	RawError       string
+	LatencyMS      int64
 }
 
 // ProbeDoctor runs the lightweight doctor script against one host.
@@ -64,10 +66,20 @@ func parseDoctorOutput(raw string) DoctorProbe {
 	}
 	docker := strings.ToLower(strings.TrimSpace(firstLine(sections[markerDoctorDocker])))
 	probe.DockerOK = docker == "ok"
+
+	psFmt := strings.ToLower(strings.TrimSpace(firstLine(sections[markerDoctorDockerPSFmt])))
+	switch psFmt {
+	case "rich", "simple", "minimal", "none":
+		probe.DockerPSFormat = psFmt
+	}
+
+	stats := strings.ToLower(strings.TrimSpace(firstLine(sections[markerDoctorDockerStats])))
+	probe.DockerStatsOK = stats == "ok"
 	return probe
 }
 
 // HostDoctorChecks turns a probe into structured pass/warn/fail checks.
+// Docker format/stats check IDs reuse collection issue codes (docker.*).
 func HostDoctorChecks(server inventory.ResolvedServer, probe DoctorProbe) []model.DoctorCheck {
 	label := server.Name
 	if label == "" {
@@ -77,11 +89,11 @@ func HostDoctorChecks(server inventory.ResolvedServer, probe DoctorProbe) []mode
 
 	if probe.RawError != "" {
 		checks = append(checks, model.DoctorCheck{
-			ID:        "ssh",
+			ID:        codeSSHUnreachable,
 			ServerID:  server.ID,
 			Status:    model.DoctorFail,
 			Message:   fmt.Sprintf("%s SSH failed: %s", label, probe.RawError),
-			Hint:      "Check Tailscale/SSH alias, user, IdentityFile, and that BatchMode SSH works without a password prompt.",
+			Hint:      hintSSHUnreachable,
 			LatencyMS: probe.LatencyMS,
 		})
 		return checks
@@ -120,7 +132,7 @@ func HostDoctorChecks(server inventory.ResolvedServer, probe DoctorProbe) []mode
 			ServerID: server.ID,
 			Status:   model.DoctorWarn,
 			Message:  fmt.Sprintf("%s has no docker binary in PATH", label),
-			Hint:     "Install Docker or ensure the SSH user can run docker if you expect container facts.",
+			Hint:     hintDockerUnavailable,
 		})
 		return checks
 	}
@@ -130,21 +142,65 @@ func HostDoctorChecks(server inventory.ResolvedServer, probe DoctorProbe) []mode
 		Status:   model.DoctorPass,
 		Message:  fmt.Sprintf("%s has docker binary", label),
 	})
-	if probe.DockerOK {
+	if !probe.DockerOK {
 		checks = append(checks, model.DoctorCheck{
-			ID:       "docker-daemon",
-			ServerID: server.ID,
-			Status:   model.DoctorPass,
-			Message:  fmt.Sprintf("%s Docker daemon is accessible", label),
-		})
-	} else {
-		checks = append(checks, model.DoctorCheck{
-			ID:       "docker-daemon",
+			ID:       codeDockerUnavailable,
 			ServerID: server.ID,
 			Status:   model.DoctorFail,
 			Message:  fmt.Sprintf("%s Docker daemon is not accessible", label),
-			Hint:     "Start dockerd or add the SSH user to the docker group (then re-login).",
+			Hint:     hintDockerUnavailable,
+		})
+		return checks
+	}
+	checks = append(checks, model.DoctorCheck{
+		ID:       codeDockerUnavailable,
+		ServerID: server.ID,
+		Status:   model.DoctorPass,
+		Message:  fmt.Sprintf("%s Docker daemon is accessible", label),
+	})
+
+	switch probe.DockerPSFormat {
+	case "rich":
+		checks = append(checks, model.DoctorCheck{
+			ID:       codeDockerPS,
+			ServerID: server.ID,
+			Status:   model.DoctorPass,
+			Message:  fmt.Sprintf("%s docker ps format ladder: rich", label),
+		})
+	case "simple", "minimal":
+		checks = append(checks, model.DoctorCheck{
+			ID:       codeDockerPSFormat,
+			ServerID: server.ID,
+			Status:   model.DoctorWarn,
+			Message:  fmt.Sprintf("%s docker ps format ladder fell back to %s (rich unavailable)", label, probe.DockerPSFormat),
+			Hint:     hintDockerPSFormat,
+		})
+	default: // none or empty — daemon OK but all ps formats failed
+		checks = append(checks, model.DoctorCheck{
+			ID:       codeDockerPS,
+			ServerID: server.ID,
+			Status:   model.DoctorWarn,
+			Message:  fmt.Sprintf("%s docker info OK but docker ps --format ladder failed", label),
+			Hint:     hintDockerPS,
 		})
 	}
+
+	if probe.DockerStatsOK {
+		checks = append(checks, model.DoctorCheck{
+			ID:       codeDockerStats,
+			ServerID: server.ID,
+			Status:   model.DoctorPass,
+			Message:  fmt.Sprintf("%s docker stats format OK", label),
+		})
+	} else {
+		checks = append(checks, model.DoctorCheck{
+			ID:       codeDockerStats,
+			ServerID: server.ID,
+			Status:   model.DoctorWarn,
+			Message:  fmt.Sprintf("%s docker info OK but docker stats --format failed", label),
+			Hint:     hintDockerStats,
+		})
+	}
+
 	return checks
 }

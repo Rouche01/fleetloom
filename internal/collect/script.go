@@ -83,5 +83,17 @@ command -v nproc >/dev/null 2>&1 && echo nproc=ok || echo nproc=missing
 command -v docker >/dev/null 2>&1 && echo docker=ok || echo docker=missing
 printf '%s\n' '__FLEETLOOM_DOCTOR_DOCKER__'
 docker info >/dev/null 2>&1 && echo ok || echo fail
+printf '%s\n' '__FLEETLOOM_DOCTOR_DOCKER_PS_FMT__'
+_fl_doc_ps_fmt=none
+docker ps -a --format '{{.ID}}\t{{.Names}}\t{{.Image}}\t{{.State}}\t{{.Status}}\t{{.Ports}}\t{{index .Labels "com.docker.compose.project"}}' >/dev/null 2>&1 && _fl_doc_ps_fmt=rich
+if [ "$_fl_doc_ps_fmt" = none ]; then
+  docker ps -a --format '{{.ID}}\t{{.Names}}\t{{.Image}}\t{{.State}}\t{{.Status}}\t{{.Ports}}' >/dev/null 2>&1 && _fl_doc_ps_fmt=simple
+fi
+if [ "$_fl_doc_ps_fmt" = none ]; then
+  docker ps -a --format '{{.ID}}\t{{.Names}}\t{{.Image}}\t{{.State}}\t{{.Status}}' >/dev/null 2>&1 && _fl_doc_ps_fmt=minimal
+fi
+printf '%s\n' "$_fl_doc_ps_fmt"
+printf '%s\n' '__FLEETLOOM_DOCTOR_DOCKER_STATS__'
+docker stats --no-stream --format '{{.ID}}\t{{.Name}}\t{{.CPUPerc}}\t{{.MemUsage}}\t{{.MemPerc}}' >/dev/null 2>&1 && echo ok || echo fail
 printf '%s\n' '__FLEETLOOM_END__'
 `

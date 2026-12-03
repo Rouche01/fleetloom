@@ -34,9 +34,11 @@ const (
 	markerComposeDirs       = "__FLEETLOOM_COMPOSE_DIRS__"
 	markerContainerNetworks = "__FLEETLOOM_CONTAINER_NETWORKS__"
 	markerTailscaleServe    = "__FLEETLOOM_TAILSCALE_SERVE__"
-	markerDoctorTools       = "__FLEETLOOM_DOCTOR_TOOLS__"
-	markerDoctorDocker      = "__FLEETLOOM_DOCTOR_DOCKER__"
-	markerEnd               = "__FLEETLOOM_END__"
+	markerDoctorTools         = "__FLEETLOOM_DOCTOR_TOOLS__"
+	markerDoctorDocker        = "__FLEETLOOM_DOCTOR_DOCKER__"
+	markerDoctorDockerPSFmt   = "__FLEETLOOM_DOCTOR_DOCKER_PS_FMT__"
+	markerDoctorDockerStats   = "__FLEETLOOM_DOCTOR_DOCKER_STATS__"
+	markerEnd                 = "__FLEETLOOM_END__"
 )
 
 // ParseRemoteOutput turns one remote script dump into HostFacts for a server.
@@ -257,6 +259,8 @@ func splitSections(raw string) map[string]string {
 		markerTailscaleServe,
 		markerDoctorTools,
 		markerDoctorDocker,
+		markerDoctorDockerPSFmt,
+		markerDoctorDockerStats,
 		markerEnd,
 	}
 

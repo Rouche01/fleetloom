@@ -24,3 +24,20 @@ func TestRemoteScriptDockerPSLadder(t *testing.T) {
 		}
 	}
 }
+
+func TestDoctorScriptDockerFormatProbes(t *testing.T) {
+	t.Parallel()
+
+	for _, needle := range []string{
+		markerDoctorDockerPSFmt,
+		markerDoctorDockerStats,
+		`_fl_doc_ps_fmt=rich`,
+		`_fl_doc_ps_fmt=simple`,
+		`_fl_doc_ps_fmt=minimal`,
+		`docker stats --no-stream --format`,
+	} {
+		if !strings.Contains(doctorScript, needle) {
+			t.Fatalf("doctorScript missing %q", needle)
+		}
+	}
+}
