@@ -12,6 +12,7 @@ import (
 	"github.com/Rouche01/fleetloom/internal/compose"
 	"github.com/Rouche01/fleetloom/internal/model"
 	"github.com/Rouche01/fleetloom/internal/place"
+	"github.com/Rouche01/fleetloom/internal/teach"
 	"github.com/spf13/cobra"
 )
 
@@ -104,12 +105,18 @@ Natural-language intent should be reduced to these fields first (for example by 
 				if err != nil {
 					return err
 				}
+				if teachMode {
+					brief.TeachNotes = teach.ForDeploy(*brief)
+				}
 				return writeDeployBrief(out, brief)
 			}
 
 			decision, err := a.Place(context.Background(), req)
 			if err != nil {
 				return err
+			}
+			if teachMode {
+				decision.TeachNotes = teach.ForPlacement(*decision)
 			}
 
 			if effectiveFormat() == "json" {
@@ -118,6 +125,7 @@ Natural-language intent should be reduced to these fields first (for example by 
 
 			writeHumanSummary(out, decision.Summary)
 			printCandidates(out, *decision, explain)
+			writeTeachNotes(out, decision.TeachNotes)
 			if decision.NeedsNewServer {
 				fmt.Fprintln(out, "  recommendation: add a new server")
 			}

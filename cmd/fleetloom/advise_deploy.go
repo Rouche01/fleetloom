@@ -10,6 +10,7 @@ import (
 	"github.com/Rouche01/fleetloom/internal/app"
 	"github.com/Rouche01/fleetloom/internal/model"
 	"github.com/Rouche01/fleetloom/internal/place"
+	"github.com/Rouche01/fleetloom/internal/teach"
 	"github.com/spf13/cobra"
 )
 
@@ -71,6 +72,9 @@ Never executes deploys — use the brief to write Compose / proxy config accurat
 			if err != nil {
 				return err
 			}
+			if teachMode {
+				brief.TeachNotes = teach.ForDeploy(*brief)
+			}
 			return writeDeployBrief(cmd.OutOrStdout(), brief)
 		},
 	}
@@ -106,6 +110,7 @@ func writeDeployBrief(out io.Writer, brief *model.DeploymentBrief) error {
 			for _, item := range brief.Checklist {
 				fmt.Fprintf(w, "  - %s\n", item)
 			}
+			writeTeachNotes(w, brief.TeachNotes)
 			return
 		}
 		fmt.Fprintf(w, "Host: %s (%s)\n", brief.HostName, brief.ServerID)
@@ -137,5 +142,6 @@ func writeDeployBrief(out io.Writer, brief *model.DeploymentBrief) error {
 				fmt.Fprintf(w, "  - %s\n", item)
 			}
 		}
+		writeTeachNotes(w, brief.TeachNotes)
 	})
 }

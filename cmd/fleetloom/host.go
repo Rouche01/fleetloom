@@ -9,6 +9,7 @@ import (
 
 	"github.com/Rouche01/fleetloom/internal/app"
 	"github.com/Rouche01/fleetloom/internal/model"
+	"github.com/Rouche01/fleetloom/internal/teach"
 	"github.com/spf13/cobra"
 )
 
@@ -27,6 +28,9 @@ func newHostCmd() *cobra.Command {
 				detail, err := a.Host(context.Background(), args[0])
 				if err != nil {
 					return err
+				}
+				if teachMode {
+					detail.TeachNotes = teach.ForHost(*detail)
 				}
 				return writeHost(out, detail)
 			})
@@ -73,5 +77,6 @@ func writeHost(out io.Writer, detail *model.HostDetail) error {
 				fmt.Fprintf(w, "  - [%s] %s: %s\n", d.Kind, d.Target, d.Detail)
 			}
 		}
+		writeTeachNotes(w, detail.TeachNotes)
 	})
 }

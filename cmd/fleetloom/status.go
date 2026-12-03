@@ -9,6 +9,7 @@ import (
 
 	"github.com/Rouche01/fleetloom/internal/app"
 	"github.com/Rouche01/fleetloom/internal/model"
+	"github.com/Rouche01/fleetloom/internal/teach"
 	"github.com/spf13/cobra"
 )
 
@@ -26,6 +27,9 @@ func newStatusCmd() *cobra.Command {
 				result, err := a.Status(context.Background())
 				if err != nil {
 					return err
+				}
+				if teachMode {
+					result.TeachNotes = teach.ForStatus(*result)
 				}
 				return writeStatus(out, result)
 			})
@@ -80,5 +84,6 @@ func writeStatus(out io.Writer, result *model.FleetStatus) error {
 				fmt.Fprintf(w, "  - [%s] %s (%s): %s\n", p.Kind, p.PolicyID, p.HostName, p.Detail)
 			}
 		}
+		writeTeachNotes(w, result.TeachNotes)
 	})
 }

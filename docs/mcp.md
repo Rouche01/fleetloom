@@ -20,16 +20,16 @@ project/chat → Cursor LLM → place_service(WorkloadRequest)
 
 | Tool | Maps to | Purpose |
 | --- | --- | --- |
-| `fleet_status` | `fleetloom status --json` | Fleet health summary + host facts (`collectionIssues` on degraded hosts) |
+| `fleet_status` | `fleetloom status --json` | Fleet health summary + host facts (`collectionIssues` on degraded hosts); optional `teach` → `teachNotes` |
 | `list_servers` | `fleetloom list-servers --json` | Configured hosts (optional `--live`) |
 | `fleet_doctor` | `fleetloom doctor --json` | Inventory/SSH/tools/Docker diagnostics (incl. ps/stats format probes) |
 | `fleet_maintenance` | `fleetloom maintenance --json` | Pending reboot/kernel/failed units/needrestart (read-only) |
 | `fleet_headroom` | `fleetloom headroom --json` | Usable capacity above constraints + next-server sizing |
 | `suggest_rebalance` | `fleetloom rebalance --json` | One advisory move to relieve pressure |
-| `place_service` | `fleetloom place --request-file … --json` | Placement from structured infra requirements |
+| `place_service` | `fleetloom place --request-file … --json` | Placement from structured infra requirements; optional `teach` |
 | `place_workloads` | `fleetloom place --plan … --json` | Sequential what-if multi-workload plan |
-| `advise_deploy` | `fleetloom advise-deploy --json` | Host-grounded deploy brief (proxy/network/stack/checklist) |
-| `explain_host` | `fleetloom host <id> --json` | Deep-dive one host |
+| `advise_deploy` | `fleetloom advise-deploy --json` | Host-grounded deploy brief (proxy/network/stack/checklist); optional `teach` |
+| `explain_host` | `fleetloom host <id> --json` | Deep-dive one host; optional `teach` → `teachNotes` |
 | `find_service` | `fleetloom find <query> --json` | Locate services across hosts |
 | `compare_hosts` | `fleetloom compare <id>… --json` | Side-by-side host comparison |
 

@@ -7,7 +7,7 @@ The canonical runtime definition lives in Go (`internal/model`, `internal/invent
 ## Purpose
 
 - Answer “what is a Host vs a Workload vs Drift?” without reading the whole codebase.
-- Give stable **concept slugs** for future `--teach` notes and docs cross-links.
+- Give stable **concept slugs** for `--teach` notes (`internal/teach`) and docs cross-links.
 - Keep natural language at the edge: agents fill structured fields; Fleetloom decides hosts.
 
 ## Declared vs observed
@@ -119,7 +119,7 @@ Presentation layers iterate `collectionIssues` generically; new failures need a 
 
 ### Concept slugs for teach / docs
 
-Stable IDs for short explanations (learning sandbox `--teach` should reuse these):
+Stable IDs used by `fleetloom … --teach` and MCP `teach: true`. `TeachNote.topic` is always one of these slugs (`internal/teach`); notes emit only when a matching signal appears in that run.
 
 | Slug | Trigger / topic |
 | --- | --- |
@@ -135,6 +135,11 @@ Stable IDs for short explanations (learning sandbox `--teach` should reuse these
 | `drift` | Expected services vs live containers |
 | `collection-degraded` | Partial poll facts; trust impact + hints |
 | `needs-new-server` | Fleet too tight for the request |
+
+```bash
+fleetloom status --teach
+fleetloom place --name db --stateful --teach --json   # teachNotes[] in JSON
+```
 
 ## Inference boundary (non-goals)
 

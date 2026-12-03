@@ -106,6 +106,7 @@ export type PlaceOptions = {
   explain?: boolean;
   advise?: boolean;
   host?: string;
+  teach?: boolean;
 };
 
 export async function runFleetloom(
@@ -161,6 +162,9 @@ export async function placeService(
     if (options.host?.trim()) {
       args.push("--host", options.host.trim());
     }
+    if (options.teach) {
+      args.push("--teach");
+    }
     return await runFleetloom(config, args);
   } finally {
     await rm(dir, { recursive: true, force: true });
@@ -187,6 +191,9 @@ export async function adviseDeploy(
     }
     if (options.host?.trim()) {
       args.push("--host", options.host.trim());
+    }
+    if (options.teach) {
+      args.push("--teach");
     }
     return await runFleetloom(config, args);
   } finally {

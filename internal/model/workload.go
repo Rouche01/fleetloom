@@ -46,6 +46,7 @@ type PlacementDecision struct {
 	Summary             string               `json:"summary"`
 	Candidates          []PlacementCandidate `json:"candidates"`
 	NeedsNewServer      bool                 `json:"needsNewServer"`
+	TeachNotes          []TeachNote          `json:"teachNotes,omitempty"`
 }
 
 // BatchPlacementResult is the sequential what-if placement plan output.
@@ -72,10 +73,11 @@ type PolicyFinding struct {
 
 // FleetStatus is the structured + human status output.
 type FleetStatus struct {
-	Summary  string          `json:"summary"`
-	Snapshot FleetSnapshot   `json:"snapshot"`
-	Drift    []DriftFinding  `json:"drift,omitempty"`
-	Policies []PolicyFinding `json:"policyFindings,omitempty"`
+	Summary    string          `json:"summary"`
+	Snapshot   FleetSnapshot   `json:"snapshot"`
+	Drift      []DriftFinding  `json:"drift,omitempty"`
+	Policies   []PolicyFinding `json:"policyFindings,omitempty"`
+	TeachNotes []TeachNote     `json:"teachNotes,omitempty"`
 }
 
 // ServerListing is inventory metadata optionally enriched with live facts.
@@ -152,6 +154,7 @@ type HostDetail struct {
 	Headroom      HostHeadroom       `json:"headroom"`
 	Drift         []DriftFinding     `json:"drift,omitempty"`
 	ComposeGroups []ComposeGroup     `json:"composeGroups,omitempty"`
+	TeachNotes    []TeachNote        `json:"teachNotes,omitempty"`
 }
 
 // FindMatch is one service/location hit for fleetloom find.
@@ -366,4 +369,5 @@ type DeploymentBrief struct {
 	Headroom               HostHeadroom           `json:"headroom"`
 	Checklist              []string               `json:"checklist"`
 	Notes                  []string               `json:"notes,omitempty"`
+	TeachNotes             []TeachNote            `json:"teachNotes,omitempty"`
 }

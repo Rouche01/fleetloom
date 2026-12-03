@@ -169,7 +169,7 @@ async function main() {
     "fleet_status",
     {
       description:
-        "Poll the Tailscale/SSH fleet and return a plain-English health summary plus structured host facts. Degraded hosts include collectionIssues (code, severity, impact, hint)—use those hints when collection is partial. Use when the user asks how the fleet looks, which hosts are under pressure, or for live capacity.",
+        "Poll the Tailscale/SSH fleet and return a plain-English health summary plus structured host facts. Degraded hosts include collectionIssues (code, severity, impact, hint)—use those hints when collection is partial. Use when the user asks how the fleet looks, which hosts are under pressure, or for live capacity. Optional teach=true adds trigger-driven teachNotes (ontology concept slugs).",
       inputSchema: {
         inventory: z
           .string()
@@ -177,15 +177,25 @@ async function main() {
           .describe(
             "Optional path to servers.json. Defaults to FLEETLOOM_INVENTORY or the Go CLI default (~/.config/fleetloom/servers.json).",
           ),
+        teach: z
+          .boolean()
+          .optional()
+          .describe(
+            "If true, include teachNotes[] keyed by ontology slugs (load-per-core, drift, …) for signals observed in this run.",
+          ),
       },
     },
-    async ({ inventory }) => {
+    async ({ inventory, teach }) => {
       try {
         const cfg = {
           ...config,
           inventory: resolveInventory(config.inventory, inventory),
         };
-        const payload = await runFleetloom(cfg, ["status"]);
+        const args = ["status"];
+        if (teach) {
+          args.push("--teach");
+        }
+        const payload = await runFleetloom(cfg, args);
         return textResult(payload);
       } catch (err) {
         return errorResult(err);
@@ -297,7 +307,7 @@ async function main() {
     "place_service",
     {
       description:
-        "Recommend where to deploy a workload on the fleet. Infer structured infra requirements (or pass composePath/preset). Fleetloom scores live host facts and returns a ranked recommendation with optional scoreBreakdown; do not invent the host yourself.",
+        "Recommend where to deploy a workload on the fleet. Infer structured infra requirements (or pass composePath/preset). Fleetloom scores live host facts and returns a ranked recommendation with optional scoreBreakdown; do not invent the host yourself. Optional teach=true adds teachNotes for request/placement signals.",
       inputSchema: {
         ...workloadFields,
         inventory: z
@@ -305,6 +315,12 @@ async function main() {
           .optional()
           .describe(
             "Optional path to servers.json. Defaults to FLEETLOOM_INVENTORY or the Go CLI default (~/.config/fleetloom/servers.json).",
+          ),
+        teach: z
+          .boolean()
+          .optional()
+          .describe(
+            "If true, include teachNotes[] (ontology slugs) for stateful/anti-affinity/trust/needs-new-server signals.",
           ),
       },
     },
@@ -343,6 +359,7 @@ async function main() {
             composePath: args.composePath,
             preset: args.preset,
             explain: true,
+            teach: args.teach,
           },
         );
         return textResult(payload);
@@ -461,7 +478,7 @@ async function main() {
     "advise_deploy",
     {
       description:
-        "Host-grounded deployment brief for a workload: reverse-proxy/network conventions, stack path, memory guardrail, and pre-flight checklist. Read-only — does not deploy. Use after place_service or with serverId to pin a host. Write Compose/proxy files from this brief; never invent host topology.",
+        "Host-grounded deployment brief for a workload: reverse-proxy/network conventions, stack path, memory guardrail, and pre-flight checklist. Read-only — does not deploy. Use after place_service or with serverId to pin a host. Write Compose/proxy files from this brief; never invent host topology. Optional teach=true adds teachNotes for proxy/storage/stateful signals.",
       inputSchema: {
         ...workloadFields,
         serverId: z
@@ -473,6 +490,12 @@ async function main() {
           .optional()
           .describe(
             "Optional path to servers.json. Defaults to FLEETLOOM_INVENTORY or the Go CLI default (~/.config/fleetloom/servers.json).",
+          ),
+        teach: z
+          .boolean()
+          .optional()
+          .describe(
+            "If true, include teachNotes[] (ontology slugs) for signals in this brief.",
           ),
       },
     },
@@ -510,6 +533,7 @@ async function main() {
             composePath: args.composePath,
             preset: args.preset,
             host: args.serverId,
+            teach: args.teach,
           },
         );
         return textResult(payload);
@@ -523,19 +547,29 @@ async function main() {
     "explain_host",
     {
       description:
-        "Deep-dive one host: mounts, swap, memory PSI, containers by Compose project, expected-service drift, usable headroom, and constraints.",
+        "Deep-dive one host: mounts, swap, memory PSI, containers by Compose project, expected-service drift, usable headroom, and constraints. Optional teach=true adds teachNotes for observed host signals.",
       inputSchema: {
         serverId: z.string().min(1).describe("Inventory server id"),
         inventory: z.string().optional(),
+        teach: z
+          .boolean()
+          .optional()
+          .describe(
+            "If true, include teachNotes[] keyed by ontology concept slugs.",
+          ),
       },
     },
-    async ({ serverId, inventory }) => {
+    async ({ serverId, inventory, teach }) => {
       try {
         const cfg = {
           ...config,
           inventory: resolveInventory(config.inventory, inventory),
         };
-        const payload = await runFleetloom(cfg, ["host", serverId]);
+        const args = ["host", serverId];
+        if (teach) {
+          args.push("--teach");
+        }
+        const payload = await runFleetloom(cfg, args);
         return textResult(payload);
       } catch (err) {
         return errorResult(err);

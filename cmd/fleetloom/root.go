@@ -22,6 +22,7 @@ var (
 	outputFormat  string
 	cacheTTL      time.Duration
 	noCache       bool
+	teachMode     bool
 )
 
 func newRootCmd() *cobra.Command {
@@ -49,6 +50,7 @@ func newRootCmd() *cobra.Command {
 		"reuse fleet snapshots from ~/.cache/fleetloom for this duration (0 disables)",
 	)
 	root.PersistentFlags().BoolVar(&noCache, "no-cache", false, "bypass the short-TTL snapshot cache")
+	root.PersistentFlags().BoolVar(&teachMode, "teach", false, "emit trigger-driven concept notes (ontology slugs) on status/place/host/advise-deploy")
 
 	root.AddCommand(newVersionCmd())
 	root.AddCommand(newInitCmd())

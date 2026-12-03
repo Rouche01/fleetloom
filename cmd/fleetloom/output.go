@@ -6,6 +6,8 @@ import (
 	"io"
 	"strings"
 	"text/tabwriter"
+
+	"github.com/Rouche01/fleetloom/internal/model"
 )
 
 func writeJSON(w io.Writer, v any) error {
@@ -66,5 +68,15 @@ func writeMarkdownTable(w io.Writer, headers []string, rows [][]string) {
 	fmt.Fprintf(w, "| %s |\n", strings.Join(sep, " | "))
 	for _, row := range rows {
 		fmt.Fprintf(w, "| %s |\n", strings.Join(row, " | "))
+	}
+}
+
+func writeTeachNotes(w io.Writer, notes []model.TeachNote) {
+	if len(notes) == 0 {
+		return
+	}
+	fmt.Fprintln(w, "Teach:")
+	for _, n := range notes {
+		fmt.Fprintf(w, "  - [%s] %s\n    %s\n", n.Topic, n.Trigger, n.Explanation)
 	}
 }
