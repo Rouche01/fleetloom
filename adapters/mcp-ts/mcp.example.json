@@ -2,9 +2,9 @@
   "mcpServers": {
     "fleetloom": {
       "command": "npx",
-      "args": ["-y", "@fleetloom/mcp@0.2.1"],
+      "args": ["-y", "@fleetloom/mcp@0.2.2"],
       "env": {
-        "FLEETLOOM_BIN": "fleetloom",
+        "FLEETLOOM_BIN": "/opt/homebrew/bin/fleetloom",
         "FLEETLOOM_INVENTORY": "~/.config/fleetloom/servers.json"
       }
     }

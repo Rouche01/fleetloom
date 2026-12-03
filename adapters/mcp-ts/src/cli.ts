@@ -1,7 +1,8 @@
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
+import { accessSync, constants } from "node:fs";
 import { mkdtemp, writeFile, rm } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
-import { join } from "node:path";
+import { delimiter, isAbsolute, join } from "node:path";
 
 export type FleetloomConfig = {
   bin: string;
@@ -18,10 +19,65 @@ export function expandUserPath(p: string): string {
   return p;
 }
 
+/** Directories Cursor/GUI apps often omit from PATH (Homebrew, local installs). */
+const EXTRA_BIN_DIRS = [
+  "/opt/homebrew/bin",
+  "/usr/local/bin",
+  join(homedir(), ".local", "bin"),
+];
+
+function isExecutable(path: string): boolean {
+  try {
+    accessSync(path, constants.X_OK);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function pathWithExtras(base = process.env.PATH ?? ""): string {
+  const parts = base.split(delimiter).filter(Boolean);
+  for (const dir of EXTRA_BIN_DIRS) {
+    if (!parts.includes(dir)) parts.unshift(dir);
+  }
+  return parts.join(delimiter);
+}
+
+/**
+ * Resolve the fleetloom binary for Cursor MCP, where PATH is often minimal
+ * and bare `fleetloom` fails even when Homebrew installed it.
+ */
+export function resolveFleetloomBin(raw?: string): string {
+  const requested = expandUserPath((raw ?? process.env.FLEETLOOM_BIN)?.trim() || "fleetloom");
+  if (isAbsolute(requested)) {
+    return requested;
+  }
+
+  const enrichedPath = pathWithExtras();
+  const which = spawnSync("which", [requested], {
+    encoding: "utf8",
+    env: { ...process.env, PATH: enrichedPath },
+  });
+  const fromWhich = which.stdout?.trim();
+  if (which.status === 0 && fromWhich && isExecutable(fromWhich)) {
+    return fromWhich;
+  }
+
+  for (const dir of EXTRA_BIN_DIRS) {
+    const candidate = join(dir, requested);
+    if (isExecutable(candidate)) {
+      return candidate;
+    }
+  }
+
+  // Fall back to the bare name; spawn error text still guides the user.
+  return requested;
+}
+
 export function loadConfig(): FleetloomConfig {
   const inventoryEnv = process.env.FLEETLOOM_INVENTORY?.trim();
   return {
-    bin: expandUserPath(process.env.FLEETLOOM_BIN?.trim() || "fleetloom"),
+    bin: resolveFleetloomBin(),
     inventory: inventoryEnv ? expandUserPath(inventoryEnv) : undefined,
   };
 }
@@ -159,7 +215,11 @@ function spawnCapture(
   return new Promise((resolve, reject) => {
     const child = spawn(command, args, {
       stdio: ["ignore", "pipe", "pipe"],
-      env: process.env,
+      env: {
+        ...process.env,
+        // Keep Homebrew visible for any nested lookups.
+        PATH: pathWithExtras(process.env.PATH),
+      },
     });
     let stdout = "";
     let stderr = "";
@@ -174,7 +234,7 @@ function spawnCapture(
     child.on("error", (err) => {
       reject(
         new Error(
-          `failed to start ${command}: ${err.message}. Set FLEETLOOM_BIN to the Go binary path.`,
+          `failed to start ${command}: ${err.message}. Set FLEETLOOM_BIN to an absolute path (e.g. /opt/homebrew/bin/fleetloom or $(brew --prefix)/bin/fleetloom).`,
         ),
       );
     });
