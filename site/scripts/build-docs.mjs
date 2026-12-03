@@ -23,6 +23,12 @@ const DOC_ORDER = [
     blurb: "Inventory → poll → place — the mental model in a few screens.",
   },
   {
+    slug: "learn",
+    file: "learn.md",
+    title: "Learn",
+    blurb: "Add --teach to get plain-English notes on the concepts in your output.",
+  },
+  {
     slug: "install",
     file: "install.md",
     title: "Install",
@@ -260,14 +266,14 @@ async function main() {
 
   const indexHtml = pageShell({
     title: "Docs",
-    description: "Fleetloom documentation — how it works, install, inventory, MCP, safety, and data model.",
+    description: "Fleetloom documentation — how it works, learn mode, install, inventory, MCP, safety, and data model.",
     activeSlug: "",
     editPath: "",
     body: `<header class="docs-index-header">
           <p class="eyebrow">Documentation</p>
           <h1>Fleetloom docs</h1>
           <p class="lede muted">
-            Install, inventory, MCP setup, safety, and data model — mirrored from
+            Install, learn mode, inventory, MCP setup, safety, and the data model — mirrored from
             the repo on every site deploy.
           </p>
         </header>

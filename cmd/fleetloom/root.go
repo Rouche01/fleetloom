@@ -54,7 +54,7 @@ Details: https://fleetloom.theemate.com/docs/safety/`,
 		"reuse fleet snapshots from ~/.cache/fleetloom for this duration (0 disables)",
 	)
 	root.PersistentFlags().BoolVar(&noCache, "no-cache", false, "bypass the short-TTL snapshot cache")
-	root.PersistentFlags().BoolVar(&teachMode, "teach", false, "emit trigger-driven concept notes (ontology slugs) on status/place/host/advise-deploy")
+	root.PersistentFlags().BoolVar(&teachMode, "teach", false, "emit short concept notes for signals in the output (status/place/host/advise-deploy); docs: https://fleetloom.theemate.com/docs/learn/")
 	root.PersistentFlags().BoolVar(&jsonLDOutput, "jsonld", false, "when emitting JSON, add @context pointing at the Fleetloom JSON-LD context (field names unchanged)")
 
 	root.AddCommand(newVersionCmd())

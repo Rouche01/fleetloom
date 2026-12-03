@@ -115,7 +115,7 @@ Polling every host for every question would be slow and noisy, so Fleetloom reus
 | Pending reboots / kernel / failed units | `fleetloom maintenance` | Read-only (`--server <id>`) |
 | Show inventory as JSON | `fleetloom inventory` | Secrets paths stripped |
 | Draft inventory from Tailscale | `fleetloom discover` | Review before using |
-| Explain concepts in output | add `--teach` | On status/place/host/advise-deploy |
+| Explain concepts in output | add `--teach` | On status/place/host/advise-deploy; see [learn](learn.md) |
 
 Handy flags on most commands: `--json` (machine output), `--format text|table|markdown|json`, `-i path/to/servers.json`.
 

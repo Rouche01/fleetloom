@@ -177,6 +177,8 @@ Each tool also accepts an optional `inventory` argument to override the path for
 
 ## Tools
 
+Tools marked with an optional `teach` flag can add plain-English concept notes; see [learn](learn.md).
+
 | Tool | Maps to | Purpose |
 | --- | --- | --- |
 | `fleet_status` | `fleetloom status --json` | Fleet health summary + host facts (`collectionIssues` on degraded hosts); optional `teach` → `teachNotes` |
