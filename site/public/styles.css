@@ -206,6 +206,17 @@ h3 {
   padding-top: 0;
 }
 
+.actions-secondary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.actions-sep {
+  color: var(--muted-foreground);
+}
+
 .mt-2 {
   margin-top: 0.5rem !important;
 }
