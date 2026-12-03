@@ -23,6 +23,7 @@ var (
 	cacheTTL      time.Duration
 	noCache       bool
 	teachMode     bool
+	jsonLDOutput  bool
 )
 
 func newRootCmd() *cobra.Command {
@@ -51,6 +52,7 @@ func newRootCmd() *cobra.Command {
 	)
 	root.PersistentFlags().BoolVar(&noCache, "no-cache", false, "bypass the short-TTL snapshot cache")
 	root.PersistentFlags().BoolVar(&teachMode, "teach", false, "emit trigger-driven concept notes (ontology slugs) on status/place/host/advise-deploy")
+	root.PersistentFlags().BoolVar(&jsonLDOutput, "jsonld", false, "when emitting JSON, add @context pointing at the Fleetloom JSON-LD context (field names unchanged)")
 
 	root.AddCommand(newVersionCmd())
 	root.AddCommand(newInitCmd())

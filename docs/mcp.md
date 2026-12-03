@@ -39,6 +39,7 @@ project/chat → Cursor LLM → place_service(WorkloadRequest)
 | --- | --- | --- |
 | `fleetloom://inventory` | `fleetloom inventory --json` | Sanitized inventory (no identity file paths) |
 | `fleetloom://snapshot/latest` | `fleetloom status --json` | Latest snapshot (disk TTL cache when fresh) |
+| `fleetloom://ontology/context` | static | JSON-LD `@context` for Fleetloom JSON field names ([`schemas/fleetloom-context.jsonld`](../schemas/fleetloom-context.jsonld)) |
 
 ## Prompts (NL → structured tools)
 

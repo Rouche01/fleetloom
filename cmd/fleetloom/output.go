@@ -7,10 +7,19 @@ import (
 	"strings"
 	"text/tabwriter"
 
+	"github.com/Rouche01/fleetloom/internal/jsonld"
 	"github.com/Rouche01/fleetloom/internal/model"
 )
 
 func writeJSON(w io.Writer, v any) error {
+	if jsonLDOutput {
+		raw, err := jsonld.EncodeIndent(v)
+		if err != nil {
+			return err
+		}
+		_, err = w.Write(raw)
+		return err
+	}
 	enc := json.NewEncoder(w)
 	enc.SetIndent("", "  ")
 	return enc.Encode(v)

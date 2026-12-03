@@ -164,4 +164,23 @@ Versioned schemas export this vocabulary for editors and agents. Go validation r
 | Inventory (`servers.json`) | [`schemas/inventory-v1.json`](../schemas/inventory-v1.json) |
 | `WorkloadRequest` | [`schemas/workload-request-v1.json`](../schemas/workload-request-v1.json) |
 
-Optional JSON-LD context is a later elevation step; it does not replace these contracts or the Go types.
+## JSON-LD context (optional interop)
+
+[`schemas/fleetloom-context.jsonld`](../schemas/fleetloom-context.jsonld) maps the **same camelCase JSON keys** Go already emits to stable IRIs under `https://fleetloom.theemate.com/ns/v1#`. Default `--json` is unchanged.
+
+```bash
+fleetloom status --json --jsonld
+# same payload fields, plus "@context": "https://fleetloom.theemate.com/schemas/fleetloom-context.jsonld"
+```
+
+Clients can also wrap any existing Fleetloom JSON object themselves:
+
+```json
+{
+  "@context": "https://fleetloom.theemate.com/schemas/fleetloom-context.jsonld",
+  "summary": "…",
+  "snapshot": { }
+}
+```
+
+Go types remain the write path; JSON-LD is a view/export, not storage or a reasoner.

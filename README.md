@@ -90,4 +90,4 @@ Full field-by-field guide: [docs/inventory.md](docs/inventory.md).
 - Central controller over SSH first (no agent on every host yet); Tailscale optional
 - Deterministic capacity/placement rules first; optional natural-language inference only at the edge
 - Thin product: do not reinvent Beszel/Netdata
-- Shared vocabulary: host, workload, drift, and related concepts are named in [docs/ontology.md](docs/ontology.md) (Go types remain the source of truth); JSON contracts in [`schemas/`](schemas/)
+- Shared vocabulary: host, workload, drift, and related concepts are named in [docs/ontology.md](docs/ontology.md) (Go types remain the source of truth); JSON Schema + optional JSON-LD context in [`schemas/`](schemas/)

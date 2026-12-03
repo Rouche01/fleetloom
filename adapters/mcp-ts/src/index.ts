@@ -1,5 +1,8 @@
 #!/usr/bin/env node
+import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
@@ -14,6 +17,30 @@ import {
 import { fleetloomIcons } from "./icons.js";
 
 const require = createRequire(import.meta.url);
+const here = dirname(fileURLToPath(import.meta.url));
+
+function loadJsonLdContext(): string {
+  const candidates = [
+    join(here, "..", "assets", "fleetloom-context.jsonld"),
+    join(here, "assets", "fleetloom-context.jsonld"),
+  ];
+  for (const path of candidates) {
+    try {
+      return readFileSync(path, "utf8");
+    } catch {
+      // try next
+    }
+  }
+  // Fallback pointer if the packaged asset is missing.
+  return `${JSON.stringify(
+    {
+      "@context":
+        "https://fleetloom.theemate.com/schemas/fleetloom-context.jsonld",
+    },
+    null,
+    2,
+  )}\n`;
+}
 
 function packageVersion(): string {
   try {
@@ -670,6 +697,25 @@ async function main() {
         ],
       };
     },
+  );
+
+  server.registerResource(
+    "ontology-context",
+    "fleetloom://ontology/context",
+    {
+      description:
+        "JSON-LD @context mapping Fleetloom camelCase JSON keys to stable IRIs. Default CLI --json is unchanged; use fleetloom --json --jsonld or wrap payloads with this context. Canonical copy: schemas/fleetloom-context.jsonld.",
+      mimeType: "application/ld+json",
+    },
+    async (uri) => ({
+      contents: [
+        {
+          uri: uri.href,
+          mimeType: "application/ld+json",
+          text: loadJsonLdContext(),
+        },
+      ],
+    }),
   );
 
   server.registerPrompt(
