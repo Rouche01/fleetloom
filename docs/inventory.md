@@ -1,6 +1,8 @@
 # Fleetloom inventory guide
 
-You declare the hosts Fleetloom may poll in a JSON inventory file. Packaged CLI users typically start with:
+You declare the hosts Fleetloom may poll in a JSON inventory file. For how inventory relates to live facts, workloads, drift, and tags as a shared vocabulary, see [ontology.md](ontology.md).
+
+Packaged CLI users typically start with:
 
 ```bash
 fleetloom init
