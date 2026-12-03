@@ -48,6 +48,16 @@ Ensure `$(go env GOPATH)/bin` (or `$GOBIN`) is on your `PATH`.
 
 ## First run
 
+Try without a fleet (bundled sample inventory + fixtures, no SSH):
+
+```bash
+fleetloom status --demo
+fleetloom place --demo
+fleetloom headroom --demo
+```
+
+Then wire your own hosts:
+
 ```bash
 fleetloom init
 # writes ~/.config/fleetloom/servers.json — edit hosts, tags, SSH defaults

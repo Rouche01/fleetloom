@@ -1,0 +1,54 @@
+__FLEETLOOM_HOSTNAME__
+sovg-1
+__FLEETLOOM_UPTIME__
+ 14:22:01 up 12 days,  4:03,  1 user,  load average: 0.42, 0.38, 0.35
+__FLEETLOOM_UPTIME_SEC__
+1045781.25 1234567.89
+__FLEETLOOM_NPROC__
+4
+__FLEETLOOM_FREE__
+               total        used        free      shared  buff/cache   available
+Mem:     16461922304  8489271296  1234567890   234567890  6738083118  6789123456
+Swap:     2147483648           0  2147483648
+__FLEETLOOM_MEMORY_PSI__
+some avg10=0.00 avg60=0.00 avg300=0.00 total=0
+full avg10=0.00 avg60=0.00 avg300=0.00 total=0
+__FLEETLOOM_DF__
+Filesystem     1024-blocks      Used Available Capacity Mounted on
+/dev/sda1        104857600  52428800  47185920      53% /
+/dev/sdb1        209715200  52428800 146800640      27% /mnt/data
+__FLEETLOOM_REBOOT__
+no
+__FLEETLOOM_REBOOT_PKGS__
+__FLEETLOOM_KERNEL__
+6.8.0-40-generic
+__FLEETLOOM_KERNEL_LATEST__
+6.8.0-40-generic
+__FLEETLOOM_NEEDRESTART__
+__FLEETLOOM_FAILED_UNITS__
+__FLEETLOOM_PORTS__
+LISTEN 0      128          0.0.0.0:22         0.0.0.0:*
+LISTEN 0      128             [::]:443          [::]:*
+__FLEETLOOM_GPU__
+__FLEETLOOM_DOCKER_PS__
+abc123def456	vaultwarden	vaultwarden/server:latest	running	Up 2 days (healthy)	0.0.0.0:8080->80/tcp	
+def456abc789	nextcloud	nextcloud:stable	running	Up 2 days	0.0.0.0:443->443/tcp	nextcloud
+caddy00011122	caddy	caddy:2	running	Up 5 days	0.0.0.0:80->80/tcp, 0.0.0.0:443->443/tcp	
+__FLEETLOOM_DOCKER_PS_FMT__
+rich
+__FLEETLOOM_DOCKER_STATS__
+abc123def456	vaultwarden	1.20%	256MiB / 2GiB	12.50%
+def456abc789	nextcloud	8.40%	1.10GiB / 4GiB	27.50%
+caddy00011122	caddy	0.10%	32MiB / 512MiB	6.25%
+__FLEETLOOM_DOCKER_NETWORKS__
+bridge	bridge
+proxy	bridge
+__FLEETLOOM_COMPOSE_DIRS__
+nextcloud	/opt/stacks/nextcloud
+__FLEETLOOM_CONTAINER_NETWORKS__
+/vaultwarden	bridge
+/nextcloud	proxy
+/caddy	proxy
+__FLEETLOOM_TAILSCALE_SERVE__
+no
+__FLEETLOOM_END__

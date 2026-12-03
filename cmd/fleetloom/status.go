@@ -14,16 +14,31 @@ import (
 )
 
 func newStatusCmd() *cobra.Command {
-	var watchEvery time.Duration
+	var (
+		watchEvery time.Duration
+		demoMode   bool
+	)
 
 	cmd := &cobra.Command{
 		Use:   "status",
 		Short: "Summarize fleet health",
-		Long:  "Poll enabled servers over SSH and print a plain-English fleet summary. Use --format json for structured facts.",
+		Long:  "Poll enabled servers over SSH and print a plain-English fleet summary. Use --format json for structured facts. Use --demo for a bundled sample fleet with no SSH.",
 		RunE: func(cmd *cobra.Command, args []string) error {
+			if demoMode && watchEvery > 0 {
+				return fmt.Errorf("--demo cannot be combined with --watch")
+			}
 			out := cmd.OutOrStdout()
 			return runWatch(watchEvery, func() error {
-				a := app.NewWithCacheTTL(inventoryPath, cacheDurationForWatch(watchEvery > 0))
+				var a *app.App
+				var err error
+				if demoMode {
+					a, err = resolveApp(cmd, true)
+				} else {
+					a = app.NewWithCacheTTL(inventoryPath, cacheDurationForWatch(watchEvery > 0))
+				}
+				if err != nil {
+					return err
+				}
 				result, err := a.Status(context.Background())
 				if err != nil {
 					return err
@@ -36,6 +51,7 @@ func newStatusCmd() *cobra.Command {
 		},
 	}
 	cmd.Flags().DurationVar(&watchEvery, "watch", 0, "refresh fleet status every duration (bypasses cache)")
+	cmd.Flags().BoolVar(&demoMode, "demo", false, "use bundled sample fleet (no SSH)")
 	return cmd
 }
 

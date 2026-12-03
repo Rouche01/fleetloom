@@ -34,8 +34,9 @@ Full options (Homebrew, Release binary, `go install`): [docs/install.md](docs/in
 
 ```bash
 brew install --cask Rouche01/fleetloom/fleetloom
-fleetloom init          # ~/.config/fleetloom/servers.json — edit your hosts
-fleetloom status        # needs working SSH to inventory hosts
+fleetloom status --demo   # bundled sample fleet, no SSH
+fleetloom init            # ~/.config/fleetloom/servers.json — edit your hosts
+fleetloom status          # needs working SSH to inventory hosts
 ```
 
 ### MCP server

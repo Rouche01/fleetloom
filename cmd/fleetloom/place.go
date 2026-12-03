@@ -8,8 +8,8 @@ import (
 	"os"
 	"strings"
 
-	"github.com/Rouche01/fleetloom/internal/app"
 	"github.com/Rouche01/fleetloom/internal/compose"
+	"github.com/Rouche01/fleetloom/internal/demo"
 	"github.com/Rouche01/fleetloom/internal/model"
 	"github.com/Rouche01/fleetloom/internal/place"
 	"github.com/Rouche01/fleetloom/internal/teach"
@@ -39,6 +39,7 @@ func newPlaceCmd() *cobra.Command {
 		planFile       string
 		advise         bool
 		hostID         string
+		demoMode       bool
 	)
 
 	cmd := &cobra.Command{
@@ -49,9 +50,13 @@ func newPlaceCmd() *cobra.Command {
 Provide fields via flags, --preset, --from-compose, and/or --request-file.
 Use --plan with a JSON array of WorkloadRequest objects for sequential what-if placement.
 Use --advise for a host-grounded deployment brief after placement (or with --host).
+Use --demo for a bundled sample fleet with no SSH (defaults to a TokenLedger-style workload when flags are omitted).
 Natural-language intent should be reduced to these fields first (for example by Cursor).`,
 		RunE: func(cmd *cobra.Command, args []string) error {
-			a := app.NewWithCacheTTL(inventoryPath, cacheDuration())
+			a, err := resolveApp(cmd, demoMode)
+			if err != nil {
+				return err
+			}
 			out := cmd.OutOrStdout()
 
 			if planFile != "" {
@@ -77,7 +82,7 @@ Natural-language intent should be reduced to these fields first (for example by 
 				return nil
 			}
 
-			req, err := buildWorkloadRequest(placeBuildInput{
+			in := placeBuildInput{
 				Name:           name,
 				Tags:           tags,
 				RequiredTags:   requiredTags,
@@ -95,9 +100,14 @@ Natural-language intent should be reduced to these fields first (for example by 
 				RequestFile:    requestFile,
 				FromCompose:    fromCompose,
 				Preset:         preset,
-			})
+			}
+			req, err := buildWorkloadRequest(in)
 			if err != nil {
-				return err
+				if demoMode && strings.TrimSpace(name) == "" && requestFile == "" && fromCompose == "" && preset == "" && planFile == "" {
+					req = demo.SampleWorkload()
+				} else {
+					return err
+				}
 			}
 
 			if advise {
@@ -154,6 +164,7 @@ Natural-language intent should be reduced to these fields first (for example by 
 	cmd.Flags().StringVar(&planFile, "plan", "", "JSON array (or {workloads:[...]}) of WorkloadRequest for batch what-if placement")
 	cmd.Flags().BoolVar(&advise, "advise", false, "emit a host-grounded deployment brief instead of placement-only output")
 	cmd.Flags().StringVar(&hostID, "host", "", "with --advise, pin the brief to this server id")
+	cmd.Flags().BoolVar(&demoMode, "demo", false, "use bundled sample fleet (no SSH); default workload if flags omitted")
 
 	return cmd
 }

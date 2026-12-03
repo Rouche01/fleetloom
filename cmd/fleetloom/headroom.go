@@ -6,18 +6,21 @@ import (
 	"io"
 	"strconv"
 
-	"github.com/Rouche01/fleetloom/internal/app"
 	"github.com/Rouche01/fleetloom/internal/model"
 	"github.com/spf13/cobra"
 )
 
 func newHeadroomCmd() *cobra.Command {
-	return &cobra.Command{
+	var demoMode bool
+	cmd := &cobra.Command{
 		Use:   "headroom",
 		Short: "Report usable capacity above constraints",
-		Long:  "Show per-host and per-tag-profile headroom above configured floors, plus next-server sizing when profiles are saturated.",
+		Long:  "Show per-host and per-tag-profile headroom above configured floors, plus next-server sizing when profiles are saturated. Use --demo for a bundled sample fleet with no SSH.",
 		RunE: func(cmd *cobra.Command, args []string) error {
-			a := app.NewWithCacheTTL(inventoryPath, cacheDuration())
+			a, err := resolveApp(cmd, demoMode)
+			if err != nil {
+				return err
+			}
 			report, err := a.Headroom(context.Background())
 			if err != nil {
 				return err
@@ -25,6 +28,8 @@ func newHeadroomCmd() *cobra.Command {
 			return writeHeadroom(cmd.OutOrStdout(), report)
 		},
 	}
+	cmd.Flags().BoolVar(&demoMode, "demo", false, "use bundled sample fleet (no SSH)")
+	return cmd
 }
 
 func writeHeadroom(out io.Writer, report *model.HeadroomReport) error {

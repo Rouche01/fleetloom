@@ -1,0 +1,52 @@
+__FLEETLOOM_HOSTNAME__
+home-thinkpad
+__FLEETLOOM_UPTIME__
+ 09:01:00 up 1 day,  0:10,  2 users,  load average: 1.10, 0.90, 0.80
+__FLEETLOOM_UPTIME_SEC__
+86500.10 170000.00
+__FLEETLOOM_NPROC__
+8
+__FLEETLOOM_FREE__
+               total        used        free      shared  buff/cache   available
+Mem:     32883343360  4194304000  8388608000           0 20290431360 25000000000
+Swap:              0           0           0
+__FLEETLOOM_MEMORY_PSI__
+some avg10=0.00 avg60=0.00 avg300=0.00 total=0
+full avg10=0.00 avg60=0.00 avg300=0.00 total=0
+__FLEETLOOM_DF__
+Filesystem     1024-blocks      Used Available Capacity Mounted on
+/dev/nvme0n1p2   209715200  31457280 168034304      16% /
+__FLEETLOOM_REBOOT__
+no
+__FLEETLOOM_REBOOT_PKGS__
+__FLEETLOOM_KERNEL__
+6.5.0-35-generic
+__FLEETLOOM_KERNEL_LATEST__
+6.5.0-35-generic
+__FLEETLOOM_NEEDRESTART__
+__FLEETLOOM_FAILED_UNITS__
+__FLEETLOOM_PORTS__
+LISTEN 0      128          0.0.0.0:22         0.0.0.0:*
+LISTEN 0      128          0.0.0.0:8090        0.0.0.0:*
+__FLEETLOOM_GPU__
+__FLEETLOOM_DOCKER_PS__
+beszel00112233	beszel	henrygd/beszel:latest	running	Up 1 day	0.0.0.0:8090->8090/tcp	
+jobsync44556677	jobsync	jobsync:latest	running	Up 12 hours	
+directus88990011	directus	directus/directus:latest	running	Up 2 days	0.0.0.0:8055->8055/tcp	
+__FLEETLOOM_DOCKER_PS_FMT__
+rich
+__FLEETLOOM_DOCKER_STATS__
+beszel00112233	beszel	0.40%	128MiB / 1GiB	12.50%
+jobsync44556677	jobsync	2.10%	256MiB / 2GiB	12.50%
+directus88990011	directus	1.80%	512MiB / 2GiB	25.00%
+__FLEETLOOM_DOCKER_NETWORKS__
+bridge	bridge
+__FLEETLOOM_COMPOSE_DIRS__
+beszel	/opt/stacks/beszel
+__FLEETLOOM_CONTAINER_NETWORKS__
+/beszel	bridge
+/jobsync	bridge
+/directus	bridge
+__FLEETLOOM_TAILSCALE_SERVE__
+no
+__FLEETLOOM_END__

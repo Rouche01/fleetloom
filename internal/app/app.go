@@ -17,7 +17,10 @@ import (
 // App wires inventory loading, collection, placement, and summaries.
 type App struct {
 	InventoryPath string
-	Collector     *collect.Collector
+	// Inventory, when non-nil, is used instead of loading InventoryPath from disk
+	// (e.g. bundled demo mode).
+	Inventory *inventory.Inventory
+	Collector *collect.Collector
 }
 
 // New creates an App with the default SSH collector (30s disk-backed cache).
@@ -35,6 +38,9 @@ func NewWithCacheTTL(inventoryPath string, ttl time.Duration) *App {
 }
 
 func (a *App) loadInventory() (*inventory.Inventory, error) {
+	if a.Inventory != nil {
+		return a.Inventory, nil
+	}
 	path := a.InventoryPath
 	if path == "" {
 		path = "servers.json"
