@@ -1,0 +1,15 @@
+{
+  "mcpServers": {
+    "fleetloom": {
+      "command": "npx",
+      "args": ["-y", "@fleetloom/mcp@0.2.4"],
+      "env": {
+        "FLEETLOOM_BIN": "fleetloom",
+        "FLEETLOOM_INVENTORY": "~/.config/fleetloom/servers.json"
+      },
+      "_meta": {
+        "ideToolIconPath": "assets/icon-white.png"
+      }
+    }
+  }
+}

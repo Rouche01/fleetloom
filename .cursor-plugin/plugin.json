@@ -1,0 +1,21 @@
+{
+  "name": "fleetloom",
+  "displayName": "Fleetloom",
+  "version": "0.1.0",
+  "description": "Plain-English fleet awareness and deterministic placement for SSH-reachable servers via the Fleetloom MCP server.",
+  "author": {
+    "name": "Rouche01"
+  },
+  "homepage": "https://fleetloom.theemate.com",
+  "repository": "https://github.com/Rouche01/fleetloom",
+  "license": "MIT",
+  "keywords": [
+    "fleetloom",
+    "mcp",
+    "homelab",
+    "self-hosted",
+    "ssh",
+    "placement"
+  ],
+  "logo": "assets/icon.png"
+}

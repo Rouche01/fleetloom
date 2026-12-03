@@ -150,6 +150,18 @@ Manual `~/.cursor/mcp.json`:
 
 See [adapters/mcp-ts/mcp.example.json](../adapters/mcp-ts/mcp.example.json).
 
+#### Cursor plugin (logo + MCP)
+
+This repo ships a Cursor plugin manifest at [`.cursor-plugin/plugin.json`](../.cursor-plugin/plugin.json) with logo `assets/icon.png` (same mark as `brand/logo/icon.png`) and root [`mcp.json`](../mcp.json) (npx `@fleetloom/mcp@0.2.4`, optional `_meta.ideToolIconPath` → `assets/icon-white.png`).
+
+Local try (from a clone):
+
+1. Cursor chat: `/add-plugin` and point at this repository (or install from the Marketplace once listed).
+2. **Cursor Settings → Tools & MCP** — confirm Fleetloom appears with the brand mark.
+3. Ensure the Go CLI is installed (`fleetloom` on PATH or set `FLEETLOOM_BIN`).
+
+Marketplace listing is a later launch step (`mcp-directories`). Until then, logos may only show for plugin installs — not for a bare `mcp.json` deeplink.
+
 ### 4. Claude Desktop
 
 Edit `claude_desktop_config.json` (macOS: `~/Library/Application Support/Claude/claude_desktop_config.json`) and use the same `mcpServers.fleetloom` object as Cursor above. Restart Claude Desktop after saving.
