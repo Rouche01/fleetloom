@@ -77,6 +77,9 @@ func TestParseRemoteOutputOK(t *testing.T) {
 	if len(facts.Containers) != 3 {
 		t.Fatalf("containers = %d, want 3", len(facts.Containers))
 	}
+	if facts.DockerPSFormat != "rich" {
+		t.Fatalf("dockerPsFormat = %q, want rich", facts.DockerPSFormat)
+	}
 
 	byName := map[string]float64{}
 	byState := map[string]string{}
@@ -132,6 +135,9 @@ func TestParseRemoteOutputNoDocker(t *testing.T) {
 	if len(facts.CollectionErrors) == 0 {
 		t.Fatal("expected docker collection error")
 	}
+	if facts.DockerPSFormat != "none" {
+		t.Fatalf("dockerPsFormat = %q, want none", facts.DockerPSFormat)
+	}
 	if !facts.KernelUpdatePending {
 		t.Fatal("expected kernel update pending when latest differs from running")
 	}
@@ -164,5 +170,77 @@ func TestParseRemoteOutputStorageMount(t *testing.T) {
 	wantFree := float64(146800640) / (1024 * 1024)
 	if facts.DiskFreeGB != wantFree {
 		t.Fatalf("diskFreeGb = %v, want %v", facts.DiskFreeGB, wantFree)
+	}
+}
+
+func TestParseRemoteOutputDockerPSSimpleLadder(t *testing.T) {
+	t.Parallel()
+
+	// Simulates rich format failing and simple (no compose label) winning.
+	raw := `__FLEETLOOM_HOSTNAME__
+host-a
+__FLEETLOOM_UPTIME__
+ 12:00:00 up 1 day,  1 user,  load average: 0.10, 0.20, 0.30
+__FLEETLOOM_UPTIME_SEC__
+86400.00 86000.00
+__FLEETLOOM_NPROC__
+2
+__FLEETLOOM_FREE__
+              total        used        free      shared  buff/cache   available
+Mem:     2147483648   536870912   536870912           0  1073741824  1610612736
+Swap:             0           0           0
+__FLEETLOOM_MEMORY_PSI__
+__FLEETLOOM_DF__
+Filesystem     1024-blocks      Used Available Capacity Mounted on
+/dev/sda1         10485760   5242880   5242880      50% /
+__FLEETLOOM_REBOOT__
+no
+__FLEETLOOM_REBOOT_PKGS__
+__FLEETLOOM_KERNEL__
+6.8.0
+__FLEETLOOM_KERNEL_LATEST__
+6.8.0
+__FLEETLOOM_NEEDRESTART__
+__FLEETLOOM_FAILED_UNITS__
+__FLEETLOOM_PORTS__
+__FLEETLOOM_GPU__
+__FLEETLOOM_DOCKER_PS__
+aaa111bbb222	webapp	nginx:latest	running	Up 3 hours	0.0.0.0:8080->80/tcp
+__FLEETLOOM_DOCKER_PS_FMT__
+simple
+__FLEETLOOM_DOCKER_STATS__
+aaa111bbb222	webapp	2.50%	64MiB / 512MiB	12.50%
+__FLEETLOOM_DOCKER_NETWORKS__
+bridge	bridge
+__FLEETLOOM_COMPOSE_DIRS__
+__FLEETLOOM_CONTAINER_NETWORKS__
+/webapp	bridge
+__FLEETLOOM_TAILSCALE_SERVE__
+no
+__FLEETLOOM_END__
+`
+	facts := collect.ParseRemoteOutput(
+		inventory.ResolvedServer{ID: "host-a", Name: "Host A"},
+		raw,
+		time.Now().UTC(),
+	)
+	if facts.DockerPSFormat != "simple" {
+		t.Fatalf("dockerPsFormat = %q, want simple", facts.DockerPSFormat)
+	}
+	if len(facts.Containers) != 1 {
+		t.Fatalf("containers = %d, want 1", len(facts.Containers))
+	}
+	c := facts.Containers[0]
+	if c.Name != "webapp" || c.Image != "nginx:latest" || c.State != "running" {
+		t.Fatalf("container = %#v", c)
+	}
+	if c.Ports != "0.0.0.0:8080->80/tcp" {
+		t.Fatalf("ports = %q", c.Ports)
+	}
+	if c.ComposeProject != "" {
+		t.Fatalf("composeProject = %q, want empty for simple ladder", c.ComposeProject)
+	}
+	if c.CPUPercent != 2.5 {
+		t.Fatalf("cpuPercent = %v, want 2.5", c.CPUPercent)
 	}
 }

@@ -36,7 +36,21 @@ ss -tlnH 2>/dev/null
 printf '%s\n' '__FLEETLOOM_GPU__'
 nvidia-smi --query-gpu=name,memory.total,memory.free,utilization.gpu --format=csv,noheader,nounits 2>/dev/null
 printf '%s\n' '__FLEETLOOM_DOCKER_PS__'
-docker ps -a --format '{{.ID}}\t{{.Names}}\t{{.Image}}\t{{.State}}\t{{.Status}}\t{{.Ports}}\t{{index .Labels "com.docker.compose.project"}}' 2>/dev/null
+# Response-driven format ladder: rich (compose label) → simple (no Labels) → minimal.
+# Exit 0 with empty output means daemon OK / no containers; non-zero means try next format.
+_fl_ps_fmt=none
+_fl_ps_out=$(docker ps -a --format '{{.ID}}\t{{.Names}}\t{{.Image}}\t{{.State}}\t{{.Status}}\t{{.Ports}}\t{{index .Labels "com.docker.compose.project"}}' 2>/dev/null) && _fl_ps_fmt=rich
+if [ "$_fl_ps_fmt" = none ]; then
+  _fl_ps_out=$(docker ps -a --format '{{.ID}}\t{{.Names}}\t{{.Image}}\t{{.State}}\t{{.Status}}\t{{.Ports}}' 2>/dev/null) && _fl_ps_fmt=simple
+fi
+if [ "$_fl_ps_fmt" = none ]; then
+  _fl_ps_out=$(docker ps -a --format '{{.ID}}\t{{.Names}}\t{{.Image}}\t{{.State}}\t{{.Status}}' 2>/dev/null) && _fl_ps_fmt=minimal
+fi
+if [ -n "$_fl_ps_out" ]; then
+  printf '%s\n' "$_fl_ps_out"
+fi
+printf '%s\n' '__FLEETLOOM_DOCKER_PS_FMT__'
+printf '%s\n' "$_fl_ps_fmt"
 printf '%s\n' '__FLEETLOOM_DOCKER_STATS__'
 docker stats --no-stream --format '{{.ID}}\t{{.Name}}\t{{.CPUPerc}}\t{{.MemUsage}}\t{{.MemPerc}}' 2>/dev/null
 printf '%s\n' '__FLEETLOOM_DOCKER_NETWORKS__'

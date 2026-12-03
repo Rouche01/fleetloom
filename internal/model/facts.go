@@ -99,6 +99,7 @@ type HostFacts struct {
 	ListeningPorts           []int               `json:"listeningPorts,omitempty"`
 	GPUs                     []GPUFacts          `json:"gpus,omitempty"`
 	Containers               []ContainerFacts    `json:"containers,omitempty"`
+	DockerPSFormat           string              `json:"dockerPsFormat,omitempty"` // rich|simple|minimal|none from collect ladder
 	DockerNetworks           []string            `json:"dockerNetworks,omitempty"`
 	ComposeStackDirs         []ComposeStackDir   `json:"composeStackDirs,omitempty"`
 	Proxies                  []ProxyFacts        `json:"proxies,omitempty"`

@@ -34,6 +34,8 @@ __FLEETLOOM_DOCKER_PS__
 abc123def456	vaultwarden	vaultwarden/server:latest	running	Up 2 days (healthy)	0.0.0.0:8080->80/tcp	
 def456abc789	nextcloud	nextcloud:stable	running	Up 2 days	0.0.0.0:443->443/tcp	nextcloud
 caddy00011122	caddy	caddy:2	running	Up 5 days	0.0.0.0:80->80/tcp, 0.0.0.0:443->443/tcp	
+__FLEETLOOM_DOCKER_PS_FMT__
+rich
 __FLEETLOOM_DOCKER_STATS__
 abc123def456	vaultwarden	1.20%	256MiB / 2GiB	12.50%
 def456abc789	nextcloud	8.40%	1.10GiB / 4GiB	27.50%

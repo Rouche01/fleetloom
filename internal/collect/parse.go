@@ -28,6 +28,7 @@ const (
 	markerPorts             = "__FLEETLOOM_PORTS__"
 	markerGPU               = "__FLEETLOOM_GPU__"
 	markerDockerPS          = "__FLEETLOOM_DOCKER_PS__"
+	markerDockerPSFmt       = "__FLEETLOOM_DOCKER_PS_FMT__"
 	markerDockerStats       = "__FLEETLOOM_DOCKER_STATS__"
 	markerDockerNetworks    = "__FLEETLOOM_DOCKER_NETWORKS__"
 	markerComposeDirs       = "__FLEETLOOM_COMPOSE_DIRS__"
@@ -156,6 +157,11 @@ func ParseRemoteOutput(server inventory.ResolvedServer, raw string, collectedAt 
 
 	psByID := map[string]model.ContainerFacts{}
 	psSection := strings.TrimSpace(sections[markerDockerPS])
+	psFmt := strings.ToLower(strings.TrimSpace(firstLine(sections[markerDockerPSFmt])))
+	switch psFmt {
+	case "rich", "simple", "minimal", "none":
+		facts.DockerPSFormat = psFmt
+	}
 	statsSection := strings.TrimSpace(sections[markerDockerStats])
 	if psSection == "" && statsSection == "" {
 		facts.CollectionErrors = append(facts.CollectionErrors, "docker: no container data (daemon missing or inaccessible)")
@@ -234,6 +240,7 @@ func splitSections(raw string) map[string]string {
 		markerPorts,
 		markerGPU,
 		markerDockerPS,
+		markerDockerPSFmt,
 		markerDockerStats,
 		markerDockerNetworks,
 		markerComposeDirs,
