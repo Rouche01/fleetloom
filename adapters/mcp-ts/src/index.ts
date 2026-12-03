@@ -35,6 +35,8 @@ const TAGS = [
   "gpu",
 ] as const;
 
+// WorkloadRequest fields — keep 1:1 with schemas/workload-request-v1.json.
+// composePath / explain / advise / serverId are tool-only PlaceOptions, not WorkloadRequest.
 const workloadFields = {
   name: z
     .string()
@@ -108,7 +110,9 @@ const workloadFields = {
   composePath: z
     .string()
     .optional()
-    .describe("Path to docker-compose.yml / compose.yaml to infer requirements"),
+    .describe(
+      "Tool-only: path to docker-compose.yml / compose.yaml to infer requirements (not a WorkloadRequest field)",
+    ),
 };
 
 function textResult(payload: unknown, summary?: string) {

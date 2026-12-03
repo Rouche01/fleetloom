@@ -1,6 +1,6 @@
 # Fleetloom inventory guide
 
-You declare the hosts Fleetloom may poll in a JSON inventory file. For how inventory relates to live facts, workloads, drift, and tags as a shared vocabulary, see [ontology.md](ontology.md).
+You declare the hosts Fleetloom may poll in a JSON inventory file. For how inventory relates to live facts, workloads, drift, and tags as a shared vocabulary, see [ontology.md](ontology.md). Machine-readable shape: [`schemas/inventory-v1.json`](../schemas/inventory-v1.json) (Go `internal/inventory` validation remains authoritative).
 
 Packaged CLI users typically start with:
 
@@ -188,6 +188,7 @@ Allowed values:
 | `storage-heavy` | Good disk headroom or intended for bulky data. |
 | `memory-heavy` | Good RAM headroom or intended for RAM-sensitive apps. |
 | `cpu-heavy` | Strong CPU / good for batch compute. |
+| `gpu` | GPU-capable host. |
 
 `place --tag ...` uses these for soft affinity (bonus/penalty), not as a hard filter unless capacity rules reject the host.
 
@@ -251,8 +252,8 @@ go run ./cmd/fleetloom place -i servers.json \
 ## Validation rules worth knowing
 
 - Duplicate server `id`s (case-insensitive) are rejected.
-- Unknown tags are rejected.
-- Unknown JSON keys are rejected (strict schema).
+- Unknown tags are rejected (unless listed in `defaults.customTags`).
+- Unknown JSON keys are rejected (strict decode; mirrors `additionalProperties: false` in [`schemas/inventory-v1.json`](../schemas/inventory-v1.json)).
 - Omitted `enabled` defaults to `true`.
 - Omitted `tags` / `expectedServices` default to empty lists.
 

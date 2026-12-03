@@ -4,6 +4,8 @@ Thin TypeScript adapter ([`@fleetloom/mcp`](https://www.npmjs.com/package/@fleet
 
 Shared concepts (`WorkloadRequest`, host facts, drift, headroom, …): [ontology.md](ontology.md).
 
+`place_service` / `advise_deploy` / `place_workloads` workload fields match [`schemas/workload-request-v1.json`](../schemas/workload-request-v1.json). Tool-only options (`composePath`, `explain`, `advise`, pinned `serverId`) are not part of `WorkloadRequest`.
+
 The MCP process advertises Fleetloom brand icons in `serverInfo.icons` (packaged PNGs + `https://fleetloom.theemate.com/assets/…` fallbacks). **Cursor’s MCP settings UI currently ignores custom `serverInfo.icons` and shows a letter avatar** (Cursor staff confirmed this client gap; MCP Inspector can show the logo when Cursor does not). Keep shipping icons for clients that render them; don’t treat the letter “F” in Cursor as a packaging failure.
 
 ```text
@@ -63,12 +65,12 @@ Ask Cursor things like:
 
 Expected model behavior:
 
-1. Infer a v2 `WorkloadRequest` (`name`, `tags`, `requiredTags` / `forbiddenTags`, `antiAffinityServices`, `minMemoryFreeMb`, `minDiskFreeGb`, `stateful`, ports/GPU as needed)
+1. Infer a `WorkloadRequest` per [`schemas/workload-request-v1.json`](../schemas/workload-request-v1.json) (`name`, `tags`, `requiredTags` / `forbiddenTags`, `antiAffinityServices`, `minMemoryFreeMb`, `minDiskFreeGb`, `stateful`, ports/GPU as needed)
 2. Call `place_service` (or `place_workloads` for several services)
 3. Optionally call `advise_deploy` (same workload, optional `serverId`) for networking/stack/memory checklist grounded in that host
 4. **Never invent `recommendedServerId` or host topology** — Fleetloom decides placement and reports live proxy/Compose conventions
 
-Example structured args after NL inference:
+Example structured args after NL inference (WorkloadRequest fields only):
 
 ```json
 {

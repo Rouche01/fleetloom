@@ -150,4 +150,13 @@ This document does **not** introduce:
 - SPARQL as a query API
 - LLM authority over host choice or invented topology
 
-JSON Schema contracts and optional JSON-LD context are later elevation steps; they export this vocabulary, they do not replace it.
+## Machine contracts (JSON Schema)
+
+Versioned schemas export this vocabulary for editors and agents. Go validation remains authoritative.
+
+| Document | Schema |
+| --- | --- |
+| Inventory (`servers.json`) | [`schemas/inventory-v1.json`](../schemas/inventory-v1.json) |
+| `WorkloadRequest` | [`schemas/workload-request-v1.json`](../schemas/workload-request-v1.json) |
+
+Optional JSON-LD context is a later elevation step; it does not replace these contracts or the Go types.
