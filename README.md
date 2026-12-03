@@ -12,7 +12,7 @@ Fleetloom polls your hosts, summarizes health in human language, and recommends 
 
 `fleetloom status` → ask Cursor where to deploy a real project (TokenLedger) → deterministic placement on the fleet:
 
-<video src="site/public/assets/demo/demo.mp4" controls poster="site/public/assets/demo/03-punchline.png" width="720"></video>
+<video src="site/public/assets/demo/demo.mp4" controls poster="site/public/assets/demo/demo-poster.jpg" width="720"></video>
 
 [Watch the demo](site/public/assets/demo/demo.mp4) · [stills](site/public/assets/demo/)
 

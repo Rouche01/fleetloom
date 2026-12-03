@@ -15,7 +15,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=Source+Sans+3:wght@400;500;600&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap"
       rel="stylesheet"
     />
     <link rel="stylesheet" href="/styles.css" />
@@ -74,24 +74,78 @@
           </div>
 
           <div class="hero-visual">
-            <div class="hero-demo">
+            <div class="terminal">
+              <div class="terminal-chrome" aria-hidden="true">
+                <span></span><span></span><span></span>
+              </div>
+              <div class="terminal-body">
+                <p>
+                  <span class="accent">$</span> fleetloom place --name
+                  tokenledger<br />
+                  <span class="indent"
+                    >--tag internal-only --min-ram-mb 1024</span
+                  >
+                </p>
+                <div class="terminal-result">
+                  <p class="accent">
+                    Deploy tokenledger on Home ThinkPad; networking=tailscale_serve;
+                    stack=/opt/stacks/tokenledger; mem_limit≈1024MiB.
+                  </p>
+                  <p class="muted-on-dark">
+                    Host: Home ThinkPad (home-thinkpad) — internal /
+                    Tailscale Serve capable; not public 80/443.
+                  </p>
+                </div>
+              </div>
+            </div>
+            <p class="caption">
+              <span>Real placement from a live fleet.</span>
+              <button
+                type="button"
+                class="caption-cta"
+                id="open-demo"
+                aria-haspopup="dialog"
+                aria-controls="demo-dialog"
+              >
+                Watch the 46s demo
+              </button>
+            </p>
+          </div>
+        </section>
+
+        <dialog
+          class="demo-dialog"
+          id="demo-dialog"
+          aria-labelledby="demo-dialog-title"
+        >
+          <div class="demo-dialog__panel">
+            <div class="demo-dialog__head">
+              <h2 class="demo-dialog__title" id="demo-dialog-title">
+                Fleetloom demo
+              </h2>
+              <button
+                type="button"
+                class="demo-dialog__close"
+                id="close-demo"
+              >
+                Close
+              </button>
+            </div>
+            <div class="demo-dialog__player">
               <video
-                class="hero-demo__video"
+                id="demo-video"
+                class="demo-dialog__video"
                 controls
                 playsinline
-                preload="metadata"
-                poster="/assets/demo/03-punchline.png"
+                preload="none"
+                poster="/assets/demo/demo-poster.jpg"
               >
                 <source src="/assets/demo/demo.mp4" type="video/mp4" />
                 Your browser does not support the video tag.
               </video>
             </div>
-            <p class="caption">
-              Real fleet status, then Cursor asks Fleetloom where TokenLedger
-              should land — deterministic placement, not a black box.
-            </p>
           </div>
-        </section>
+        </dialog>
 
         <section class="section" id="ask">
           <h2 class="h2-tight">Ask once. Get a grounded answer.</h2>
@@ -181,17 +235,17 @@
 
         <section class="section" id="mcp">
           <div class="cursor-grid">
-            <h2 class="h2-sm">Ask your MCP client where to deploy it</h2>
+            <h2 class="h2-sm">Ask from Cursor, Claude, or VS Code</h2>
             <div>
               <p class="lede muted">
                 Open your project and ask where to deploy it, whether you have
-                headroom, or what should move. Your MCP host can read a Compose
-                file or use presets, then calls Fleetloom tools (place_service,
-                place_workloads, advise_deploy, fleet_headroom,
-                suggest_rebalance, and more). Fleetloom scores live host facts
-                and returns the answer. The model never invents the host. Works
-                with Cursor, Claude Desktop, Claude Code, VS Code, Windsurf, and
-                other MCP clients.
+                headroom, or what should move — and get a host-grounded deploy
+                brief (networking, stack path, memory limit, checklist). Your
+                MCP host can read a Compose file or use presets, then calls
+                Fleetloom tools. Fleetloom scores live host facts and returns
+                the answer. The model never invents the host. Works with Cursor,
+                Claude Desktop, Claude Code, VS Code, Windsurf, and other MCP
+                clients.
               </p>
               <div class="actions actions-lg mt-6">
                 <a
@@ -290,8 +344,8 @@
             <div class="ruled ruled-pad">
               <h3>Is this another monitoring dashboard?</h3>
               <p class="muted mt-2">
-                No. It's not trying to replace Beszel or Netdata. It turns live
-                capacity into placement and deploy advice.
+                No. It's not trying to replace Beszel or Netdata. It turns
+                current capacity into a placement decision.
               </p>
             </div>
           </div>
@@ -325,20 +379,45 @@
       (() => {
         const btn = document.getElementById("copy-brew");
         const cmd = document.getElementById("brew-cmd");
-        if (!btn || !cmd) return;
-        btn.addEventListener("click", async () => {
-          const text = Array.from(cmd.querySelectorAll("p"))
-            .map((p) => p.textContent.trim())
-            .join("\n");
-          try {
-            await navigator.clipboard.writeText(text);
-            btn.textContent = "Copied";
-            setTimeout(() => {
-              btn.textContent = "Copy";
-            }, 1600);
-          } catch {
-            btn.textContent = "Select & copy";
+        if (btn && cmd) {
+          btn.addEventListener("click", async () => {
+            const text = Array.from(cmd.querySelectorAll("p"))
+              .map((p) => p.textContent.trim())
+              .join("\n");
+            try {
+              await navigator.clipboard.writeText(text);
+              btn.textContent = "Copied";
+              setTimeout(() => {
+                btn.textContent = "Copy";
+              }, 1600);
+            } catch {
+              btn.textContent = "Select & copy";
+            }
+          });
+        }
+
+        const dialog = document.getElementById("demo-dialog");
+        const openBtn = document.getElementById("open-demo");
+        const closeBtn = document.getElementById("close-demo");
+        const video = document.getElementById("demo-video");
+        if (!dialog || !openBtn || !(dialog instanceof HTMLDialogElement)) return;
+
+        const stopVideo = () => {
+          if (!(video instanceof HTMLVideoElement)) return;
+          video.pause();
+          video.currentTime = 0;
+        };
+
+        openBtn.addEventListener("click", () => {
+          dialog.showModal();
+          if (video instanceof HTMLVideoElement) {
+            video.play().catch(() => {});
           }
+        });
+        closeBtn?.addEventListener("click", () => dialog.close());
+        dialog.addEventListener("close", stopVideo);
+        dialog.addEventListener("click", (event) => {
+          if (event.target === dialog) dialog.close();
         });
       })();
     </script>

@@ -7,8 +7,9 @@ Launch demo for Fleetloom (TokenLedger placement story).
 | `demo.mp4` | Full clip on README + site hero: `status` → Cursor deploy ask → Home ThinkPad |
 | `01-status.png` | Gallery / Product Hunt still (CLI status) |
 | `02-place-advise.png` | Gallery still (CLI place + advise) |
-| `03-punchline.png` | Video poster + gallery freeze-frame |
+| `demo-poster.jpg` | 16:9 video poster (status output frame; must match video AR) |
+| `03-punchline.png` | Ultra-wide gallery still (not for `<video poster>`) |
 | `cursor-prompt.txt` | Shot B chat prompt |
 | `SHOTLIST.md` | Recording / cut notes |
 
-Wired into the site hero (`index.html`) and root `README.md`. Launch plan `demo-visuals` is complete; optional follow-up is a short `hero.gif` for Reddit.
+Site: readable HTML terminal in the hero; “Watch the 46s demo” opens `demo.mp4` in a dialog. Root `README.md` still embeds the video. Optional follow-up: short `hero.gif` for Reddit.

@@ -9,13 +9,15 @@
   --foreground: #1b2a3a;
   --muted-foreground: #45606a;
   --primary: #2a9d8f;
-  --primary-foreground: #ffffff;
+  --primary-foreground: #142130;
   --secondary: #e4efed;
   --secondary-foreground: #1b2a3a;
   --border: #cbdad8;
-  --font-sans: "Source Sans 3", system-ui, sans-serif;
-  --font-display: "Outfit", sans-serif;
-  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  /* Fleetloom Mint (Flowstep): Manrope + IBM Plex Mono stand-in for Geist Mono */
+  --font-sans: "Manrope", system-ui, sans-serif;
+  --font-display: "Manrope", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas,
+    monospace;
   --max: 72rem;
 }
 
@@ -192,20 +194,105 @@ h3 {
   gap: 0.75rem;
 }
 
-.hero-demo {
-  overflow: hidden;
-  border-radius: 0.5rem;
-  border: 1px solid color-mix(in srgb, var(--foreground) 12%, transparent);
-  background: #121214;
-  box-shadow: 0 18px 40px color-mix(in srgb, var(--foreground) 10%, transparent);
+.caption {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 0.5rem;
+  row-gap: 0.25rem;
 }
 
-.hero-demo__video {
+.caption-cta {
+  display: inline;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: 500;
+  color: var(--primary);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+
+.caption-cta:hover {
+  color: var(--foreground);
+}
+
+.demo-dialog {
+  padding: 0;
+  border: 0;
+  border-radius: 0.75rem;
+  background: transparent;
+  max-width: min(72rem, calc(100vw - 2rem));
+  width: 100%;
+}
+
+.demo-dialog::backdrop {
+  background: color-mix(in srgb, var(--foreground) 70%, transparent);
+}
+
+.demo-dialog__panel {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+  padding: 1.5rem;
+  border-radius: 0.75rem;
+  border: 1px solid var(--border);
+  background: var(--background);
+}
+
+@media (min-width: 640px) {
+  .demo-dialog__panel {
+    padding: 2rem;
+  }
+}
+
+.demo-dialog__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2rem;
+}
+
+.demo-dialog__title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+}
+
+.demo-dialog__close {
+  flex-shrink: 0;
+  padding: 0.5rem 1rem;
+  border-radius: 0.375rem;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--foreground);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.demo-dialog__close:hover {
+  background: color-mix(in srgb, var(--foreground) 6%, transparent);
+}
+
+.demo-dialog__player {
+  overflow: hidden;
+  border-radius: 0.5rem;
+  background: var(--foreground);
+  aspect-ratio: 16 / 9;
+}
+
+.demo-dialog__video {
   display: block;
   width: 100%;
-  height: auto;
-  vertical-align: middle;
-  background: #121214;
+  height: 100%;
+  object-fit: contain;
+  background: var(--foreground);
 }
 
 .actions {
