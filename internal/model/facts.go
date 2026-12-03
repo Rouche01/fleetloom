@@ -105,7 +105,8 @@ type HostFacts struct {
 	ContainerNetworks        map[string][]string `json:"containerNetworks,omitempty"`
 	TailscaleServe           bool                `json:"tailscaleServe,omitempty"`
 	CollectedAt              time.Time           `json:"collectedAt"`
-	CollectionErrors         []string            `json:"collectionErrors,omitempty"`
+	CollectionIssues         []CollectionIssue   `json:"collectionIssues,omitempty"`
+	CollectionErrors         []string            `json:"collectionErrors,omitempty"` // derived from CollectionIssues for compatibility
 }
 
 // PSIMemoryFacts holds /proc/pressure/memory averages when the kernel exposes PSI.
