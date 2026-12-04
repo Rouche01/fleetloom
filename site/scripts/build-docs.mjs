@@ -13,6 +13,8 @@ const repoRoot = path.resolve(siteRoot, "..");
 const docsSrc = path.join(repoRoot, "docs");
 const docsOut = path.join(siteRoot, "public", "docs");
 const githubBlob = "https://github.com/Rouche01/fleetloom/blob/main";
+const siteOrigin = "https://fleetloom.theemate.com";
+const ogImage = `${siteOrigin}/assets/og-image.jpg`;
 
 /** @type {{ slug: string; file: string; title: string; blurb: string }[]} */
 const DOC_ORDER = [
@@ -148,7 +150,7 @@ function escapeHtml(s) {
     .replaceAll('"', "&quot;");
 }
 
-function pageShell({ title, description, activeSlug, body, editPath }) {
+function pageShell({ title, description, activeSlug, body, editPath, path: pagePath }) {
   const nav = DOC_ORDER.map((d) => {
     const current = d.slug === activeSlug ? ' aria-current="page"' : "";
     return `<a href="/docs/${d.slug}/"${current}>${escapeHtml(d.title)}</a>`;
@@ -158,14 +160,30 @@ function pageShell({ title, description, activeSlug, body, editPath }) {
     ? `<p class="docs-edit"><a href="${githubBlob}/${editPath}">Edit on GitHub</a></p>`
     : "";
 
+  const canonical = `${siteOrigin}${pagePath}`;
+  const fullTitle = `${title} · Fleetloom`;
+
   return `<!DOCTYPE html>
 <html lang="en">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>${escapeHtml(title)} · Fleetloom</title>
+    <title>${escapeHtml(fullTitle)}</title>
     <meta name="description" content="${escapeHtml(description)}" />
     <meta name="theme-color" content="#F3F7F6" />
+    <link rel="canonical" href="${escapeHtml(canonical)}" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Fleetloom" />
+    <meta property="og:url" content="${escapeHtml(canonical)}" />
+    <meta property="og:title" content="${escapeHtml(fullTitle)}" />
+    <meta property="og:description" content="${escapeHtml(description)}" />
+    <meta property="og:image" content="${escapeHtml(ogImage)}" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="${escapeHtml(fullTitle)}" />
+    <meta name="twitter:description" content="${escapeHtml(description)}" />
+    <meta name="twitter:image" content="${escapeHtml(ogImage)}" />
     <link rel="icon" href="/assets/favicon.png" type="image/png" />
     <link rel="icon" href="/assets/favicon-32.png" type="image/png" sizes="32x32" />
     <link rel="apple-touch-icon" href="/assets/favicon-48.png" />
@@ -276,9 +294,11 @@ async function main() {
 
   const indexHtml = pageShell({
     title: "Docs",
-    description: "Fleetloom documentation — how it works, learn mode, install, inventory, MCP, safety, and data model.",
+    description:
+      "Fleetloom documentation: how it works, learn mode, install, inventory, MCP, safety, and data model.",
     activeSlug: "",
     editPath: "",
+    path: "/docs/",
     body: `<header class="docs-index-header">
           <p class="eyebrow">Documentation</p>
           <h1>Fleetloom docs</h1>
@@ -301,6 +321,7 @@ ${indexCards}
       description: entry.blurb,
       activeSlug: entry.slug,
       editPath: `docs/${entry.file}`,
+      path: `/docs/${entry.slug}/`,
       body: `<article class="docs-prose">
 ${rendered}
         </article>`,
@@ -310,7 +331,23 @@ ${rendered}
     await writeFile(path.join(dir, "index.html"), html, "utf8");
   }
 
-  console.log(`built ${DOC_ORDER.length} docs → public/docs/`);
+  const sitemapPaths = ["/", "/docs/", ...DOC_ORDER.map((d) => `/docs/${d.slug}/`)];
+  const lastmod = new Date().toISOString().slice(0, 10);
+  const sitemap = `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+${sitemapPaths
+  .map(
+    (p) => `  <url>
+    <loc>${siteOrigin}${p}</loc>
+    <lastmod>${lastmod}</lastmod>
+  </url>`,
+  )
+  .join("\n")}
+</urlset>
+`;
+  await writeFile(path.join(siteRoot, "public", "sitemap.xml"), sitemap, "utf8");
+
+  console.log(`built ${DOC_ORDER.length} docs → public/docs/ (+ sitemap.xml)`);
 }
 
 main().catch((err) => {
