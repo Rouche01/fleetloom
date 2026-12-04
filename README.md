@@ -1,10 +1,10 @@
 # Fleetloom
 
-Plain-English fleet awareness for SSH-reachable servers.
+Your AI assistant knows your code. Now it knows your servers.
 
 **Website:** [fleetloom.theemate.com](https://fleetloom.theemate.com) · **Docs:** [how it works](https://fleetloom.theemate.com/docs/how-it-works/) · [all docs](https://fleetloom.theemate.com/docs/)
 
-Fleetloom polls your hosts, summarizes health in human language, and recommends where to place new services — or whether you need another machine.
+Fleetloom is an MCP server and CLI. Ask Cursor, Claude, or any MCP client where a service should run, and Fleetloom checks your real hosts over SSH and answers with a named host and the reasons — or tells you that you need another machine. It also works on its own from the terminal. **AI explains. Fleetloom calculates:** the model never picks the host; recommendations come from deterministic checks, and the model only puts them into words.
 
 **Requirements:** hosts you can reach with local `ssh`, ideally running Docker (for container inventory/stats). **Tailscale is optional** — great for access + `discover`, but not required for `status` / `place`.
 

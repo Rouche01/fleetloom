@@ -88,14 +88,23 @@ h3 {
 }
 
 .site-header__inner {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 1rem;
   width: min(100%, var(--max));
   max-width: var(--max);
   margin-inline: auto;
-  padding: 0.75rem 2rem;
+  padding: 0.75rem 1.25rem;
   box-sizing: border-box;
+}
+
+@media (min-width: 640px) {
+  .site-header__inner {
+    padding-left: 2rem;
+    padding-right: 2rem;
+  }
 }
 
 @media (min-width: 1024px) {
@@ -110,26 +119,156 @@ h3 {
   height: 2.75rem;
 }
 
+.site-nav-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 0.4rem;
+  background: color-mix(in srgb, var(--secondary) 70%, transparent);
+  color: var(--foreground);
+  cursor: pointer;
+}
+
+.site-nav-toggle:hover {
+  background: var(--secondary);
+}
+
+.site-nav-toggle__bars,
+.site-nav-toggle__bars::before,
+.site-nav-toggle__bars::after {
+  display: block;
+  width: 1rem;
+  height: 1.5px;
+  background: currentColor;
+  border-radius: 1px;
+  transition: transform 0.15s ease, opacity 0.15s ease;
+}
+
+.site-nav-toggle__bars {
+  position: relative;
+}
+
+.site-nav-toggle__bars::before,
+.site-nav-toggle__bars::after {
+  content: "";
+  position: absolute;
+  left: 0;
+}
+
+.site-nav-toggle__bars::before {
+  top: -5px;
+}
+
+.site-nav-toggle__bars::after {
+  top: 5px;
+}
+
+.site-header.is-nav-open .site-nav-toggle__bars {
+  background: transparent;
+}
+
+.site-header.is-nav-open .site-nav-toggle__bars::before {
+  top: 0;
+  transform: rotate(45deg);
+}
+
+.site-header.is-nav-open .site-nav-toggle__bars::after {
+  top: 0;
+  transform: rotate(-45deg);
+}
+
 .site-nav {
   display: none;
-  align-items: center;
-  gap: 1.5rem;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.15rem;
+  position: absolute;
+  top: calc(100% + 0.35rem);
+  right: 1.25rem;
+  z-index: 60;
+  min-width: 11.5rem;
+  padding: 0.4rem;
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  background: var(--background);
+  box-shadow: 0 10px 28px color-mix(in srgb, var(--foreground) 12%, transparent);
   font-size: 0.875rem;
   color: var(--muted-foreground);
 }
 
+.site-header.is-nav-open .site-nav {
+  display: flex;
+}
+
 .site-nav a {
+  display: block;
+  padding: 0.55rem 0.75rem;
+  border-radius: 0.35rem;
   text-decoration: none;
-  transition: color 0.15s ease;
+  transition: color 0.15s ease, background 0.15s ease;
 }
 
 .site-nav a:hover {
   color: var(--foreground);
+  background: var(--secondary);
+}
+
+@media (min-width: 640px) {
+  .site-nav {
+    right: 2rem;
+  }
 }
 
 @media (min-width: 768px) {
+  .site-nav-toggle {
+    display: none;
+  }
+
   .site-nav {
     display: flex;
+    position: static;
+    flex-direction: row;
+    align-items: center;
+    gap: 1.5rem;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .site-header.is-nav-open .site-nav {
+    display: flex;
+  }
+
+  .site-nav a {
+    display: inline;
+    padding: 0;
+    border-radius: 0;
+  }
+
+  .site-nav a:hover {
+    background: transparent;
+  }
+}
+
+@media (min-width: 1024px) {
+  .site-nav {
+    right: 3rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .site-nav-toggle__bars,
+  .site-nav-toggle__bars::before,
+  .site-nav-toggle__bars::after {
+    transition: none;
   }
 }
 
@@ -796,11 +935,26 @@ h3 {
 
 /* ---- docs (synced from repo docs/*.md) ---- */
 
+/* Prevent wide pre/diagram content from expanding the page past the viewport */
+.docs-page {
+  overflow-x: clip;
+}
+
 .docs-page .shell.docs-layout {
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
   gap: 2rem;
-  padding: 2rem 2rem 4rem;
+  /* Keep .shell width:min(100%, var(--max)) so fixed sidebar aligns with padding */
+  min-width: 0;
+  padding: 2rem 1.25rem 4rem;
+  box-sizing: border-box;
+}
+
+@media (min-width: 640px) {
+  .docs-page .shell.docs-layout {
+    padding-left: 2rem;
+    padding-right: 2rem;
+  }
 }
 
 @media (min-width: 900px) {
@@ -810,6 +964,11 @@ h3 {
     padding-left: calc(3rem + 12rem + 3rem);
     padding-right: 3rem;
   }
+}
+
+.docs-main {
+  min-width: 0;
+  max-width: 100%;
 }
 
 .docs-sidebar {
@@ -922,10 +1081,12 @@ h3 {
 }
 
 .docs-prose {
-  max-width: 44rem;
+  max-width: min(44rem, 100%);
+  min-width: 0;
   font-size: 1.0625rem;
   line-height: 1.65;
   color: var(--foreground);
+  overflow-wrap: anywhere;
 }
 
 .docs-prose > *:first-child {
@@ -985,7 +1146,9 @@ h3 {
 .docs-prose pre {
   margin: 0 0 1.25rem;
   padding: 1rem 1.1rem;
-  overflow-x: visible;
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
   background: #142130;
   color: #e8f0ee;
   border-radius: 0.5rem;
@@ -1005,15 +1168,19 @@ h3 {
 
 /*
   ASCII flow drawings — mid-width art in a full-width pane (same chrome as
-  other code blocks). Keep pre alignment so arrows stay lined up.
+  other code blocks). Keep pre alignment so arrows stay lined up; scroll
+  horizontally inside the block instead of widening the page.
 */
 .docs-prose pre:has(> code.language-diagram) {
   width: 100%;
-  padding: 1.1rem 1.5rem;
+  max-width: 100%;
+  padding: 1.1rem 1.25rem;
 }
 
 .docs-prose pre:has(> code.language-diagram) > code {
   display: block;
+  width: max-content;
+  max-width: none;
   white-space: pre;
   overflow-wrap: normal;
 }
@@ -1079,4 +1246,89 @@ h3 {
 .site-nav a[aria-current="page"] {
   color: var(--foreground);
   font-weight: 600;
+}
+
+
+/* Hero chat example */
+.chat-body {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  min-height: 16rem;
+  padding: 1.5rem;
+  font-size: 0.9375rem;
+  line-height: 1.6;
+}
+
+@media (min-width: 640px) {
+  .chat-body {
+    padding: 2rem;
+  }
+}
+
+.chat-body p {
+  margin: 0;
+}
+
+.chat-msg {
+  max-width: 94%;
+}
+
+.chat-msg--user {
+  align-self: flex-end;
+  padding: 0.7rem 0.95rem;
+  border-radius: 0.75rem;
+  background: color-mix(in srgb, var(--background) 14%, transparent);
+}
+
+.chat-msg--assistant {
+  color: color-mix(in srgb, var(--background) 88%, transparent);
+}
+
+.chat-msg--assistant strong {
+  color: var(--background);
+}
+
+.chat-tool {
+  align-self: flex-start;
+  padding: 0.45rem 0.75rem;
+  border: 1px solid color-mix(in srgb, var(--primary) 50%, transparent);
+  border-radius: 0.4rem;
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  color: var(--primary);
+}
+
+/* "Without / with Fleetloom" comparison */
+.compare-card {
+  padding: 1.5rem;
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  background: var(--secondary);
+}
+
+.compare-card--fl {
+  border-color: var(--primary);
+  background: var(--background);
+}
+
+.compare-label {
+  margin: 0 0 0.75rem;
+  font-family: var(--font-display);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted-foreground);
+}
+
+.compare-card--fl .compare-label {
+  color: var(--primary);
+}
+
+.compare-quote {
+  margin: 0;
+  font-size: 1.0625rem;
+  line-height: 1.6;
 }

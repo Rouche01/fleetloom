@@ -2,7 +2,7 @@
 
 Ask your editor or chat app where something should run, and let it call Fleetloom. This is a thin TypeScript adapter ([`@fleetloom/mcp`](https://www.npmjs.com/package/@fleetloom/mcp)) that exposes the Fleetloom CLI to any [Model Context Protocol](https://modelcontextprotocol.io) client: Cursor, Claude Desktop, Claude Code, VS Code, Windsurf, and more.
 
-The assistant turns your question into structured requirements; the Go CLI scores your SSH-reachable inventory and picks the host. The model never chooses it. See [how LLMs fit](how-it-works.md#where-llms-fit).
+**How facts reach the chat:** the Go CLI gathers read-only host facts over SSH; MCP is the transport that returns those results to your assistant. The model turns them into contextual advisory (placement, doctor, maintenance, and so on). It never picks the host — the CLI scores the inventory. See [how LLMs fit](how-it-works.md#where-llms-fit).
 
 **Quick path:** install the CLI and run `fleetloom init` ([setup step 1](#1-install-the-go-cli)), add the server to your client ([Cursor one-click](#3-cursor) or [other clients](#2-shared-server-block)), then ask “Where should I deploy this project?”.
 
@@ -17,7 +17,11 @@ project / chat ──► MCP host LLM
  place_service(WorkloadRequest)
             │
             ▼
-fleetloom place --json ──► ranked hosts + summary
+fleetloom place --json
+(SSH polls → ranked hosts + summary)
+            │
+            ▼
+MCP tool result ──► assistant explains / advises
 ```
 
 ## Setup

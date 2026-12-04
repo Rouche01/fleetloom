@@ -190,7 +190,16 @@ function pageShell({ title, description, activeSlug, body, editPath }) {
             decoding="async"
           />
         </a>
-        <nav class="site-nav" aria-label="Primary">
+        <button
+          type="button"
+          class="site-nav-toggle"
+          aria-expanded="false"
+          aria-controls="site-nav"
+          aria-label="Open menu"
+        >
+          <span class="site-nav-toggle__bars" aria-hidden="true"></span>
+        </button>
+        <nav id="site-nav" class="site-nav" aria-label="Primary">
           <a href="/">Home</a>
           <a href="/docs/"${activeSlug ? "" : ' aria-current="page"'}>Docs</a>
         </nav>
@@ -231,6 +240,7 @@ function pageShell({ title, description, activeSlug, body, editPath }) {
         </nav>
       </div>
     </footer>
+    <script src="/nav.js" defer></script>
   </body>
 </html>
 `;

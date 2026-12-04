@@ -132,6 +132,8 @@ Any mix of:
 
 Fleetloom works fine with no AI at all. If you use an assistant (Cursor, Claude, VS Code, …), it sits **in front of** Fleetloom through the MCP server. It never replaces the scoring.
 
+The chain is fixed: **SSH (read-only facts) → CLI → MCP tool results → your assistant.** Fleetloom gathers current host facts over SSH; MCP carries those results into the chat so the model can give placement and ops advisory (where to run something, what looks wrong, what to do next) without changing anything on the hosts.
+
 ```diagram
 You: "Where should I deploy this project?"
             │
@@ -140,11 +142,11 @@ Assistant reads your repo / Compose file
 and fills in a WorkloadRequest
             │
             ▼
-Fleetloom polls hosts and scores them
+Fleetloom polls hosts over SSH and scores them
 (deterministic, no model involved)
             │
             ▼
-Named host + reasons ──► assistant explains it
+Named host + reasons ──► MCP ──► assistant explains it
 ```
 
 | The assistant does | Fleetloom does |
