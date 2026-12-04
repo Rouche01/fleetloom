@@ -259,6 +259,13 @@ function pageShell({ title, description, activeSlug, body, editPath, path: pageP
       </div>
     </footer>
     <script src="/nav.js" defer></script>
+    <!-- Cloudflare Web Analytics -->
+    <script
+      type="module"
+      src="https://static.cloudflareinsights.com/beacon.min.js"
+      data-cf-beacon='{"token": "24174b95cb09498a866785d609899664"}'
+    ></script>
+    <!-- End Cloudflare Web Analytics -->
   </body>
 </html>
 `;
