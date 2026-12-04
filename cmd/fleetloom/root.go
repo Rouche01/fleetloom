@@ -33,7 +33,8 @@ func newRootCmd() *cobra.Command {
 		Long: `Fleetloom polls SSH-reachable hosts (Tailscale optional), summarizes health, and recommends where to place workloads.
 
 Remote access is read-only: Fleetloom runs probe commands over ssh and never installs software, uploads files, or changes services on your hosts.
-Details: https://fleetloom.theemate.com/docs/safety/`,
+Details: https://fleetloom.theemate.com/docs/safety/
+Feedback: https://github.com/Rouche01/fleetloom/discussions/1`,
 		SilenceUsage:  true,
 		SilenceErrors: true,
 	}
