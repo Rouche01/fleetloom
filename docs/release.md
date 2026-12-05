@@ -85,14 +85,27 @@ CLI and MCP versions can diverge. That is fine; do not force them to match unles
 - [ ] Safety docs still match what the probe script does if collection changed
 - [ ] Landing / docs copy still true for new flags or tools
 
-## Official MCP Registry (optional, separate from npm tag)
+## Official MCP Registry (metadata; separate from `mcp-v*` tag mechanics)
 
-When cutting a registry publish (not the same as `mcp-v*`):
+The [MCP Registry](https://modelcontextprotocol.io/registry/quickstart) hosts **metadata only**. Order matters: `mcpName` must already be on the **published** npm tarball before `mcp-publisher publish`.
 
-- [ ] `mcpName` in `package.json` matches `server.json` `name` (`io.github.Rouche01/...`)
-- [ ] Package version already on npm
-- [ ] `mcp-publisher login github` → `mcp-publisher validate` → `mcp-publisher publish`
+Artifacts live under [`adapters/mcp-ts/`](../adapters/mcp-ts/):
+
+- [`package.json`](../adapters/mcp-ts/package.json) → `"mcpName": "io.github.Rouche01/fleetloom"`
+- [`server.json`](../adapters/mcp-ts/server.json) → `"name"` must equal `mcpName`; `description` ≤ 100 chars; `packages[].version` matches npm
+
+### First publish / version bump
+
+- [ ] Bump MCP package version (and all `@fleetloom/mcp@` pins) per MCP checklist above
+- [ ] Keep `mcpName` / `server.json` `name` identical (`io.github.Rouche01/fleetloom`)
+- [ ] Set `server.json` `version` and `packages[0].version` to the new npm version
+- [ ] Tag + push `mcp-vX.Y.Z` (or otherwise publish `@fleetloom/mcp` with `mcpName` in the tarball)
+- [ ] Confirm npm: `npm view @fleetloom/mcp mcpName` prints `io.github.Rouche01/fleetloom`
+- [ ] Install CLI: `brew install mcp-publisher` (or binary from registry releases)
+- [ ] From `adapters/mcp-ts`: `mcp-publisher validate` then `mcp-publisher login github` then `mcp-publisher publish`
 - [ ] Verify: `curl -s 'https://registry.modelcontextprotocol.io/v0.1/servers?search=fleetloom'`
+
+Namespace note: GitHub login only allows `io.github.Rouche01/*`. Repo is personal (`Rouche01/fleetloom`), so that matches.
 
 ## Glama (directory listing; not a git tag)
 

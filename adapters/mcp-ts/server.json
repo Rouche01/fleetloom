@@ -1,0 +1,37 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.Rouche01/fleetloom",
+  "title": "Fleetloom",
+  "description": "Fleet awareness for SSH hosts: status, placement, maintenance, and capacity via the CLI.",
+  "repository": {
+    "url": "https://github.com/Rouche01/fleetloom",
+    "source": "github"
+  },
+  "version": "0.2.5",
+  "packages": [
+    {
+      "registryType": "npm",
+      "identifier": "@fleetloom/mcp",
+      "version": "0.2.5",
+      "transport": {
+        "type": "stdio"
+      },
+      "environmentVariables": [
+        {
+          "name": "FLEETLOOM_BIN",
+          "description": "Path to (or name of) the Fleetloom CLI binary. Absolute path recommended for GUI MCP clients.",
+          "isRequired": false,
+          "format": "string",
+          "isSecret": false
+        },
+        {
+          "name": "FLEETLOOM_INVENTORY",
+          "description": "Path to servers.json inventory. Defaults to ~/.config/fleetloom/servers.json.",
+          "isRequired": false,
+          "format": "string",
+          "isSecret": false
+        }
+      ]
+    }
+  ]
+}
