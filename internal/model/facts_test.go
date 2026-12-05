@@ -120,3 +120,31 @@ func TestHighDiskUtilizationNeedsScarceFree(t *testing.T) {
 		t.Fatal("high used% with scarce free must be disk pressure")
 	}
 }
+
+func TestLoadWindowHelpers(t *testing.T) {
+	t.Parallel()
+
+	cases := []struct {
+		name          string
+		h             model.HostFacts
+		sustained     float64
+		window        string
+		placementLoad float64
+	}{
+		{"idle trough", model.HostFacts{CPUCores: 4, Load1: 0.8, Load5: 3.6}, 0.9, "load5", 0.9},
+		{"brief spike", model.HostFacts{CPUCores: 4, Load1: 3.6, Load5: 0.8}, 0.2, "load5", 0.9},
+		{"missing load5", model.HostFacts{CPUCores: 4, Load1: 2}, 0.5, "load1", 0.5},
+		{"zero cores", model.HostFacts{Load1: 0.3, Load5: 0.6}, 0.6, "load5", 0.6},
+	}
+	for _, tc := range cases {
+		if got := tc.h.SustainedLoadPerCore(); got != tc.sustained {
+			t.Errorf("%s: SustainedLoadPerCore = %v, want %v", tc.name, got, tc.sustained)
+		}
+		if got := tc.h.SustainedLoadWindow(); got != tc.window {
+			t.Errorf("%s: SustainedLoadWindow = %q, want %q", tc.name, got, tc.window)
+		}
+		if got := tc.h.PlacementLoadPerCore(); got != tc.placementLoad {
+			t.Errorf("%s: PlacementLoadPerCore = %v, want %v", tc.name, got, tc.placementLoad)
+		}
+	}
+}

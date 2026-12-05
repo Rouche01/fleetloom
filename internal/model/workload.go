@@ -131,6 +131,7 @@ type HostHeadroom struct {
 	DiskAboveMinGB     float64 `json:"diskAboveMinGb"`
 	MaxCpuLoadPerCore  float64 `json:"maxCpuLoadPerCore,omitempty"`
 	LoadPerCore        float64 `json:"loadPerCore,omitempty"`
+	Load5PerCore       float64 `json:"load5PerCore,omitempty"`
 	MaxDiskUsedPercent float64 `json:"maxDiskUsedPercent,omitempty"`
 }
 

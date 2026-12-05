@@ -150,7 +150,7 @@ Natural-language intent should be reduced to these fields first (for example by 
 	cmd.Flags().StringSliceVar(&antiAffinity, "anti-affinity", nil, "reject hosts already running this service (repeatable)")
 	cmd.Flags().Int64Var(&minRAMMB, "min-ram-mb", 0, "minimum available memory in MiB")
 	cmd.Flags().Float64Var(&minDiskGB, "min-disk-gb", 0, "minimum free disk in GiB")
-	cmd.Flags().Float64Var(&maxLoadPerCore, "max-load-per-core", 0, "maximum 1-minute load per CPU core")
+	cmd.Flags().Float64Var(&maxLoadPerCore, "max-load-per-core", 0, "maximum sustained load per CPU core (load5, fallback load1)")
 	cmd.Flags().IntVar(&minCPUCores, "min-cpu-cores", 0, "minimum host CPU cores")
 	cmd.Flags().IntSliceVar(&requiredPorts, "require-port", nil, "published/host port that must be free (repeatable)")
 	cmd.Flags().BoolVar(&needsGPU, "needs-gpu", false, "require a GPU-capable host")

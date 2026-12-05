@@ -202,11 +202,7 @@ func pressureScore(facts model.HostFacts, c inventory.ResourceConstraints) float
 		maxLoad = *c.MaxCpuLoadPerCore
 	}
 	if facts.CPUCores > 0 {
-		sustained := facts.Load5PerCore()
-		if facts.Load5 <= 0 {
-			sustained = facts.LoadPerCore()
-		}
-		if sustained > maxLoad {
+		if sustained := facts.SustainedLoadPerCore(); sustained > maxLoad {
 			score += (sustained - maxLoad) * 500
 		}
 	}

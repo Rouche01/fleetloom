@@ -21,7 +21,7 @@ var profileTags = []string{
 
 // HostHeadroom computes usable capacity above configured constraints.
 func HostHeadroom(facts model.HostFacts, c inventory.ResourceConstraints) model.HostHeadroom {
-	h := model.HostHeadroom{LoadPerCore: facts.LoadPerCore()}
+	h := model.HostHeadroom{LoadPerCore: facts.LoadPerCore(), Load5PerCore: facts.Load5PerCore()}
 	if c.MinMemoryFreeMb != nil {
 		h.MinMemoryFreeMB = int64(*c.MinMemoryFreeMb)
 	}
@@ -66,13 +66,8 @@ func UnderPressure(facts model.HostFacts, c inventory.ResourceConstraints) (bool
 		if c.MaxCpuLoadPerCore != nil && *c.MaxCpuLoadPerCore > 0 {
 			maxLoad = *c.MaxCpuLoadPerCore
 		}
-		// Prefer sustained 5m load so a brief Load1 spike is not hard pressure.
-		sustained := facts.Load5PerCore()
-		if facts.Load5 <= 0 {
-			sustained = facts.LoadPerCore()
-		}
-		if sustained >= maxLoad {
-			reasons = append(reasons, fmt.Sprintf("load5/core %.2f", sustained))
+		if sustained := facts.SustainedLoadPerCore(); sustained >= maxLoad {
+			reasons = append(reasons, fmt.Sprintf("%s/core %.2f", facts.SustainedLoadWindow(), sustained))
 		}
 	}
 	return len(reasons) > 0, reasons

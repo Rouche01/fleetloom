@@ -119,7 +119,7 @@ const workloadFields = {
     .number()
     .positive()
     .optional()
-    .describe("Maximum acceptable 1-minute load average per CPU core"),
+    .describe("Maximum acceptable sustained (5-minute, fallback 1-minute) load average per CPU core; hosts at or above it are rejected"),
   minCpuCores: z
     .number()
     .int()

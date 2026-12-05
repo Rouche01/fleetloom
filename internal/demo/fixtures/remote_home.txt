@@ -1,7 +1,7 @@
 __FLEETLOOM_HOSTNAME__
 home-box
 __FLEETLOOM_UPTIME__
- 09:01:00 up 1 day,  0:10,  2 users,  load average: 1.10, 0.90, 0.80
+ 09:01:00 up 1 day,  0:10,  2 users,  load average: 0.90, 4.40, 2.10
 __FLEETLOOM_UPTIME_SEC__
 86500.10 170000.00
 __FLEETLOOM_NPROC__

@@ -67,7 +67,7 @@
         "maxCpuLoadPerCore": {
           "type": "number",
           "exclusiveMinimum": 0,
-          "description": "Reject if load1 / cpuCores is above this ratio."
+          "description": "Reject if sustained load per core (load5 / cpuCores, falling back to load1) is at or above this ratio. Same threshold headroom and rebalance use for CPU pressure."
         },
         "maxDiskUsedPercent": {
           "type": "number",

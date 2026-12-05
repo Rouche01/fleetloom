@@ -193,8 +193,10 @@ func scoreOne(req model.WorkloadRequest, server inventory.ResolvedServer, facts 
 	if minDisk > 0 && facts.DiskFreeGB < minDisk {
 		reject(fmt.Sprintf("free disk %.1f GiB below required %.1f GiB", facts.DiskFreeGB, minDisk))
 	}
-	if maxLoad > 0 && facts.CPUCores > 0 && facts.LoadPerCore() > maxLoad {
-		reject(fmt.Sprintf("load per core %.2f above max %.2f", facts.LoadPerCore(), maxLoad))
+	if maxLoad > 0 && facts.CPUCores > 0 && facts.SustainedLoadPerCore() >= maxLoad {
+		reject(fmt.Sprintf("sustained %s/core %.2f at or above max %.2f (load1/core %.2f, load5/core %.2f)",
+			facts.SustainedLoadWindow(), facts.SustainedLoadPerCore(), maxLoad,
+			facts.LoadPerCore(), facts.Load5PerCore()))
 	}
 	if server.Constraints.MaxDiskUsedPercent != nil && facts.DiskUsedPercent > *server.Constraints.MaxDiskUsedPercent {
 		reject(fmt.Sprintf("disk used %.0f%% above max %.0f%%", facts.DiskUsedPercent, *server.Constraints.MaxDiskUsedPercent))
@@ -233,9 +235,9 @@ func scoreOne(req model.WorkloadRequest, server inventory.ResolvedServer, facts 
 	add("disk", diskDelta, fmt.Sprintf("%.1f GiB free", facts.DiskFreeGB))
 
 	if facts.CPUCores > 0 {
-		loadDelta := math.Max(0, 20-facts.LoadPerCore()*20)
+		loadDelta := math.Max(0, 20-facts.PlacementLoadPerCore()*20)
 		score += loadDelta
-		add("cpu", loadDelta, fmt.Sprintf("load/core %.2f", facts.LoadPerCore()))
+		add("cpu", loadDelta, fmt.Sprintf("load1/core %.2f, load5/core %.2f", facts.LoadPerCore(), facts.Load5PerCore()))
 	}
 
 	if _, ok := workloadTags["storage-heavy"]; ok {
@@ -253,7 +255,7 @@ func scoreOne(req model.WorkloadRequest, server inventory.ResolvedServer, facts 
 		score += d
 		add("tag-cpu", d, "cpu-heavy core bonus")
 		if facts.CPUCores > 0 {
-			d2 := math.Max(0, 15-facts.LoadPerCore()*15)
+			d2 := math.Max(0, 15-facts.PlacementLoadPerCore()*15)
 			score += d2
 			add("tag-cpu", d2, "cpu-heavy load bonus")
 		}
@@ -346,9 +348,9 @@ func scoreOne(req model.WorkloadRequest, server inventory.ResolvedServer, facts 
 	} else if facts.DiskFreeGB > 0 && facts.DiskFreeGB < 20 {
 		c.Cons = append(c.Cons, fmt.Sprintf("only %.1f GiB disk free", facts.DiskFreeGB))
 	}
-	if facts.CPUCores > 0 && facts.LoadPerCore() < 0.4 {
+	if facts.CPUCores > 0 && facts.PlacementLoadPerCore() < 0.4 {
 		c.Pros = append(c.Pros, "CPU load is comfortable")
-	} else if facts.CPUCores > 0 && facts.LoadPerCore() > 0.75 {
+	} else if facts.CPUCores > 0 && facts.PlacementLoadPerCore() > 0.75 {
 		c.Cons = append(c.Cons, "CPU load is elevated")
 	}
 

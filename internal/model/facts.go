@@ -1,6 +1,9 @@
 package model
 
-import "time"
+import (
+	"math"
+	"time"
+)
 
 // ContainerFacts is normalized Docker container state from a single poll.
 type ContainerFacts struct {
@@ -190,6 +193,29 @@ func (h HostFacts) Load5PerCore() float64 {
 		return h.Load5
 	}
 	return h.Load5 / float64(h.CPUCores)
+}
+
+// SustainedLoadPerCore prefers 5-minute load per core so a brief Load1 spike
+// is not treated as pressure. Falls back to Load1 when Load5 is missing.
+func (h HostFacts) SustainedLoadPerCore() float64 {
+	if h.Load5 > 0 {
+		return h.Load5PerCore()
+	}
+	return h.LoadPerCore()
+}
+
+// SustainedLoadWindow names the window SustainedLoadPerCore used: "load5" or "load1".
+func (h HostFacts) SustainedLoadWindow() string {
+	if h.Load5 > 0 {
+		return "load5"
+	}
+	return "load1"
+}
+
+// PlacementLoadPerCore is the larger of 1- and 5-minute load per core, so
+// placement ranking is not fooled by a quiet minute or a brief spike.
+func (h HostFacts) PlacementLoadPerCore() float64 {
+	return math.Max(h.LoadPerCore(), h.Load5PerCore())
 }
 
 // HighDiskUtilization is true when used% is high and free space is also scarce.

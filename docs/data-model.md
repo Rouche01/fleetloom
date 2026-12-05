@@ -125,7 +125,7 @@ Stable IDs used by `fleetloom … --teach` and MCP `teach: true`. `TeachNote.top
 
 | Slug | Trigger / topic |
 | --- | --- |
-| `load-per-core` | `load1` (and sustained load) relative to CPU cores |
+| `load-per-core` | `load1` and `load5` relative to CPU cores (place rejects on sustained load5, ranks on the higher of the two) |
 | `memory-available` | MemAvailable vs “used” (page cache vs truly free) |
 | `swap-pressure` | When swap occupancy is informational vs real pressure (PSI) |
 | `storage-mount` | Why bulk data belongs on a dedicated mount vs `/` |

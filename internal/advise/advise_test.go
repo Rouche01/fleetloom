@@ -1,6 +1,7 @@
 package advise_test
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/Rouche01/fleetloom/internal/advise"
@@ -103,6 +104,23 @@ func TestUnderPressureIgnoresBriefLoad1Spike(t *testing.T) {
 	ok, reasons := advise.UnderPressure(facts, inventory.ResourceConstraints{})
 	if ok {
 		t.Fatalf("Load1 spike with calm Load5 must not be under pressure; reasons=%v", reasons)
+	}
+}
+
+func TestUnderPressureLabelsLoad1Fallback(t *testing.T) {
+	t.Parallel()
+
+	facts := model.HostFacts{
+		Reachable:       true,
+		CPUCores:        4,
+		Load1:           4.0,
+		MemoryAvailMB:   8000,
+		DiskFreeGB:      100,
+		DiskUsedPercent: 40,
+	}
+	ok, reasons := advise.UnderPressure(facts, inventory.ResourceConstraints{})
+	if !ok || !slices.Contains(reasons, "load1/core 1.00") {
+		t.Fatalf("missing load5 should fall back to load1 and say so; reasons=%v", reasons)
 	}
 }
 

@@ -21,14 +21,8 @@ func hostPressureSignals(h model.HostFacts) (underPressure bool, swapOccupied bo
 	if h.HighDiskUtilization(0) {
 		underPressure = true
 	}
-	if h.CPUCores > 0 {
-		sustained := h.Load5PerCore()
-		if h.Load5 <= 0 {
-			sustained = h.LoadPerCore()
-		}
-		if sustained >= 0.85 {
-			underPressure = true
-		}
+	if h.CPUCores > 0 && h.SustainedLoadPerCore() >= 0.85 {
+		underPressure = true
 	}
 	return underPressure, swapOccupied
 }

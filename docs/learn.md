@@ -14,7 +14,7 @@ fleetloom status --demo --teach
 
 ```text
 Home server and Public VPS are healthy; nextcloud is the heaviest running service (8.4% CPU); no host is under immediate pressure.
-  - Home server (ok): memAvail=23841MiB diskFree=160.2GiB load1=1.10 cores=8 containers=3
+  - Home server (ok): memAvail=23841MiB diskFree=160.2GiB load1=0.90 cores=8 containers=3
   - Public VPS (ok): memAvail=6474MiB diskFree=45.0GiB load1=0.42 cores=4 containers=3
 Teach:
   - [proxy-ports] Public VPS proxy/ports in use on common HTTP ports

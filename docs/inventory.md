@@ -129,7 +129,7 @@ These are used by the placement engine as **hard rejects** when live facts miss 
 | --- | --- |
 | `minDiskFreeGb` | Reject if free disk on `/` is below this many GiB. |
 | `minMemoryFreeMb` | Reject if available memory is below this many MiB. |
-| `maxCpuLoadPerCore` | Reject if `load1 / cpuCores` is above this ratio. |
+| `maxCpuLoadPerCore` | Reject if sustained load per core (`load5 / cpuCores`, falling back to `load1` when load5 is missing) is at or above this ratio. Same threshold `headroom` and `rebalance` use for CPU pressure. |
 | `maxDiskUsedPercent` | Reject if disk used percent is above this. |
 
 Workload `place` flags (for example `--min-ram-mb`) are combined with these: the **stricter** of request vs host constraints wins.
@@ -236,7 +236,7 @@ Need a tag that isn't listed (for example `arm64`)? Add it under `defaults.custo
 - **`expectedServices`**: your declared intent (“this box runs Nextcloud”). Helps scoring even if naming differs slightly.
 - **Live Docker facts**: collected each poll (`docker ps` / `docker stats`). Drive status summaries and current CPU/mem pressure.
 - **Memory pressure vs swap**: “under pressure” uses MemAvailable floors and recent `/proc/pressure/memory` PSI (`some`/`full` **avg10** with floors). Swap occupancy alone (cold pages left after reclaim) is informational only.
-- **Disk / load hardening**: high disk used% only counts with scarce free GiB; CPU pressure prefers sustained **load5**/core so brief load1 spikes do not flag the host.
+- **Disk / load hardening**: high disk used% only counts with scarce free GiB; CPU pressure prefers sustained **load5**/core so brief load1 spikes do not flag the host. Placement rejects on the same sustained value, but ranks on the higher of load1 and load5 per core, so a quiet minute on a busy host or a short spike both lower its score without flipping eligibility.
 - **Maintenance vs capacity**: use `fleetloom maintenance` / `fleet_maintenance` for reboot packages, kernel drift, failed units, and needrestart hints. Keep `status`/`headroom` for live fitness — do not treat stale swap as reboot-required.
 
 ## Degraded collection & `collectionIssues`

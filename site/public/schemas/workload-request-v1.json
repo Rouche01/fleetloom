@@ -57,7 +57,7 @@
     "maxLoadPerCore": {
       "type": "number",
       "exclusiveMinimum": 0,
-      "description": "Maximum acceptable 1-minute load average per CPU core. Omit or 0 means unset in Go."
+      "description": "Maximum acceptable sustained load average per CPU core (5-minute, falling back to 1-minute). Hosts at or above it are rejected; ranking also penalizes the higher of load1 and load5. Omit or 0 means unset in Go."
     },
     "minCpuCores": {
       "type": "integer",
