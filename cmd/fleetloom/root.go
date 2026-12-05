@@ -70,6 +70,7 @@ Feedback: https://github.com/Rouche01/fleetloom/discussions/1`,
 	root.AddCommand(newAdviseDeployCmd())
 	root.AddCommand(newDoctorCmd())
 	root.AddCommand(newMaintenanceCmd())
+	root.AddCommand(newDiagnoseCmd())
 	root.AddCommand(newPlaceCmd())
 	root.AddCommand(newListServersCmd())
 	root.AddCommand(newDiscoverCmd())

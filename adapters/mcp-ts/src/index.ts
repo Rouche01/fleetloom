@@ -185,6 +185,19 @@ function errorResult(err: unknown) {
   };
 }
 
+/** Map old-CLI "unknown command diagnose" into an actionable upgrade message. */
+function diagnoseHostError(err: unknown) {
+  const message = err instanceof Error ? err.message : String(err);
+  if (/unknown command ["']diagnose["']/i.test(message)) {
+    return errorResult(
+      new Error(
+        "diagnose_host requires fleetloom CLI ≥ v0.3.0 (brew upgrade --cask fleetloom)",
+      ),
+    );
+  }
+  return errorResult(err);
+}
+
 function resolveInventory(
   configInventory: string | undefined,
   toolInventory: string | undefined,
@@ -239,7 +252,7 @@ async function main() {
     version: packageVersion(),
     title: "Fleetloom",
     description:
-      "Plain-English fleet awareness for SSH-reachable hosts — status, placement, maintenance, and capacity advice.",
+      "Plain-English fleet awareness for SSH-reachable hosts — status, placement, maintenance, diagnose, and capacity advice.",
     websiteUrl: "https://fleetloom.theemate.com",
     ...(icons.length > 0 ? { icons } : {}),
   });
@@ -370,6 +383,47 @@ async function main() {
         return textResult(payload);
       } catch (err) {
         return errorResult(err);
+      }
+    },
+  );
+
+  server.registerTool(
+    "diagnose_host",
+    {
+      ...toolIconSpread(icons),
+      description:
+        "On-demand log insights for one inventory host: pulls a capped journal/kernel/docker window over SSH, matches deterministic signatures (OOM, disk-full, restart-loop, TLS, auth failures, …), and returns redacted findings with counts/times/hints — never raw logs. Use when the user asks why a host looks broken. Prefer fleet_status / explain_host for live capacity, fleet_maintenance for reboot/kernel/units, and diagnose_review prompt to narrate findings. Empty findings mean no signature matched (not “healthy”); truncated pulls mark counts as lower bounds. Read-only — does not store logs or change the host. Requires fleetloom CLI ≥ v0.3.0.",
+      annotations: readOnlyAnnotations,
+      inputSchema: {
+        serverId: z
+          .string()
+          .min(1)
+          .describe(
+            "Inventory server id to diagnose (from list_servers / servers.json).",
+          ),
+        since: z
+          .string()
+          .optional()
+          .describe(
+            "How far back to pull logs (Go duration, e.g. 6h, 30m). Default 6h; capped at 72h.",
+          ),
+        inventory: inventoryPath,
+      },
+    },
+    async ({ serverId, since, inventory }) => {
+      try {
+        const cfg = {
+          ...config,
+          inventory: resolveInventory(config.inventory, inventory),
+        };
+        const args = ["diagnose", serverId.trim()];
+        if (since?.trim()) {
+          args.push("--since", since.trim());
+        }
+        const payload = await runFleetloom(cfg, args);
+        return textResult(payload);
+      } catch (err) {
+        return diagnoseHostError(err);
       }
     },
   );
@@ -829,6 +883,40 @@ Summarize:
 2) failed systemd units
 3) optional needrestart service restarts
 Do not reboot or restart anything. Do not treat swap occupancy or capacity pressure as maintenance.`,
+          },
+        },
+      ],
+    }),
+  );
+
+  server.registerPrompt(
+    "diagnose_review",
+    {
+      description:
+        "Explain why one host looks broken using diagnose_host findings (redacted signatures only) — not a raw log dump.",
+      argsSchema: {
+        serverId: z
+          .string()
+          .min(1)
+          .describe("Inventory server id to diagnose"),
+        since: z
+          .string()
+          .optional()
+          .describe("Optional log window (e.g. 6h, 30m); default 6h"),
+      },
+    },
+    ({ serverId, since }) => ({
+      messages: [
+        {
+          role: "user",
+          content: {
+            type: "text",
+            text: `Call diagnose_host with serverId=${serverId.trim()}${since?.trim() ? ` and since=${since.trim()}` : ""}.
+Treat the returned findings (id, severity, title, count, first/last seen, hint, redacted samples) as the only log evidence.
+Explain in plain language: timeline, likely cause, and concrete next checks (advisory only — no restarts, no invented SSH/journalctl/docker logs commands).
+Never invent log lines, ask for raw logs, or disable redaction.
+If findings are empty or thin: say the signature catalog may not have matched; fall back to explain_host, fleet_status, and/or fleet_maintenance for capacity/maintenance context — do not invent a diagnosis.
+If the tool errors because the CLI is too old, surface the minimum-version message and stop.`,
           },
         },
       ],

@@ -9,11 +9,12 @@ import (
 
 	"github.com/Rouche01/fleetloom/internal/app"
 	"github.com/Rouche01/fleetloom/internal/collect"
+	"github.com/Rouche01/fleetloom/internal/diagnose"
 	"github.com/Rouche01/fleetloom/internal/inventory"
 	"github.com/Rouche01/fleetloom/internal/model"
 )
 
-//go:embed fixtures/demo-inventory.json fixtures/remote_vps1.txt fixtures/remote_home.txt
+//go:embed fixtures/demo-inventory.json fixtures/remote_vps1.txt fixtures/remote_home.txt fixtures/remote_diagnose_vps1.txt
 var fixtures embed.FS
 
 const (
@@ -57,6 +58,10 @@ func NewApp() (*app.App, error) {
 	if err != nil {
 		return nil, fmt.Errorf("demo fixture home-box: %w", err)
 	}
+	diagVPS, err := fixtures.ReadFile("fixtures/remote_diagnose_vps1.txt")
+	if err != nil {
+		return nil, fmt.Errorf("demo diagnose fixture vps-1: %w", err)
+	}
 
 	return &app.App{
 		Inventory: inv,
@@ -67,6 +72,11 @@ func NewApp() (*app.App, error) {
 			}},
 			Cache: collect.NewCache(0),
 			Now:   func() time.Time { return time.Date(2026, 12, 3, 12, 0, 0, 0, time.UTC) },
+		},
+		DiagnosePuller: &diagnose.Puller{
+			Runner: &fixtureRunner{out: map[string]string{
+				"vps-1": string(diagVPS),
+			}},
 		},
 	}, nil
 }
