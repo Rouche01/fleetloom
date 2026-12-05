@@ -8,6 +8,7 @@ import (
 
 	"github.com/Rouche01/fleetloom/internal/analyze"
 	"github.com/Rouche01/fleetloom/internal/collect"
+	"github.com/Rouche01/fleetloom/internal/diagnose"
 	"github.com/Rouche01/fleetloom/internal/inventory"
 	"github.com/Rouche01/fleetloom/internal/model"
 	"github.com/Rouche01/fleetloom/internal/place"
@@ -21,6 +22,8 @@ type App struct {
 	// (e.g. bundled demo mode).
 	Inventory *inventory.Inventory
 	Collector *collect.Collector
+	// DiagnosePuller, when non-nil, is used by Diagnose (tests / demo fixtures).
+	DiagnosePuller *diagnose.Puller
 }
 
 // New creates an App with the default SSH collector (30s disk-backed cache).
