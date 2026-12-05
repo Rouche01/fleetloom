@@ -25,6 +25,25 @@ Each capacity poll is typically **one SSH session** that runs a fail-soft shell 
 
 Source of truth for the exact remote script: [`internal/collect/script.go`](../internal/collect/script.go).
 
+## Diagnose (on-demand logs)
+
+`fleetloom diagnose` / MCP `diagnose_host` opens a **second**, separate SSH session only when you ask. It does not run on every `status` poll.
+
+| Area | Remote commands (approx.) |
+| --- | --- |
+| Journal | `journalctl --no-pager -q -o short-iso -p warning --since …` (size-capped) |
+| SSH auth | `journalctl … -u ssh -u sshd -p info` → **counts per hour only** (no password/username samples) |
+| Kernel | `journalctl -k` or `dmesg -T --level=err,warn` fallback (size-capped) |
+| Docker | For unhealthy containers only: `docker inspect` (`RestartCount`) + `docker logs --since … --timestamps` (size-capped) |
+
+Caps (order of magnitude): journal ~1 MiB, kernel ~256 KiB, ~64 KiB per container; Go also caps total stdout (~3 MiB). Window default **6h**, max **72h**.
+
+**Redaction** is always on before CLI JSON or MCP output leaves Go: tokens, `password=`/`secret=`/API keys, `Authorization`/`Cookie` headers, URL/DSN credentials, JWTs, AWS keys, PEM private keys, emails, IPs, and sshd usernames. The model sees **findings** (titles, counts, hints, redacted samples) — not raw logs.
+
+**Never stored:** diagnose log pulls are not written under `~/.cache/fleetloom` (that cache is for capacity snapshots only).
+
+Source of truth: [`internal/diagnose/script.go`](../internal/diagnose/script.go). User guide: [diagnose](diagnose.md).
+
 ## What never happens over SSH
 
 - No `apt`/`dnf`/`brew` installs
@@ -41,7 +60,7 @@ Source of truth for the exact remote script: [`internal/collect/script.go`](../i
 
 ## What the LLM can and can't see
 
-When you use the [MCP adapter](mcp.md), your AI client sees the tool results Fleetloom returns: host IDs, tags, capacity numbers, container and service names. SSH key paths and credentials are never included. The model only fills in a placement request; the CLI decides the host. See [how LLMs fit](how-it-works.md#where-llms-fit).
+When you use the [MCP adapter](mcp.md), your AI client sees the tool results Fleetloom returns: host IDs, tags, capacity numbers, container and service names, and (for `diagnose_host`) **redacted** log findings. SSH key paths, credentials, and raw log streams are never included. The model only fills in a placement request or narrates diagnose findings; the CLI decides hosts and signatures. See [how LLMs fit](how-it-works.md#where-llms-fit).
 
 If container or host names are sensitive, review which MCP client and model you connect, as you would for any tool that returns infrastructure details.
 
@@ -61,4 +80,4 @@ Host keys: Fleetloom connects with `StrictHostKeyChecking=accept-new`, so the fi
 2. Use `fleetloom doctor` to see reachability and tooling gaps before relying on placement.
 3. Treat CLI/MCP output as advice — review before you change a host.
 
-See also: [inventory](inventory.md), [install](install.md), [MCP](mcp.md).
+See also: [diagnose](diagnose.md), [inventory](inventory.md), [install](install.md), [MCP](mcp.md).

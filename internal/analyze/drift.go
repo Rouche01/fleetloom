@@ -45,7 +45,7 @@ func detectHostDrift(h model.HostFacts) []model.DriftFinding {
 	}
 
 	for _, c := range h.Containers {
-		if unhealthy, detail := containerUnhealthy(c); unhealthy {
+		if unhealthy, detail := ContainerUnhealthy(c); unhealthy {
 			out = append(out, model.DriftFinding{
 				ServerID: h.ServerID,
 				HostName: hostName,
@@ -113,7 +113,9 @@ func matchesExpected(expected string, c model.ContainerFacts) bool {
 	return false
 }
 
-func containerUnhealthy(c model.ContainerFacts) (bool, string) {
+// ContainerUnhealthy reports whether a container looks unhealthy for drift and diagnose.
+// Matches restarting, exited/dead, and healthcheck-unhealthy containers.
+func ContainerUnhealthy(c model.ContainerFacts) (bool, string) {
 	state := strings.ToLower(strings.TrimSpace(c.State))
 	status := strings.ToLower(strings.TrimSpace(c.Status))
 	switch state {

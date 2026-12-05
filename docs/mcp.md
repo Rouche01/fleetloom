@@ -189,6 +189,7 @@ Tools marked with an optional `teach` flag can add plain-English concept notes; 
 | `list_servers` | `fleetloom list-servers --json` | Configured hosts (optional `--live`) |
 | `fleet_doctor` | `fleetloom doctor --json` | Inventory/SSH/tools/Docker diagnostics (incl. ps/stats format probes) |
 | `fleet_maintenance` | `fleetloom maintenance --json` | Pending reboot/kernel/failed units/needrestart (read-only) |
+| `diagnose_host` | `fleetloom diagnose <id> --json` | On-demand redacted log findings for one host (CLI ≥ v0.3.0); see [diagnose](diagnose.md) |
 | `fleet_headroom` | `fleetloom headroom --json` | Usable capacity above constraints + next-server sizing |
 | `suggest_rebalance` | `fleetloom rebalance --json` | One advisory move to relieve pressure |
 | `place_service` | `fleetloom place --request-file … --json` | Placement from structured infra requirements; optional `teach` |
@@ -214,6 +215,7 @@ Use these so the host model translates chat intent into Fleetloom tool calls **w
 | --- | --- |
 | `fleet_health_review` | “How’s my fleet?” / pressure & drift review |
 | `fleet_maintenance_review` | “What maintenance is pending?” / reboot & units |
+| `diagnose_review` | “Why is this host broken?” → call `diagnose_host`, explain findings only (no raw logs) |
 | `placement_check` | “Where should I deploy X?” → `place_service` |
 | `capacity_planning` | Headroom / compare hosts for planning |
 | (follow-up) | After placement: `advise_deploy` for proxy/stack/memory checklist |
@@ -225,6 +227,7 @@ When `fleet_status` marks a host **degraded**, read `snapshot.hosts[].collection
 Ask your MCP client things like:
 
 - “What maintenance is pending on my fleet?” / “Does my-server need a reboot?”
+- “Why did vps-1 look broken overnight?” / “Check logs on home-box for OOM or restart loops.”
 - “Where should I put a stateful Postgres that needs 2 GiB RAM and shouldn’t sit next to Nextcloud?”
 - “Place this Compose stack (`./docker-compose.yml`) on the fleet.”
 - “Use the `jellyfin` preset and forbid `internal-only` hosts.”

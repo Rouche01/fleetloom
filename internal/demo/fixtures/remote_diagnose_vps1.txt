@@ -1,0 +1,20 @@
+__FL_JOURNAL__
+2026-12-05T02:03:11+0000 vps-1 kernel: Out of memory: Killed process 1842 (postgres) total-vm:2048000kB
+2026-12-05T02:03:12+0000 vps-1 systemd[1]: postgres.service: Failed with result 'oom-kill'.
+2026-12-05T02:10:44+0000 vps-1 dockerd[900]: error creating overlay mount: No space left on device
+2026-12-05T02:11:02+0000 vps-1 caddy[1200]: tls: failed to verify certificate: x509: certificate has expired
+2026-12-05T02:12:00+0000 vps-1 app[1300]: dial tcp 127.0.0.1:5432: connection refused
+__FL_SSHD__
+      7 2026-12-05T01
+      4 2026-12-05T02
+__FL_KERNEL__
+2026-12-05T02:03:11+0000 vps-1 kernel: Out of memory: Killed process 1842 (postgres) total-vm:2048000kB
+__FL_DOCKER__ postgres
+restartCount=9
+2026-12-05T02:04:01.000000000Z database system is ready to accept connections
+2026-12-05T02:05:01.000000000Z database system is ready to accept connections
+2026-12-05T02:06:01.000000000Z database system is ready to accept connections
+2026-12-05T02:07:01.000000000Z database system is ready to accept connections
+2026-12-05T02:08:01.000000000Z database system is ready to accept connections
+2026-12-05T02:09:01.000000000Z FATAL: could not write lock file: No space left on device
+__FL_END__

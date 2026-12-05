@@ -45,7 +45,7 @@ func TestHostFindCompare(t *testing.T) {
 		InventoryPath: invPath,
 		Collector: &collect.Collector{
 			Runner: &mapRunner{out: map[string]string{
-				"vps-1":        string(okRaw),
+				"vps-1":    string(okRaw),
 				"home-box": string(okRaw),
 			}},
 			Cache: collect.NewCache(0),

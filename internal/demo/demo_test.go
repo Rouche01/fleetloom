@@ -52,4 +52,15 @@ func TestNewAppStatusPlaceHeadroomOffline(t *testing.T) {
 	if len(report.Hosts) != 2 {
 		t.Fatalf("headroom hosts = %d, want 2", len(report.Hosts))
 	}
+
+	diag, err := a.Diagnose(context.Background(), "vps-1", 0)
+	if err != nil {
+		t.Fatalf("Diagnose: %v", err)
+	}
+	if diag.Summary == "" {
+		t.Fatal("empty diagnose summary")
+	}
+	if len(diag.Findings) == 0 {
+		t.Fatal("expected demo diagnose findings")
+	}
 }

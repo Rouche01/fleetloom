@@ -51,7 +51,7 @@ func TestAppStatusAndPlace(t *testing.T) {
 		InventoryPath: invPath,
 		Collector: &collect.Collector{
 			Runner: &scriptRunner{out: map[string]string{
-				"vps-1":  string(okRaw),
+				"vps-1":   string(okRaw),
 				"lab-cpu": string(noDockerRaw),
 			}},
 			Cache: collect.NewCache(0),
