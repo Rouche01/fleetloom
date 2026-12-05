@@ -379,7 +379,7 @@ async function main() {
     {
       ...toolIconSpread(icons),
       description:
-        "Recommend where to deploy a workload on the fleet. Infer structured infra requirements (or pass composePath/preset). Fleetloom scores live host facts and returns a ranked recommendation with optional scoreBreakdown; do not invent the host yourself. Follow with advise_deploy for a host-grounded deploy brief. Optional teach=true adds teachNotes for request/placement signals. Read-only scoring — does not deploy or move containers.",
+        "Recommend where to deploy a single workload on the fleet. Infer structured infra requirements (or pass composePath/preset). Fleetloom scores live host facts and returns a ranked recommendation with optional scoreBreakdown; do not invent the host yourself. Use place_workloads instead when placing multiple workloads in one plan; follow with advise_deploy for a host-grounded deploy brief; use suggest_rebalance only when relieving an already-stressed host. If no host fits, the JSON says so (needsNewServer / empty recommendation) — do not invent a host. Optional teach=true adds teachNotes for request/placement signals. Read-only scoring — does not deploy or move containers.",
       annotations: readOnlyAnnotations,
       inputSchema: {
         ...workloadFields,
