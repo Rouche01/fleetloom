@@ -7,9 +7,10 @@ It polls your hosts (read-only), compares what it sees to what you declared, and
 ## Try it in 30 seconds (no servers needed)
 
 ```bash
-fleetloom status --demo      # sample 2-host fleet, no SSH
-fleetloom place --demo       # recommends a host for a sample workload
-fleetloom headroom --demo    # capacity above your floors
+fleetloom status --demo           # sample 2-host fleet, no SSH
+fleetloom place --demo            # recommends a host for a sample workload
+fleetloom headroom --demo         # capacity above your floors
+fleetloom diagnose vps-1 --demo   # redacted log findings for the sample VPS
 ```
 
 Install first if you haven’t: [install](install.md).
@@ -113,6 +114,7 @@ Polling every host for every question would be slow and noisy, so Fleetloom reus
 | Capacity above floors | `fleetloom headroom` | Per host and per tag; next-server sizing when tight |
 | Relieve a stressed host | `fleetloom rebalance` | One advisory move; never executes it |
 | Pending reboots / kernel / failed units | `fleetloom maintenance` | Read-only (`--server <id>`) |
+| Why does this host look broken? | `fleetloom diagnose <id>` | On-demand redacted log findings ([diagnose](diagnose.md)) |
 | Show inventory as JSON | `fleetloom inventory` | Secrets paths stripped |
 | Draft inventory from Tailscale | `fleetloom discover` | Review before using |
 | Explain concepts in output | add `--teach` | On status/place/host/advise-deploy; see [learn](learn.md) |
@@ -162,7 +164,7 @@ Why it's built this way:
 - **Read-only.** Tools only observe and advise. Nothing deploys, moves, or restarts, even if the model asks.
 - **Fleetloom never calls a model itself.** The adapter runs on your machine; your assistant sees the tool results, as with any MCP tool.
 
-The MCP adapter exposes the CLI as tools (`fleet_status`, `place_service`, `place_workloads`, `advise_deploy`, `fleet_headroom`, `fleet_doctor`, `fleet_maintenance`, `suggest_rebalance`, `explain_host`, `find_service`, `compare_hosts`, `list_servers`), an inventory resource, and starter prompts. Setup and the full tool list: [MCP](mcp.md).
+The MCP adapter exposes the CLI as tools (`fleet_status`, `place_service`, `place_workloads`, `advise_deploy`, `fleet_headroom`, `fleet_doctor`, `fleet_maintenance`, `diagnose_host`, `suggest_rebalance`, `explain_host`, `find_service`, `compare_hosts`, `list_servers`), an inventory resource, and starter prompts (including `diagnose_review`). Setup and the full tool list: [MCP](mcp.md).
 
 ## What Fleetloom won’t do
 

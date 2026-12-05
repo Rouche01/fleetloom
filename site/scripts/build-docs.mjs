@@ -55,6 +55,12 @@ const DOC_ORDER = [
     blurb: "What Fleetloom runs over SSH — read-only probes only.",
   },
   {
+    slug: "diagnose",
+    file: "diagnose.md",
+    title: "Diagnose",
+    blurb: "On-demand redacted log findings for one host — OOM, disk, restart loops, and more.",
+  },
+  {
     slug: "data-model",
     file: "data-model.md",
     title: "Data model",

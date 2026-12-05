@@ -50,6 +50,7 @@ place / analyze / advise ──► summaries + JSON
 | Collection issue | `collection-issue` | `model.CollectionIssue` | Structured poll/parse gap (`code`, severity, impact, hint). |
 | Headroom | `headroom` | `model.HostHeadroom` / `HeadroomReport` | Usable capacity above configured constraints; may include next-server advice. |
 | Maintenance | `maintenance` | `model.MaintenanceReport` | Read-only reboot/kernel/failed-unit / restart suggestions. |
+| Diagnose | `diagnose` | `model.DiagnoseReport` | On-demand redacted log findings for one host (signatures + context). |
 | Deployment brief | `deployment-brief` | `model.DeploymentBrief` | Host-grounded deploy advice (topology, networking, checklist) after placement. |
 | Doctor check | `doctor-check` | `model.DoctorCheck` | Structured diagnostic with remediation hint (inventory/SSH/tools/Docker). |
 
