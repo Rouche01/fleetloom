@@ -94,10 +94,41 @@ When cutting a registry publish (not the same as `mcp-v*`):
 - [ ] `mcp-publisher login github` → `mcp-publisher validate` → `mcp-publisher publish`
 - [ ] Verify: `curl -s 'https://registry.modelcontextprotocol.io/v0.1/servers?search=fleetloom'`
 
-## Glama (optional)
+## Glama (directory listing; not a git tag)
 
-- [ ] Root [`glama.json`](../glama.json) lists maintainers
-- [ ] After approval email: configure Dockerfile / admin build so stdio `initialize` + `tools/list` pass (CLI binary + MCP adapter in the image)
+Glama releases are **not** GitHub/`mcp-v*` tags. They are container builds on Glama used for safety checks and search ranking. Version numbers can match the npm MCP version for humans, but they do not publish npm or Homebrew.
+
+Admin: `https://glama.ai/mcp/servers/Rouche01/fleetloom/admin`
+
+### First-time / after approval
+
+- [ ] Root [`glama.json`](../glama.json) lists GitHub usernames under `maintainers`
+- [ ] Claim via Admin → Score (org repos need `glama.json` + sync)
+- [ ] Admin → Dockerfile: set build steps + CMD (preview on the right is read-only)
+- [ ] Leave placeholder parameters empty unless startup needs secrets
+- [ ] Clear optional diagnostic paths; leave pinned SHA empty to track `main` HEAD
+- [ ] **Build** until status is `success`, then **Create & Publish Release**
+
+Suggested build steps (JSON array):
+
+```json
+[
+  "curl -fsSL https://go.dev/dl/go1.27.4.linux-amd64.tar.gz -o /tmp/go.tgz && tar -C /usr/local -xzf /tmp/go.tgz && rm /tmp/go.tgz",
+  "PATH=/usr/local/go/bin:$PATH CGO_ENABLED=0 go build -o /usr/local/bin/fleetloom ./cmd/fleetloom",
+  "cd adapters/mcp-ts && npm ci && npm run build"
+]
+```
+
+CMD arguments: `["node", "adapters/mcp-ts/dist/index.js"]`  
+(Glama wraps with `mcp-proxy --`.)
+
+Bump the Go tarball URL when [`go.mod`](../go.mod)’s `go` line moves.
+
+### After each meaningful MCP/CLI change on `main`
+
+- [ ] Admin → Dockerfile: **(sync)** if the head commit looks stale
+- [ ] **Build**, then publish a new Glama release (bump their semver; short changelog optional)
+- [ ] Check Admin → Score / Discovery / **TDQS** after scans finish (tool description and `annotations` changes need a new Glama release to re-score)
 
 ---
 

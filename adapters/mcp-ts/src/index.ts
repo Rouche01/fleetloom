@@ -63,6 +63,22 @@ const TAGS = [
   "gpu",
 ] as const;
 
+/** Shared optional inventory path — every tool that accepts it must describe it for TDQS. */
+const inventoryPath = z
+  .string()
+  .optional()
+  .describe(
+    "Optional path to servers.json (absolute or ~/…). Overrides FLEETLOOM_INVENTORY for this call. When omitted, uses FLEETLOOM_INVENTORY or the Go CLI default (~/.config/fleetloom/servers.json).",
+  );
+
+/** All Fleetloom tools are advisory/read-only over SSH; they never mutate hosts. */
+const readOnlyAnnotations = {
+  readOnlyHint: true,
+  destructiveHint: false,
+  idempotentHint: true,
+  openWorldHint: true,
+} as const;
+
 // WorkloadRequest fields — keep 1:1 with schemas/workload-request-v1.json.
 // composePath / explain / advise / serverId are tool-only PlaceOptions, not WorkloadRequest.
 const workloadFields = {
@@ -233,14 +249,10 @@ async function main() {
     {
       ...toolIconSpread(icons),
       description:
-        "Poll the Tailscale/SSH fleet and return a plain-English health summary plus structured host facts. Degraded hosts include collectionIssues (code, severity, impact, hint)—use those hints when collection is partial. Use when the user asks how the fleet looks, which hosts are under pressure, or for live capacity. Optional teach=true adds trigger-driven teachNotes (ontology concept slugs).",
+        "Poll the Tailscale/SSH fleet and return a plain-English health summary plus structured host facts. Degraded hosts include collectionIssues (code, severity, impact, hint)—use those hints when collection is partial. Use when the user asks how the fleet looks, which hosts are under pressure, or for live capacity. Prefer fleet_headroom for spare capacity above floors, fleet_maintenance for reboot/kernel/failed units. Optional teach=true adds trigger-driven teachNotes (ontology concept slugs). Read-only — does not change hosts.",
+      annotations: readOnlyAnnotations,
       inputSchema: {
-        inventory: z
-          .string()
-          .optional()
-          .describe(
-            "Optional path to servers.json. Defaults to FLEETLOOM_INVENTORY or the Go CLI default (~/.config/fleetloom/servers.json).",
-          ),
+        inventory: inventoryPath,
         teach: z
           .boolean()
           .optional()
@@ -272,18 +284,16 @@ async function main() {
     {
       ...toolIconSpread(icons),
       description:
-        "List configured Fleetloom servers, tags, and optional live capacity. Use to see known hosts before placement.",
+        "List configured Fleetloom inventory hosts: ids, tags, and optional live memory/disk/reachability. Use to discover valid serverId values before place_service, explain_host, or compare_hosts. With live=false (default), returns inventory only without SSH. Read-only.",
+      annotations: readOnlyAnnotations,
       inputSchema: {
         live: z
           .boolean()
           .optional()
-          .describe("If true, poll hosts and include memory/disk reachability."),
-        inventory: z
-          .string()
-          .optional()
           .describe(
-            "Optional path to servers.json. Defaults to FLEETLOOM_INVENTORY or the Go CLI default (~/.config/fleetloom/servers.json).",
+            "If true, SSH-poll each host and attach live memory/disk/reachability. If false or omitted, return inventory config only (faster, no SSH).",
           ),
+        inventory: inventoryPath,
       },
     },
     async ({ live, inventory }) => {
@@ -309,14 +319,10 @@ async function main() {
     {
       ...toolIconSpread(icons),
       description:
-        "Diagnose Fleetloom setup: validate inventory schema, probe SSH reachability/latency per host, required remote tools (free/df/nproc), and Docker daemon access. Use when status/placement fails or a host looks misconfigured.",
+        "Diagnose Fleetloom setup: validate inventory schema, probe SSH reachability/latency per host, required remote tools (free/df/nproc), and Docker daemon access. Use when status/placement fails or a host looks misconfigured. Read-only probes — does not install packages or change hosts.",
+      annotations: readOnlyAnnotations,
       inputSchema: {
-        inventory: z
-          .string()
-          .optional()
-          .describe(
-            "Optional path to servers.json. Defaults to FLEETLOOM_INVENTORY or the Go CLI default (~/.config/fleetloom/servers.json).",
-          ),
+        inventory: inventoryPath,
       },
     },
     async ({ inventory }) => {
@@ -338,18 +344,16 @@ async function main() {
     {
       ...toolIconSpread(icons),
       description:
-        "Report pending host maintenance: reboot-required packages, kernel running vs newest installed, failed systemd units, and optional needrestart service hints. Read-only — never reboots or restarts. Use when the user asks what maintenance is pending; do not conflate this with capacity/pressure.",
+        "Report pending host maintenance: reboot-required packages, kernel running vs newest installed, failed systemd units, and optional needrestart service hints. Read-only — never reboots or restarts. Use when the user asks what maintenance is pending; do not conflate this with capacity/pressure (use fleet_status / fleet_headroom for that).",
+      annotations: readOnlyAnnotations,
       inputSchema: {
         serverId: z
           .string()
           .optional()
-          .describe("Optional inventory server id to limit the report to one host"),
-        inventory: z
-          .string()
-          .optional()
           .describe(
-            "Optional path to servers.json. Defaults to FLEETLOOM_INVENTORY or the Go CLI default (~/.config/fleetloom/servers.json).",
+            "Optional inventory server id (from list_servers / servers.json) to limit the report to one host. Omit to scan the whole fleet.",
           ),
+        inventory: inventoryPath,
       },
     },
     async ({ serverId, inventory }) => {
@@ -375,15 +379,11 @@ async function main() {
     {
       ...toolIconSpread(icons),
       description:
-        "Recommend where to deploy a workload on the fleet. Infer structured infra requirements (or pass composePath/preset). Fleetloom scores live host facts and returns a ranked recommendation with optional scoreBreakdown; do not invent the host yourself. Optional teach=true adds teachNotes for request/placement signals.",
+        "Recommend where to deploy a workload on the fleet. Infer structured infra requirements (or pass composePath/preset). Fleetloom scores live host facts and returns a ranked recommendation with optional scoreBreakdown; do not invent the host yourself. Follow with advise_deploy for a host-grounded deploy brief. Optional teach=true adds teachNotes for request/placement signals. Read-only scoring — does not deploy or move containers.",
+      annotations: readOnlyAnnotations,
       inputSchema: {
         ...workloadFields,
-        inventory: z
-          .string()
-          .optional()
-          .describe(
-            "Optional path to servers.json. Defaults to FLEETLOOM_INVENTORY or the Go CLI default (~/.config/fleetloom/servers.json).",
-          ),
+        inventory: inventoryPath,
         teach: z
           .boolean()
           .optional()
@@ -442,18 +442,16 @@ async function main() {
     {
       ...toolIconSpread(icons),
       description:
-        "Sequentially place multiple workloads (what-if plan). Each placement virtualizes capacity/ports/anti-affinity so later workloads do not stack onto the same host unrealistically.",
+        "Sequentially place multiple workloads as a what-if plan. Each step virtualizes capacity, ports, and anti-affinity so later workloads do not unrealistically stack on the same host. Prefer place_service for a single workload. Read-only — does not deploy.",
+      annotations: readOnlyAnnotations,
       inputSchema: {
         workloads: z
           .array(z.object(workloadFields))
           .min(1)
-          .describe("Ordered list of WorkloadRequest objects"),
-        inventory: z
-          .string()
-          .optional()
           .describe(
-            "Optional path to servers.json. Defaults to FLEETLOOM_INVENTORY or the Go CLI default (~/.config/fleetloom/servers.json).",
+            "Ordered list of WorkloadRequest objects (name/preset/compose fields as in place_service). Order matters: earlier placements reserve capacity for later ones.",
           ),
+        inventory: inventoryPath,
       },
     },
     async ({ workloads, inventory }) => {
@@ -494,9 +492,10 @@ async function main() {
     {
       ...toolIconSpread(icons),
       description:
-        "Report usable capacity above configured constraints per host and tag profile, plus next-server sizing when profiles are saturated.",
+        "Report usable capacity above configured floors: free memory/disk and load headroom per host and per tag profile (e.g. storage-heavy, memory-heavy), plus next-server sizing when a profile is saturated. Use for capacity planning and “will another service fit?” questions. Prefer fleet_status for live health/pressure, place_service to choose a host, explain_host for one machine, and fleet_maintenance for reboot/kernel issues. Read-only SSH poll — does not place or change workloads. Call with no arguments to use the default inventory.",
+      annotations: readOnlyAnnotations,
       inputSchema: {
-        inventory: z.string().optional(),
+        inventory: inventoryPath,
       },
     },
     async ({ inventory }) => {
@@ -518,13 +517,16 @@ async function main() {
     {
       ...toolIconSpread(icons),
       description:
-        "Suggest one read-only container move that best relieves pressure on a stressed host. Never executes changes.",
+        "Suggest one container move that would best relieve pressure on a stressed host (source, destination, rationale). Advisory only — never executes docker moves or Compose changes. Use after fleet_status shows pressure; confirm with place_service/advise_deploy before acting manually.",
+      annotations: readOnlyAnnotations,
       inputSchema: {
         includeStateful: z
           .boolean()
           .optional()
-          .describe("Allow suggesting moves of likely-stateful services"),
-        inventory: z.string().optional(),
+          .describe(
+            "If true, allow suggestions that move likely-stateful services (databases, persistent data). Default false — prefer ephemeral/stateless moves.",
+          ),
+        inventory: inventoryPath,
       },
     },
     async ({ includeStateful, inventory }) => {
@@ -551,18 +553,16 @@ async function main() {
       ...toolIconSpread(icons),
       description:
         "Host-grounded deployment brief for a workload: reverse-proxy/network conventions, stack path, memory guardrail, and pre-flight checklist. Read-only — does not deploy. Use after place_service or with serverId to pin a host. Write Compose/proxy files from this brief; never invent host topology. Optional teach=true adds teachNotes for proxy/storage/stateful signals.",
+      annotations: readOnlyAnnotations,
       inputSchema: {
         ...workloadFields,
         serverId: z
           .string()
           .optional()
-          .describe("Pin advice to this inventory server id (skips placement)"),
-        inventory: z
-          .string()
-          .optional()
           .describe(
-            "Optional path to servers.json. Defaults to FLEETLOOM_INVENTORY or the Go CLI default (~/.config/fleetloom/servers.json).",
+            "Pin advice to this inventory server id (skips re-running placement). Use the recommendedServerId from place_service when available.",
           ),
+        inventory: inventoryPath,
         teach: z
           .boolean()
           .optional()
@@ -620,10 +620,16 @@ async function main() {
     {
       ...toolIconSpread(icons),
       description:
-        "Deep-dive one host: mounts, swap, memory PSI, containers by Compose project, expected-service drift, usable headroom, and constraints. Optional teach=true adds teachNotes for observed host signals.",
+        "Deep-dive one host: mounts, swap, memory PSI, containers by Compose project, expected-service drift, usable headroom, and constraints. Use when the user asks why a specific machine is tight or what is running there. Prefer fleet_status for fleet-wide view and fleet_headroom for capacity-above-floors across hosts. Optional teach=true adds teachNotes for observed host signals. Read-only.",
+      annotations: readOnlyAnnotations,
       inputSchema: {
-        serverId: z.string().min(1).describe("Inventory server id"),
-        inventory: z.string().optional(),
+        serverId: z
+          .string()
+          .min(1)
+          .describe(
+            "Inventory server id to inspect (from list_servers / servers.json), e.g. vps-1.",
+          ),
+        inventory: inventoryPath,
         teach: z
           .boolean()
           .optional()
@@ -655,10 +661,16 @@ async function main() {
     {
       ...toolIconSpread(icons),
       description:
-        "Locate services across hosts by container name, image, Compose project, expected service, or published port.",
+        "Locate services across the fleet by container name fragment, image, Compose project, expected service name, or published port. Use before placement or rebalance when the user asks “where is X running?”. Read-only search over live/observed facts.",
+      annotations: readOnlyAnnotations,
       inputSchema: {
-        query: z.string().min(1).describe("Search query (name fragment or port number)"),
-        inventory: z.string().optional(),
+        query: z
+          .string()
+          .min(1)
+          .describe(
+            "Search string: container/service/image/Compose project name fragment, or a published port number as a string (e.g. \"443\").",
+          ),
+        inventory: inventoryPath,
       },
     },
     async ({ query, inventory }) => {
@@ -680,13 +692,16 @@ async function main() {
     {
       ...toolIconSpread(icons),
       description:
-        "Side-by-side comparison of two or more hosts: capacity, headroom, tags, and active stacks.",
+        "Side-by-side comparison of two or more inventory hosts: capacity, headroom above floors, tags, and active stacks. Use when choosing between known machines; for fleet-wide spare capacity use fleet_headroom; for a single deep dive use explain_host. Read-only.",
+      annotations: readOnlyAnnotations,
       inputSchema: {
         serverIds: z
           .array(z.string().min(1))
           .min(2)
-          .describe("Two or more inventory server ids"),
-        inventory: z.string().optional(),
+          .describe(
+            "Two or more inventory server ids to compare (from list_servers / servers.json).",
+          ),
+        inventory: inventoryPath,
       },
     },
     async ({ serverIds, inventory }) => {
