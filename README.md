@@ -26,7 +26,7 @@ Fleetloom is an MCP server and CLI. Ask Cursor, Claude, or any MCP client where 
 
 ## Status
 
-Go core + CLI + MCP adapter (`@fleetloom/mcp` on npm) are in place. Packaging: GitHub Releases, Homebrew, and npx. Site: [fleetloom.theemate.com](https://fleetloom.theemate.com). See [install](https://fleetloom.theemate.com/docs/install/) and [MCP](https://fleetloom.theemate.com/docs/mcp/).
+Go core + CLI + MCP adapter (`@fleetloom/mcp` on npm) are in place. Packaging: GitHub Releases, Homebrew, and npx. Site: [fleetloom.theemate.com](https://fleetloom.theemate.com). See [install](https://fleetloom.theemate.com/docs/install/) and [MCP](https://fleetloom.theemate.com/docs/mcp/). Maintainer release checklist: [docs/release.md](docs/release.md).
 
 ## Install
 

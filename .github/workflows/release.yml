@@ -1,5 +1,7 @@
 name: release
 
+# Full checklist: docs/release.md (tag v*, verify GitHub Release + Homebrew)
+
 on:
   push:
     tags:

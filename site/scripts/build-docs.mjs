@@ -288,6 +288,7 @@ async function main() {
   for (const file of files) {
     if (!file.endsWith(".md")) continue;
     if (!byFile.has(file)) {
+      // Maintainer-only docs (e.g. release.md) stay in the repo, not the public site.
       console.warn(`skipping unlisted docs/${file}`);
     }
   }

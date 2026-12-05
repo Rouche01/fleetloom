@@ -1,10 +1,12 @@
 name: publish-mcp
 
 # Publishes @fleetloom/mcp via npm Trusted Publishing (OIDC). Separate from CLI v* tags.
+# Full checklist (pins, deeplinks, verify): docs/release.md
 # Usage:
 #   1. Bump adapters/mcp-ts/package.json version (e.g. 0.1.1)
-#   2. Commit and push
-#   3. git tag mcp-v0.1.1 && git push origin mcp-v0.1.1
+#   2. Update every @fleetloom/mcp@ pin (see docs/release.md)
+#   3. Commit and push
+#   4. git tag mcp-v0.1.1 && git push origin mcp-v0.1.1
 #
 # One-time on npmjs.com → @fleetloom/mcp → Settings → Trusted Publisher:
 #   Organization/user: Rouche01
