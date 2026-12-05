@@ -2,7 +2,7 @@
   "name": "fleetloom",
   "displayName": "Fleetloom",
   "version": "0.1.0",
-  "description": "Plain-English fleet awareness and deterministic placement for SSH-reachable servers via the Fleetloom MCP server.",
+  "description": "Fleetloom is a read-only MCP server and CLI. Ask Cursor where a service should run, or how your fleet looks; it checks your SSH hosts and returns a named host with reasons. Placement is deterministic. Nothing is installed on your servers.",
   "author": {
     "name": "Rouche01"
   },
