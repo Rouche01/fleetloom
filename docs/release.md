@@ -7,7 +7,7 @@ Maintainer steps for cutting a **CLI** (`v*`) or **MCP** (`mcp-v*`) release. Do 
 | Track | Tag | What it triggers |
 | --- | --- | --- |
 | CLI | `vX.Y.Z` (e.g. `v0.2.4`) | `.github/workflows/release.yml` → GoReleaser → GitHub Release + Homebrew cask in `Rouche01/homebrew-fleetloom` |
-| MCP | `mcp-vX.Y.Z` (e.g. `mcp-v0.2.6`) | `.github/workflows/publish-mcp.yml` → npm Trusted Publishing for `@fleetloom/mcp` |
+| MCP | `mcp-vX.Y.Z` (e.g. `mcp-v0.3.0`) | `.github/workflows/publish-mcp.yml` → npm Trusted Publishing for `@fleetloom/mcp` |
 
 Site deploys separately on pushes to `main` that touch `site/**`, `docs/**`, etc. Pin bumps that should hit the live site need to be on `main` before or with the tag.
 
