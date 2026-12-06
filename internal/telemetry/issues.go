@@ -4,10 +4,11 @@ import "github.com/Rouche01/fleetloom/internal/model"
 
 // Stable telemetry collection issue codes.
 const (
-	CodeHub   = "telemetry.hub"
-	CodeUnmap = "telemetry.unmap"
-	CodeFetch = "telemetry.fetch"
-	CodeEmpty = "telemetry.empty"
+	CodeHub      = "telemetry.hub"
+	CodeUnmap    = "telemetry.unmap"
+	CodeConflict = "telemetry.conflict"
+	CodeFetch    = "telemetry.fetch"
+	CodeEmpty    = "telemetry.empty"
 )
 
 func issueHub(provider, detail string) model.CollectionIssue {
