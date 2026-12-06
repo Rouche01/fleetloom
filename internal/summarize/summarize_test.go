@@ -158,6 +158,45 @@ func TestFleetSummaryCollectionDegraded(t *testing.T) {
 	}
 }
 
+func TestHostSummaryIncludesTelemetryNote(t *testing.T) {
+	t.Parallel()
+	detail := model.HostDetail{
+		ServerID: "home",
+		Name:     "home",
+		Facts: model.HostFacts{
+			Reachable:     true,
+			MemoryAvailMB: 4096,
+			DiskFreeGB:    100,
+			Load1:         0.5,
+			Load5:         0.8,
+			Telemetry: &model.TelemetryProvenance{
+				Provider: "beszel",
+				Window:   "15m",
+			},
+		},
+	}
+	sum := summarize.Host(detail)
+	if !strings.Contains(sum, "load5 from beszel 15m avg") {
+		t.Fatalf("summary = %q", sum)
+	}
+}
+
+func TestFleetSummaryIncludesTelemetryEnrichment(t *testing.T) {
+	t.Parallel()
+	snap := model.FleetSnapshot{Hosts: []model.HostFacts{{
+		ServerID:  "home",
+		Name:      "home",
+		Reachable: true,
+		CPUCores:  4,
+		Load5:     0.2,
+		Telemetry: &model.TelemetryProvenance{Provider: "beszel", Window: "15m"},
+	}}}
+	sum := summarize.Fleet(snap)
+	if !strings.Contains(sum, "Hub telemetry") {
+		t.Fatalf("summary = %q", sum)
+	}
+}
+
 func TestHostSummaryIncludesCollectionIssue(t *testing.T) {
 	t.Parallel()
 

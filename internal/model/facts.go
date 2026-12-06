@@ -1,7 +1,9 @@
 package model
 
 import (
+	"fmt"
 	"math"
+	"strings"
 	"time"
 )
 
@@ -221,6 +223,23 @@ func (h HostFacts) SustainedLoadWindow() string {
 		return "load5"
 	}
 	return "load1"
+}
+
+// TelemetryLoadNote is a short provenance phrase when Hub enrichment applied
+// load (e.g. "load5 from beszel 15m avg"). Empty when no telemetry provenance.
+func (h HostFacts) TelemetryLoadNote() string {
+	if h.Telemetry == nil {
+		return ""
+	}
+	provider := strings.TrimSpace(h.Telemetry.Provider)
+	if provider == "" {
+		return ""
+	}
+	window := strings.TrimSpace(h.Telemetry.Window)
+	if window == "" {
+		window = "15m"
+	}
+	return fmt.Sprintf("%s from %s %s avg", h.SustainedLoadWindow(), provider, window)
 }
 
 // PlacementLoadPerCore is the larger of 1- and 5-minute load per core, so

@@ -18,6 +18,9 @@ func Host(detail model.HostDetail) string {
 	}
 	parts := []string{fmt.Sprintf("%s: %d MiB mem free, %.1f GiB disk free, load1 %.2f",
 		name, detail.Facts.MemoryAvailMB, detail.Facts.DiskFreeGB, detail.Facts.Load1)}
+	if note := detail.Facts.TelemetryLoadNote(); note != "" {
+		parts = append(parts, note)
+	}
 	if detail.Headroom.MemoryAboveMinMB >= 0 {
 		parts = append(parts, fmt.Sprintf("%d MiB above memory floor", detail.Headroom.MemoryAboveMinMB))
 	} else {

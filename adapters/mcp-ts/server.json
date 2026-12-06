@@ -30,6 +30,27 @@
           "isRequired": false,
           "format": "string",
           "isSecret": false
+        },
+        {
+          "name": "FLEETLOOM_BESZEL_URL",
+          "description": "Optional Beszel Hub URL override. Prefer `fleetloom telemetry login` (local 0600 creds file) so mcp.json need not hold Hub secrets.",
+          "isRequired": false,
+          "format": "string",
+          "isSecret": false
+        },
+        {
+          "name": "FLEETLOOM_BESZEL_EMAIL",
+          "description": "Optional Beszel Hub email override. Prefer fleetloom telemetry login.",
+          "isRequired": false,
+          "format": "string",
+          "isSecret": false
+        },
+        {
+          "name": "FLEETLOOM_BESZEL_PASSWORD",
+          "description": "Optional Beszel Hub password override (secret). Prefer fleetloom telemetry login; only set for CI/one-offs.",
+          "isRequired": false,
+          "format": "string",
+          "isSecret": true
         }
       ]
     }

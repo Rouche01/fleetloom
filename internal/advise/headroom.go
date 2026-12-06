@@ -67,7 +67,11 @@ func UnderPressure(facts model.HostFacts, c inventory.ResourceConstraints) (bool
 			maxLoad = *c.MaxCpuLoadPerCore
 		}
 		if sustained := facts.SustainedLoadPerCore(); sustained >= maxLoad {
-			reasons = append(reasons, fmt.Sprintf("%s/core %.2f", facts.SustainedLoadWindow(), sustained))
+			msg := fmt.Sprintf("%s/core %.2f", facts.SustainedLoadWindow(), sustained)
+			if note := facts.TelemetryLoadNote(); note != "" {
+				msg += " (" + note + ")"
+			}
+			reasons = append(reasons, msg)
 		}
 	}
 	return len(reasons) > 0, reasons

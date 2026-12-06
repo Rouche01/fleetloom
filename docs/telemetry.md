@@ -42,10 +42,27 @@ Per host, optional provider-tagged block (no secrets):
 | `provider` | Metrics backend id. v1 accepts `beszel` only. |
 | `system` | Provider-native system id or name. Optional; when omitted, a configured Hub may auto-match inventory `id` / `name`. |
 
-See also [inventory](inventory.md#telemetry) and [safety](safety.md).
+Ambiguous or missing matches skip that host (`telemetry.unmap`, info) and keep SSH facts. See [inventory](inventory.md#telemetry).
+
+## What enrichment changes
+
+After each successful SSH poll, Fleetloom may overwrite load / memory / (root) disk fields from recent Hub `1m` samples (~15 minutes). Scoring helpers (`SustainedLoadPerCore`, placement rank, headroom) then use those values automatically.
+
+Text surfaces mention provenance, e.g. `load5 from beszel 15m avg` on `host` / place reasons, and a short Hub note on `status` when any host was enriched.
+
+## Fail-soft
+
+| Situation | Behavior |
+| --- | --- |
+| No login / no Hub URL | Identical SSH-only behavior |
+| Hub down / bad auth | SSH facts kept; soft `telemetry.hub` on reachable hosts |
+| Unmapped host | SSH facts kept; soft `telemetry.unmap` |
+| Dedicated `storageMount` (not `/`) | Disk fields stay from SSH; load/memory may still enrich |
+
+Secrets never appear in snapshot cache or JSON provenance—only non-secret `provider` / `systemId` / window / sample count.
 
 ## Observed provenance
 
-When enrichment succeeds, `HostFacts.telemetry` records non-secret provenance (`provider`, `systemId`, window, sample count). Unreachable Hub or unmapped hosts keep SSH facts and may add a soft `collectionIssues` entry.
+When enrichment succeeds, `HostFacts.telemetry` records `{ provider, systemId, window, samples }`.
 
-Enrichment merge into `status` / `place` lands in a follow-up step; login + creds are enough to configure the Hub today.
+See also [safety](safety.md) and [data model](data-model.md).
