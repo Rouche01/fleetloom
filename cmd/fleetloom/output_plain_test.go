@@ -52,8 +52,8 @@ func TestHumanWriters_plainOnNonTTY(t *testing.T) {
 		t.Fatal(err)
 	}
 	assertNoANSI(t, "status", statusBuf.String())
-	if !strings.Contains(statusBuf.String(), "vps-1") {
-		t.Fatalf("status missing host: %q", statusBuf.String())
+	if !strings.Contains(statusBuf.String(), "memAvail=") {
+		t.Fatalf("status missing host lines: %q", statusBuf.String())
 	}
 
 	decision, err := a.Place(ctx, demo.SampleWorkload())
