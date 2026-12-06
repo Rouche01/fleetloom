@@ -55,6 +55,12 @@ const DOC_ORDER = [
     blurb: "What Fleetloom runs over SSH — read-only probes only.",
   },
   {
+    slug: "telemetry",
+    file: "telemetry.md",
+    title: "Telemetry",
+    blurb: "Optional Beszel Hub login and historical load/memory enrichment.",
+  },
+  {
     slug: "diagnose",
     file: "diagnose.md",
     title: "Diagnose",
@@ -309,7 +315,7 @@ async function main() {
   const indexHtml = pageShell({
     title: "Docs",
     description:
-      "Fleetloom documentation: how it works, learn mode, install, inventory, MCP, safety, and data model.",
+      "Fleetloom documentation: how it works, learn mode, install, inventory, MCP, safety, telemetry, and data model.",
     activeSlug: "",
     editPath: "",
     path: "/docs/",
