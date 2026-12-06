@@ -227,6 +227,7 @@ Use these so the host model translates chat intent into Fleetloom tool calls **w
 | Prompt | Use when |
 | --- | --- |
 | `fleet_health_review` | “How’s my fleet?” / pressure & drift review |
+| `setup_review` | “Is my setup good?” / improve inventory & Beszel mapping → `fleet_doctor` + `telemetry_map` (ask before editing `servers.json`) |
 | `fleet_maintenance_review` | “What maintenance is pending?” / reboot & units |
 | `diagnose_review` | “Why is this host broken?” → call `diagnose_host`, explain findings only (no raw logs) |
 | `placement_check` | “Where should I deploy X?” → `place_service` |

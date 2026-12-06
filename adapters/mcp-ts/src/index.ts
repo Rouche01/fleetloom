@@ -886,6 +886,40 @@ For reboot/kernel/failed-unit maintenance, prefer fleet_maintenance instead of r
   );
 
   server.registerPrompt(
+    "setup_review",
+    {
+      description:
+        "Review whether Fleetloom inventory/Hub setup is optimal and suggest concrete improvements (doctor levels + telemetry_map). Does not write servers.json without user consent.",
+      argsSchema: {
+        focus: z
+          .string()
+          .optional()
+          .describe(
+            "Optional focus, e.g. telemetry mapping, tags, or a server id",
+          ),
+      },
+    },
+    ({ focus }) => ({
+      messages: [
+        {
+          role: "user",
+          content: {
+            type: "text",
+            text: `Review Fleetloom setup quality with tools only — do not invent inventory or Hub state.
+Focus: ${focus?.trim() || "overall setup (SSH inventory, tags, constraints, Beszel mapping)"}
+
+1) Call fleet_doctor. Treat checks with level=required as must-fix; level=recommended as recommended; level=optional as nice-to-have. Recommendations/optional never count as hard failures.
+2) If Beszel Hub credentials look configured (or the user asks about telemetry), also call telemetry_map for per-host mapping reasons and suggested telemetry snippets.
+3) Explain in plain language, ordered: must fix → recommended → nice to have. One short “why it matters” per item.
+4) For any inventory change (tags, telemetry.system, constraints, deployProfile, expectedServices): show the exact JSON snippet and ask before editing servers.json. Never write Hub passwords into inventory or mcp.json.
+5) After approved edits, re-run fleet_doctor (and telemetry_map if mapping changed) to confirm.`,
+          },
+        },
+      ],
+    }),
+  );
+
+  server.registerPrompt(
     "fleet_maintenance_review",
     {
       description:
