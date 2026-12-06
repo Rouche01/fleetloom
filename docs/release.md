@@ -65,7 +65,16 @@ Expect only the new version (plus any intentional historical notes).
 
 ### 2. Ship
 
-- [ ] Tag and push: `git tag vX.Y.Z && git push origin vX.Y.Z`
+Preferred (checks clean `origin/main`, runs tests, tags, pushes):
+
+```bash
+scripts/release-cli.sh 0.4.0           # prompts; use --dry-run first
+scripts/release-cli.sh 0.4.0 --yes     # non-interactive
+```
+
+Manual equivalent:
+
+- [ ] Tag and push: `git tag -a vX.Y.Z -m "Release vX.Y.Z" && git push origin vX.Y.Z`
 - [ ] Confirm Actions: `release` / GoReleaser succeeded
 - [ ] Confirm GitHub Release assets exist
 - [ ] Confirm Homebrew: `brew update && brew upgrade --cask fleetloom` (or install) lands `X.Y.Z`
