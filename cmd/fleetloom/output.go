@@ -9,7 +9,19 @@ import (
 
 	"github.com/Rouche01/fleetloom/internal/jsonld"
 	"github.com/Rouche01/fleetloom/internal/model"
+	"github.com/Rouche01/fleetloom/internal/ui"
 )
+
+// styleFor returns TTY-gated styling for text/table human output only.
+// JSON and markdown stay plain.
+func styleFor(w io.Writer) ui.Style {
+	switch effectiveFormat() {
+	case "json", "markdown":
+		return ui.Style{}
+	default:
+		return ui.For(w)
+	}
+}
 
 func writeJSON(w io.Writer, v any) error {
 	if jsonLDOutput {
@@ -26,7 +38,8 @@ func writeJSON(w io.Writer, v any) error {
 }
 
 func writeHumanSummary(w io.Writer, summary string) {
-	fmt.Fprintln(w, summary)
+	s := styleFor(w)
+	fmt.Fprintln(w, s.Bold(summary))
 }
 
 func effectiveFormat() string {
@@ -84,8 +97,9 @@ func writeTeachNotes(w io.Writer, notes []model.TeachNote) {
 	if len(notes) == 0 {
 		return
 	}
-	fmt.Fprintln(w, "Teach:")
+	s := styleFor(w)
+	fmt.Fprintln(w, s.Accent("Teach:"))
 	for _, n := range notes {
-		fmt.Fprintf(w, "  - [%s] %s\n    %s\n", n.Topic, n.Trigger, n.Explanation)
+		fmt.Fprintf(w, "  - [%s] %s\n    %s\n", s.Bold(n.Topic), n.Trigger, s.Dim(n.Explanation))
 	}
 }

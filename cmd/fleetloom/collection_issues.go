@@ -21,7 +21,8 @@ func writeCollectionIssues(w io.Writer, hosts []model.HostFacts) {
 	if !any {
 		return
 	}
-	fmt.Fprintln(w, "Collection issues:")
+	s := styleFor(w)
+	fmt.Fprintln(w, s.Accent("Collection issues:"))
 	for _, h := range hosts {
 		label := h.Name
 		if label == "" {
@@ -32,12 +33,21 @@ func writeCollectionIssues(w io.Writer, hosts []model.HostFacts) {
 			if msg == "" {
 				msg = summarize.FormatIssueBrief(issue)
 			}
-			fmt.Fprintf(w, "  - %s [%s] %s: %s\n", label, issue.Severity, issue.Code, msg)
+			sev := string(issue.Severity)
+			switch issue.Severity {
+			case model.CollectionSeverityError:
+				sev = s.Error(sev)
+			case model.CollectionSeverityWarn:
+				sev = s.Warn(sev)
+			default:
+				sev = s.Dim(sev)
+			}
+			fmt.Fprintf(w, "  - %s [%s] %s: %s\n", s.Bold(label), sev, issue.Code, msg)
 			if impact := strings.TrimSpace(issue.Impact); impact != "" {
-				fmt.Fprintf(w, "      impact: %s\n", impact)
+				fmt.Fprintf(w, "      %s\n", s.Dim("impact: "+impact))
 			}
 			if hint := summarize.FormatIssueHintLine(issue); hint != "" {
-				fmt.Fprintf(w, "      %s\n", hint)
+				fmt.Fprintf(w, "      %s\n", s.Dim(hint))
 			}
 		}
 	}
