@@ -52,7 +52,7 @@ Pin a version (avoid unpinned `npx @fleetloom/mcp`). `env` is optional: the adap
 }
 ```
 
-Prefer an absolute `FLEETLOOM_BIN` if the client’s PATH is minimal (Apple Silicon Homebrew: `/opt/homebrew/bin/fleetloom`, Intel: `/usr/local/bin/fleetloom`).
+Shared examples keep `"FLEETLOOM_BIN": "fleetloom"` on purpose (portable). If your client’s PATH is thin and tools fail to find the CLI, pin an **absolute** path in *your* local MCP config only — see [troubleshooting](#troubleshooting).
 
 Only the **config file** and **top-level key** differ by client:
 
@@ -161,8 +161,15 @@ Run `npm run build` in `adapters/mcp-ts` after adapter changes. See [adapters/mc
 **`spawn npx ENOENT` (common on macOS GUI apps)**  
 Desktop clients often do **not** load your shell `PATH`. If Node came from nvm/fnm/asdf, `npx` is missing. Fix: set `command` to the absolute path from `which npx` (example: `/Users/you/.nvm/versions/node/v22.11.0/bin/npx`), and keep the same `args`.
 
-**`fleetloom` not found**  
-Set `FLEETLOOM_BIN` to `$(brew --prefix)/bin/fleetloom` (absolute). The adapter also probes `/opt/homebrew/bin` and `/usr/local/bin` when `FLEETLOOM_BIN=fleetloom`.
+**`fleetloom` not found / wrong binary**  
+Desktop MCP hosts often skip your shell `PATH`, so `"FLEETLOOM_BIN": "fleetloom"` can fail even when the terminal works. Keep shipped examples as `fleetloom`; in **your** client config, set `FLEETLOOM_BIN` to the absolute binary:
+
+1. In a normal terminal: `which fleetloom` (or `brew --prefix` → append `/bin/fleetloom`).
+2. Paste that full path into MCP `env` (JSON does **not** expand `$(brew --prefix)`).
+3. Typical Homebrew: Apple Silicon `/opt/homebrew/bin/fleetloom`, Intel `/usr/local/bin/fleetloom`.
+4. Restart/toggle the MCP server, then confirm with a tool call (or `fleetloom version` via that path).
+
+When `FLEETLOOM_BIN=fleetloom`, the adapter also probes `/opt/homebrew/bin` and `/usr/local/bin`. An absolute path skips ambiguity if you have multiple installs (`go install`, cask, repo `bin/`).
 
 **Cursor shows a letter “F” instead of the logo**  
 The server advertises Fleetloom icons in `serverInfo.icons` (packaged PNGs plus `https://fleetloom.theemate.com/assets/…` fallbacks), but Cursor’s MCP settings UI currently ignores them and shows a letter avatar. Other clients, such as MCP Inspector, may render the logo. It is not a packaging failure.
@@ -174,7 +181,7 @@ Toggle the MCP server off/on (or quit the client), then start a **new** chat. Op
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
-| `FLEETLOOM_BIN` | `fleetloom` on `PATH` (+ Homebrew probes) | Go binary to execute |
+| `FLEETLOOM_BIN` | `fleetloom` on `PATH` (+ Homebrew probes) | Go binary to execute; use an absolute path locally if the client can’t resolve `fleetloom` ([troubleshooting](#troubleshooting)) |
 | `FLEETLOOM_INVENTORY` | Go CLI default (`~/.config/fleetloom/servers.json` when present) | Inventory file |
 | `FLEETLOOM_BESZEL_URL` | unset | Optional Beszel Hub URL override (see [telemetry](telemetry.md)) |
 | `FLEETLOOM_BESZEL_EMAIL` | unset | Optional Hub email override |
