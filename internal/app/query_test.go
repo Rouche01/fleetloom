@@ -10,6 +10,7 @@ import (
 	"github.com/Rouche01/fleetloom/internal/app"
 	"github.com/Rouche01/fleetloom/internal/collect"
 	"github.com/Rouche01/fleetloom/internal/inventory"
+	"github.com/Rouche01/fleetloom/internal/telemetry"
 )
 
 type mapRunner struct {
@@ -42,7 +43,8 @@ func TestHostFindCompare(t *testing.T) {
 	}
 
 	a := &app.App{
-		InventoryPath: invPath,
+		InventoryPath:      invPath,
+		TelemetryProviders: []telemetry.Provider{},
 		Collector: &collect.Collector{
 			Runner: &mapRunner{out: map[string]string{
 				"vps-1":    string(okRaw),

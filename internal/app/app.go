@@ -13,6 +13,8 @@ import (
 	"github.com/Rouche01/fleetloom/internal/model"
 	"github.com/Rouche01/fleetloom/internal/place"
 	"github.com/Rouche01/fleetloom/internal/summarize"
+	"github.com/Rouche01/fleetloom/internal/telemetry"
+	"github.com/Rouche01/fleetloom/internal/telemetry/beszel"
 )
 
 // App wires inventory loading, collection, placement, and summaries.
@@ -24,6 +26,9 @@ type App struct {
 	Collector *collect.Collector
 	// DiagnosePuller, when non-nil, is used by Diagnose (tests / demo fixtures).
 	DiagnosePuller *diagnose.Puller
+	// TelemetryProviders, when non-nil, replaces beszel.ProvidersFromConfig
+	// (including an empty slice for SSH-only tests).
+	TelemetryProviders []telemetry.Provider
 }
 
 // New creates an App with the default SSH collector (30s disk-backed cache).
@@ -58,6 +63,38 @@ func (a *App) collector() *collect.Collector {
 	return collect.New()
 }
 
+// collectFleet polls hosts over SSH then optionally enriches with Hub telemetry.
+// Telemetry failures are soft (collectionIssues); the SSH snapshot is always kept.
+func (a *App) collectFleet(ctx context.Context, servers []inventory.ResolvedServer) *model.FleetSnapshot {
+	snap := a.collector().CollectFleet(ctx, servers)
+	providers, err := a.resolveTelemetryProviders()
+	if err != nil {
+		issue := model.NewCollectionIssue(
+			telemetry.CodeHub,
+			model.CollectionSeverityWarn,
+			"telemetry configuration error",
+			"Using SSH snapshot only; historical enrichment skipped",
+			"Run fleetloom telemetry status / login, or unset invalid FLEETLOOM_BESZEL_* env vars",
+			err.Error(),
+		)
+		for i := range snap.Hosts {
+			if snap.Hosts[i].Reachable {
+				snap.Hosts[i].AppendCollectionIssue(issue)
+			}
+		}
+		return snap
+	}
+	telemetry.Enrich(ctx, servers, snap, providers)
+	return snap
+}
+
+func (a *App) resolveTelemetryProviders() ([]telemetry.Provider, error) {
+	if a.TelemetryProviders != nil {
+		return a.TelemetryProviders, nil
+	}
+	return beszel.ProvidersFromConfig()
+}
+
 // Status polls the fleet and returns structured facts plus a human summary.
 func (a *App) Status(ctx context.Context) (*model.FleetStatus, error) {
 	inv, err := a.loadInventory()
@@ -65,7 +102,7 @@ func (a *App) Status(ctx context.Context) (*model.FleetStatus, error) {
 		return nil, err
 	}
 	servers := inventory.ResolveEnabledServers(inv)
-	snap := a.collector().CollectFleet(ctx, servers)
+	snap := a.collectFleet(ctx, servers)
 	drift := analyze.DetectDrift(*snap)
 	snap.Drift = drift
 	policies := analyze.AuditPolicies(servers, *snap, inv.Policies)
@@ -87,7 +124,7 @@ func (a *App) Place(ctx context.Context, req model.WorkloadRequest) (*model.Plac
 		return nil, err
 	}
 	servers := inventory.ResolveEnabledServers(inv)
-	snap := a.collector().CollectFleet(ctx, servers)
+	snap := a.collectFleet(ctx, servers)
 	decision := place.Score(req, servers, snap, place.OptionsFromInventory(inv))
 	decision.Summary = summarize.Placement(decision)
 	return &decision, nil
@@ -108,7 +145,7 @@ func (a *App) PlaceBatch(ctx context.Context, reqs []model.WorkloadRequest) (*mo
 		return nil, err
 	}
 	servers := inventory.ResolveEnabledServers(inv)
-	snap := a.collector().CollectFleet(ctx, servers)
+	snap := a.collectFleet(ctx, servers)
 	result := place.ScoreBatch(reqs, servers, snap, place.OptionsFromInventory(inv))
 	for i := range result.Steps {
 		result.Steps[i].Summary = summarize.Placement(result.Steps[i])
@@ -128,7 +165,7 @@ func (a *App) ListServers(ctx context.Context, live bool) (*model.ListServersRes
 	var byID map[string]model.HostFacts
 	if live {
 		enabled := inventory.ResolveEnabledServers(inv)
-		snap := a.collector().CollectFleet(ctx, enabled)
+		snap := a.collectFleet(ctx, enabled)
 		byID = make(map[string]model.HostFacts, len(snap.Hosts))
 		for _, h := range snap.Hosts {
 			byID[h.ServerID] = h

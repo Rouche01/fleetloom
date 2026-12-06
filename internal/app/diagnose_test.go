@@ -10,6 +10,7 @@ import (
 	"github.com/Rouche01/fleetloom/internal/collect"
 	"github.com/Rouche01/fleetloom/internal/diagnose"
 	"github.com/Rouche01/fleetloom/internal/inventory"
+	"github.com/Rouche01/fleetloom/internal/telemetry"
 )
 
 type diagFakeRunner struct {
@@ -95,7 +96,8 @@ func TestDiagnoseEndToEndWithFixtures(t *testing.T) {
 	}
 
 	a := &app.App{
-		Inventory: inv,
+		Inventory:          inv,
+		TelemetryProviders: []telemetry.Provider{},
 		Collector: &collect.Collector{
 			Runner: &diagFakeRunner{out: map[string]string{"vps-1": statusOut}},
 			Cache:  collect.NewCache(0),

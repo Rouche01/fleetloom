@@ -21,7 +21,7 @@ func (a *App) Headroom(ctx context.Context) (*model.HeadroomReport, error) {
 		return nil, err
 	}
 	servers := inventory.ResolveEnabledServers(inv)
-	snap := a.collector().CollectFleet(ctx, servers)
+	snap := a.collectFleet(ctx, servers)
 	report := advise.BuildHeadroomReport(servers, snap)
 	return &report, nil
 }
@@ -33,7 +33,7 @@ func (a *App) Rebalance(ctx context.Context, includeStateful bool) (*model.Rebal
 		return nil, err
 	}
 	servers := inventory.ResolveEnabledServers(inv)
-	snap := a.collector().CollectFleet(ctx, servers)
+	snap := a.collectFleet(ctx, servers)
 	result := advise.SuggestRebalance(servers, snap, advise.RebalanceOptions{
 		IncludeStateful: includeStateful,
 		PlaceOpts:       place.OptionsFromInventory(inv),
@@ -57,7 +57,7 @@ func (a *App) Maintenance(ctx context.Context, serverID string) (*model.Maintena
 		}
 		servers = []inventory.ResolvedServer{server}
 	}
-	snap := a.collector().CollectFleet(ctx, servers)
+	snap := a.collectFleet(ctx, servers)
 	report := advise.BuildMaintenanceReport(servers, snap)
 	report.Summary = summarize.Maintenance(report.Hosts)
 	return &report, nil
@@ -80,7 +80,7 @@ func (a *App) Diagnose(ctx context.Context, serverID string, since time.Duration
 	}
 
 	since = diagnose.NormalizeSince(since)
-	snap := a.collector().CollectFleet(ctx, []inventory.ResolvedServer{server})
+	snap := a.collectFleet(ctx, []inventory.ResolvedServer{server})
 	facts := model.HostFacts{
 		ServerID:  server.ID,
 		Name:      server.Name,
@@ -157,7 +157,7 @@ func (a *App) AdviseDeploy(ctx context.Context, req model.WorkloadRequest, hostI
 		return nil, err
 	}
 	servers := inventory.ResolveEnabledServers(inv)
-	snap := a.collector().CollectFleet(ctx, servers)
+	snap := a.collectFleet(ctx, servers)
 	brief, err := advise.BuildDeploymentBrief(servers, snap, advise.DeployOptions{
 		HostID:    hostID,
 		Request:   req,
