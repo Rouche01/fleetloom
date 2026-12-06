@@ -166,9 +166,25 @@ Workload `place` flags (for example `--min-ram-mb`) are combined with these: the
 | `expectedServices` | no | Apps you expect on the host. Used for placement penalties/explanations (not a substitute for live `docker ps`). |
 | `storageMount` | no | Absolute path of the filesystem used for storage-heavy scoring (e.g. `/mnt/data`). Defaults to `/`. |
 | `deployProfile` | no | Optional pinned deploy conventions when auto-detect is ambiguous (`stacksDir`, `proxy`, `proxyNetwork`, `domainSuffix`, `notes`). |
+| `telemetry` | no | Optional mapping to an external metrics Hub (`provider` + optional `system`). Secrets stay in env. See [telemetry](telemetry.md). |
 | `constraints` | no | Per-host overrides of `defaults.constraints`. |
 | `notes` | no | Free-form operator notes. Shown in list/detail style output. |
 | `enabled` | no | Default `true`. Set `false` to skip polling and placement for this host. |
+
+### `telemetry`
+
+Optional provider-tagged block for historical metric enrichment after SSH collect. v1 provider: `beszel`.
+
+```json
+"telemetry": { "provider": "beszel", "system": "home" }
+```
+
+| Field | Required | What it does |
+| --- | --- | --- |
+| `provider` | yes (when `telemetry` is set) | Metrics provider id (`beszel` in v1). |
+| `system` | no | Provider-native system id/name. When omitted, a configured Hub may auto-match inventory `id` or `name`. |
+
+Hub URL/credentials are **not** inventory fields. Details: [telemetry](telemetry.md).
 
 ### `deployProfile`
 

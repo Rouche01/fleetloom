@@ -133,6 +133,24 @@
         }
       }
     },
+    "telemetry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["provider"],
+      "description": "Optional mapping to an external metrics Hub (enrichment after SSH collect). Secrets stay in env; see docs/telemetry.md.",
+      "properties": {
+        "provider": {
+          "type": "string",
+          "enum": ["beszel"],
+          "description": "Metrics provider id. v1: beszel. Later providers keep this shape."
+        },
+        "system": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Provider-native system id or name (Beszel systems name/id). When omitted, Hub may auto-match inventory id/name."
+        }
+      }
+    },
     "defaults": {
       "type": "object",
       "additionalProperties": false,
@@ -281,6 +299,9 @@
         },
         "deployProfile": {
           "$ref": "#/$defs/deployProfile"
+        },
+        "telemetry": {
+          "$ref": "#/$defs/telemetry"
         },
         "constraints": {
           "$ref": "#/$defs/constraints"
