@@ -1,0 +1,20 @@
+{
+  "page": 1,
+  "perPage": 200,
+  "totalItems": 2,
+  "totalPages": 1,
+  "items": [
+    {
+      "id": "sys_home",
+      "name": "home",
+      "host": "192.168.1.10",
+      "status": "up"
+    },
+    {
+      "id": "sys_vps",
+      "name": "vps-1",
+      "host": "vps.example.com",
+      "status": "up"
+    }
+  ]
+}
