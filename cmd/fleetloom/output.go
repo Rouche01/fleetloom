@@ -23,6 +23,20 @@ func styleFor(w io.Writer) ui.Style {
 	}
 }
 
+// colorStatus paints common status / severity tokens.
+func colorStatus(s ui.Style, status string) string {
+	switch strings.ToLower(strings.TrimSpace(status)) {
+	case "ok", "pass", "eligible", "none":
+		return s.Success(status)
+	case "warn", "warning", "degraded", "pending", "yes", "high", "medium":
+		return s.Warn(status)
+	case "error", "fail", "unreachable", "rejected", "critical":
+		return s.Error(status)
+	default:
+		return status
+	}
+}
+
 func writeJSON(w io.Writer, v any) error {
 	if jsonLDOutput {
 		raw, err := jsonld.EncodeIndent(v)

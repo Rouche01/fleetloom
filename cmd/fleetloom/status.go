@@ -57,6 +57,7 @@ func newStatusCmd() *cobra.Command {
 
 func writeStatus(out io.Writer, result *model.FleetStatus) error {
 	return writePayload(out, result.Summary, result, func(w io.Writer) {
+		s := styleFor(w)
 		headers := []string{"host", "state", "memMiB", "diskGiB", "load1", "cores", "containers"}
 		rows := make([][]string, 0, len(result.Snapshot.Hosts))
 		for _, h := range result.Snapshot.Hosts {
@@ -84,20 +85,20 @@ func writeStatus(out io.Writer, result *model.FleetStatus) error {
 		default:
 			for _, row := range rows {
 				fmt.Fprintf(w, "  - %s (%s): memAvail=%sMiB diskFree=%sGiB load1=%s cores=%s containers=%s\n",
-					row[0], row[1], row[2], row[3], row[4], row[5], row[6])
+					s.Bold(row[0]), colorStatus(s, row[1]), row[2], row[3], row[4], row[5], row[6])
 			}
 		}
 		writeCollectionIssues(w, result.Snapshot.Hosts)
 		if len(result.Drift) > 0 {
-			fmt.Fprintln(w, "Drift:")
+			fmt.Fprintln(w, s.Accent("Drift:"))
 			for _, d := range result.Drift {
-				fmt.Fprintf(w, "  - [%s] %s (%s): %s\n", d.Kind, d.Target, d.HostName, d.Detail)
+				fmt.Fprintf(w, "  - [%s] %s (%s): %s\n", s.Warn(d.Kind), d.Target, d.HostName, d.Detail)
 			}
 		}
 		if len(result.Policies) > 0 {
-			fmt.Fprintln(w, "Policies:")
+			fmt.Fprintln(w, s.Accent("Policies:"))
 			for _, p := range result.Policies {
-				fmt.Fprintf(w, "  - [%s] %s (%s): %s\n", p.Kind, p.PolicyID, p.HostName, p.Detail)
+				fmt.Fprintf(w, "  - [%s] %s (%s): %s\n", s.Warn(p.Kind), p.PolicyID, p.HostName, p.Detail)
 			}
 		}
 		writeTeachNotes(w, result.TeachNotes)

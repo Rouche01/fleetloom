@@ -75,8 +75,9 @@ Natural-language intent should be reduced to these fields first (for example by 
 					return writeJSON(out, result)
 				}
 				writeHumanSummary(out, result.Summary)
+				s := styleFor(out)
 				for i, step := range result.Steps {
-					fmt.Fprintf(out, "Step %d: %s\n", i+1, step.Summary)
+					fmt.Fprintf(out, "%s %s\n", s.Accent(fmt.Sprintf("Step %d:", i+1)), step.Summary)
 					printCandidates(out, step, explain)
 				}
 				return nil
@@ -137,7 +138,8 @@ Natural-language intent should be reduced to these fields first (for example by 
 			printCandidates(out, *decision, explain)
 			writeTeachNotes(out, decision.TeachNotes)
 			if decision.NeedsNewServer {
-				fmt.Fprintln(out, "  recommendation: add a new server")
+				s := styleFor(out)
+				fmt.Fprintln(out, "  "+s.Warn("recommendation: add a new server"))
 			}
 			return nil
 		},
@@ -170,28 +172,29 @@ Natural-language intent should be reduced to these fields first (for example by 
 }
 
 func printCandidates(out io.Writer, decision model.PlacementDecision, explain bool) {
+	s := styleFor(out)
 	for _, c := range decision.Candidates {
 		mark := " "
 		if c.ServerID == decision.RecommendedServerID {
-			mark = "*"
+			mark = s.Success("*")
 		}
 		status := "eligible"
 		if !c.Eligible {
 			status = "rejected"
 		}
-		fmt.Fprintf(out, "  %s %s score=%.1f (%s)\n", mark, c.Name, c.Score, status)
+		fmt.Fprintf(out, "  %s %s score=%.1f (%s)\n", mark, s.Bold(c.Name), c.Score, colorStatus(s, status))
 		for _, reason := range c.RejectReasons {
-			fmt.Fprintf(out, "      reject: %s\n", reason)
+			fmt.Fprintf(out, "      %s %s\n", s.Error("reject:"), reason)
 		}
 		for _, pro := range c.Pros {
-			fmt.Fprintf(out, "      + %s\n", pro)
+			fmt.Fprintf(out, "      %s %s\n", s.Success("+"), pro)
 		}
 		for _, con := range c.Cons {
-			fmt.Fprintf(out, "      - %s\n", con)
+			fmt.Fprintf(out, "      %s %s\n", s.Warn("-"), con)
 		}
 		if explain {
 			for _, f := range c.ScoreBreakdown {
-				fmt.Fprintf(out, "      explain[%s]: %+.1f %s\n", f.Category, f.Delta, f.Reason)
+				fmt.Fprintf(out, "      %s %+.1f %s\n", s.Dim(fmt.Sprintf("explain[%s]:", f.Category)), f.Delta, f.Reason)
 			}
 		}
 	}

@@ -44,28 +44,30 @@ Never stores logs, never disables redaction, and never changes the host. Use --d
 
 func writeDiagnose(out io.Writer, report *model.DiagnoseReport) error {
 	return writePayload(out, report.Summary, report, func(w io.Writer) {
-		fmt.Fprintf(w, "host=%s since=%s findings=%d otherWarnings=%d issues=%d\n",
-			report.HostName, report.Since, len(report.Findings), report.OtherWarnings.Count, len(report.Issues))
+		s := styleFor(w)
+		fmt.Fprintf(w, "%s=%s since=%s findings=%d otherWarnings=%d issues=%d\n",
+			s.Bold("host"), report.HostName, report.Since, len(report.Findings), report.OtherWarnings.Count, len(report.Issues))
 		if report.Context.Reachable {
-			fmt.Fprintf(w, "context: memAvail=%dMiB diskFree=%.1fGiB sustained=%s/core=%.2f (load1=%.2f load5=%.2f)\n",
+			fmt.Fprintf(w, "%s memAvail=%dMiB diskFree=%.1fGiB sustained=%s/core=%.2f (load1=%.2f load5=%.2f)\n",
+				s.Dim("context:"),
 				report.Context.MemoryAvailMB, report.Context.DiskFreeGB,
 				report.Context.SustainedLoadWindow, report.Context.SustainedLoadPerCore,
 				report.Context.Load1PerCore, report.Context.Load5PerCore)
 		}
 		if len(report.Context.ContainersDiagnosed) > 0 {
-			fmt.Fprintf(w, "containers: %s\n", strings.Join(report.Context.ContainersDiagnosed, ", "))
+			fmt.Fprintf(w, "%s %s\n", s.Dim("containers:"), strings.Join(report.Context.ContainersDiagnosed, ", "))
 		}
 		for _, f := range report.Findings {
-			fmt.Fprintf(w, "- [%s/%s] %s\n", f.Severity, f.ID, f.Title)
+			fmt.Fprintf(w, "- [%s/%s] %s\n", colorStatus(s, f.Severity), f.ID, s.Bold(f.Title))
 			if f.Hint != "" {
-				fmt.Fprintf(w, "    hint: %s\n", f.Hint)
+				fmt.Fprintf(w, "    %s\n", s.Dim("hint: "+f.Hint))
 			}
-			for _, s := range f.Samples {
-				fmt.Fprintf(w, "    sample: %s\n", s)
+			for _, sample := range f.Samples {
+				fmt.Fprintf(w, "    %s\n", s.Dim("sample: "+sample))
 			}
 		}
 		if report.OtherWarnings.Count > 0 {
-			fmt.Fprintf(w, "other warnings: %d", report.OtherWarnings.Count)
+			fmt.Fprintf(w, "%s %d", s.Warn("other warnings:"), report.OtherWarnings.Count)
 			if len(report.OtherWarnings.Top) > 0 {
 				parts := make([]string, 0, len(report.OtherWarnings.Top))
 				for _, n := range report.OtherWarnings.Top {
@@ -76,9 +78,9 @@ func writeDiagnose(out io.Writer, report *model.DiagnoseReport) error {
 			fmt.Fprintln(w)
 		}
 		for _, iss := range report.Issues {
-			fmt.Fprintf(w, "issue [%s] %s", iss.Code, iss.Message)
+			fmt.Fprintf(w, "%s [%s] %s", s.Warn("issue"), iss.Code, iss.Message)
 			if iss.Hint != "" {
-				fmt.Fprintf(w, " — %s", iss.Hint)
+				fmt.Fprintf(w, " — %s", s.Dim(iss.Hint))
 			}
 			fmt.Fprintln(w)
 		}
