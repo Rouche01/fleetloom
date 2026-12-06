@@ -333,7 +333,7 @@ async function main() {
     {
       ...toolIconSpread(icons),
       description:
-        "Diagnose Fleetloom setup: validate inventory schema, probe SSH reachability/latency per host, required remote tools (free/df/nproc), and Docker daemon access. Use when status/placement fails or a host looks misconfigured. Read-only probes — does not install packages or change hosts.",
+        "Diagnose Fleetloom setup: validate inventory schema, probe SSH reachability/latency per host, required remote tools (free/df/nproc), Docker daemon access, plus inventory setup recommendations (tags, constraints, Beszel mapping). Checks include level=required|recommended|optional. Use when status/placement fails, a host looks misconfigured, or the user asks if setup is optimal. Read-only — does not install packages or change hosts.",
       annotations: readOnlyAnnotations,
       inputSchema: {
         inventory: inventoryPath,

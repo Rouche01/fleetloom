@@ -29,6 +29,8 @@ type App struct {
 	// TelemetryProviders, when non-nil, replaces beszel.ProvidersFromConfig
 	// (including an empty slice for SSH-only tests).
 	TelemetryProviders []telemetry.Provider
+	// HubSetupOverride, when non-nil, replaces live Hub login/mapping probes in Doctor.
+	HubSetupOverride *HubSetup
 }
 
 // New creates an App with the default SSH collector (30s disk-backed cache).
@@ -208,6 +210,7 @@ func (a *App) Doctor(ctx context.Context) (*model.DoctorResult, error) {
 		checks := []model.DoctorCheck{{
 			ID:      "inventory",
 			Status:  model.DoctorFail,
+			Level:   model.DoctorLevelRequired,
 			Message: err.Error(),
 			Hint:    "Fix servers.json (version, ids, ssh.host, tags) then re-run fleetloom doctor.",
 		}}
@@ -220,6 +223,7 @@ func (a *App) Doctor(ctx context.Context) (*model.DoctorResult, error) {
 	checks := []model.DoctorCheck{{
 		ID:      "inventory",
 		Status:  model.DoctorPass,
+		Level:   model.DoctorLevelRequired,
 		Message: fmt.Sprintf("inventory OK (%d server(s))", len(inv.Servers)),
 	}}
 
@@ -228,9 +232,11 @@ func (a *App) Doctor(ctx context.Context) (*model.DoctorResult, error) {
 		checks = append(checks, model.DoctorCheck{
 			ID:      "hosts",
 			Status:  model.DoctorWarn,
+			Level:   model.DoctorLevelRequired,
 			Message: "no enabled servers to probe",
 			Hint:    "Set enabled: true on at least one server in servers.json.",
 		})
+		checks = append(checks, SetupRecommendationChecks(inv, servers, a.resolveHubSetup(ctx, servers))...)
 		return &model.DoctorResult{
 			Summary: summarize.Doctor(checks),
 			Checks:  checks,
@@ -242,9 +248,49 @@ func (a *App) Doctor(ctx context.Context) (*model.DoctorResult, error) {
 		probe := c.ProbeDoctor(ctx, server)
 		checks = append(checks, collect.HostDoctorChecks(server, probe)...)
 	}
+	checks = append(checks, SetupRecommendationChecks(inv, servers, a.resolveHubSetup(ctx, servers))...)
 
 	return &model.DoctorResult{
 		Summary: summarize.Doctor(checks),
 		Checks:  checks,
 	}, nil
+}
+
+func (a *App) resolveHubSetup(ctx context.Context, servers []inventory.ResolvedServer) HubSetup {
+	if a.HubSetupOverride != nil {
+		return *a.HubSetupOverride
+	}
+
+	store := beszel.CredsStore{}
+	creds, enabled, err := store.Resolve()
+	if err != nil {
+		return HubSetup{Configured: false, Error: err.Error()}
+	}
+	if !enabled {
+		return HubSetup{Configured: false}
+	}
+
+	hub := HubSetup{Configured: true, URL: creds.URL}
+	client, err := beszel.NewClient(creds.URL, creds.Email, creds.Password, beszel.Options{})
+	if err != nil {
+		hub.Error = err.Error()
+		return hub
+	}
+	if err := client.Authenticate(ctx); err != nil {
+		hub.Error = err.Error()
+		return hub
+	}
+	systems, err := client.ListSystems(ctx)
+	if err != nil {
+		hub.Error = err.Error()
+		return hub
+	}
+	report := beszel.BuildMappingReport(beszel.ReportInput{
+		Servers:    servers,
+		Systems:    systems,
+		Configured: true,
+		HubURL:     creds.URL,
+	})
+	hub.Report = &report
+	return hub
 }

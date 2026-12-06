@@ -107,14 +107,32 @@ const (
 	DoctorFail = "fail"
 )
 
+// Doctor check levels (setup recommendations). Empty Level means required.
+const (
+	DoctorLevelRequired    = "required"
+	DoctorLevelRecommended = "recommended"
+	DoctorLevelOptional    = "optional"
+)
+
 // DoctorCheck is one structured diagnostic item with remediation hint.
 type DoctorCheck struct {
 	ID        string `json:"id"`
 	ServerID  string `json:"serverId,omitempty"`
 	Status    string `json:"status"`
+	Level     string `json:"level,omitempty"`
 	Message   string `json:"message"`
 	Hint      string `json:"hint,omitempty"`
 	LatencyMS int64  `json:"latencyMs,omitempty"`
+}
+
+// EffectiveLevel returns Level, defaulting empty to required.
+func (c DoctorCheck) EffectiveLevel() string {
+	switch c.Level {
+	case DoctorLevelRecommended, DoctorLevelOptional:
+		return c.Level
+	default:
+		return DoctorLevelRequired
+	}
 }
 
 // DoctorResult is the fleetloom doctor / fleet_doctor payload.
