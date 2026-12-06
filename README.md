@@ -103,5 +103,5 @@ Full field-by-field guide: [inventory](https://fleetloom.theemate.com/docs/inven
 - Central controller over SSH first (no agent on every host yet); Tailscale optional
 - Read-only remote probes — see [safety](https://fleetloom.theemate.com/docs/safety/)
 - Deterministic capacity/placement rules first; optional natural-language inference only at the edge
-- Thin product: do not reinvent Beszel/Netdata
+- Thin product: do not reinvent Beszel/Netdata — optional Hub enrichment via `fleetloom telemetry login` ([telemetry](https://fleetloom.theemate.com/docs/telemetry/))
 - Shared vocabulary: host, workload, drift, and related concepts are named in the [data model](https://fleetloom.theemate.com/docs/data-model/) (Go types remain the source of truth); JSON Schema + optional JSON-LD context in [`schemas/`](schemas/)

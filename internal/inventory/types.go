@@ -45,6 +45,21 @@ type DeployProfile struct {
 	Notes        string `json:"notes,omitempty"`
 }
 
+// Telemetry provider ids accepted in inventory (v1: Beszel Hub only).
+const TelemetryProviderBeszel = "beszel"
+
+// KnownTelemetryProviders is the controlled set of telemetry.provider values.
+var KnownTelemetryProviders = map[string]struct{}{
+	TelemetryProviderBeszel: {},
+}
+
+// TelemetryConfig maps a host to an optional external metrics provider.
+// Secrets stay in env; this block only names the provider and provider-native system id.
+type TelemetryConfig struct {
+	Provider string `json:"provider"`
+	System   string `json:"system,omitempty"`
+}
+
 // ServerConfig is one inventory entry before defaults are applied.
 type ServerConfig struct {
 	ID               string              `json:"id"`
@@ -54,6 +69,7 @@ type ServerConfig struct {
 	ExpectedServices []string            `json:"expectedServices,omitempty"`
 	StorageMount     string              `json:"storageMount,omitempty"`
 	DeployProfile    *DeployProfile      `json:"deployProfile,omitempty"`
+	Telemetry        *TelemetryConfig    `json:"telemetry,omitempty"`
 	Constraints      ResourceConstraints `json:"constraints,omitempty"`
 	Notes            string              `json:"notes,omitempty"`
 	Enabled          bool                `json:"enabled"`
@@ -100,6 +116,7 @@ type ResolvedServer struct {
 	ExpectedServices []string
 	StorageMount     string
 	DeployProfile    *DeployProfile
+	Telemetry        *TelemetryConfig
 	Constraints      ResourceConstraints
 	Notes            string
 	Enabled          bool

@@ -1,7 +1,9 @@
 package model
 
 import (
+	"fmt"
 	"math"
+	"strings"
 	"time"
 )
 
@@ -68,49 +70,60 @@ type DriftFinding struct {
 	Detail   string `json:"detail,omitempty"`
 }
 
+// TelemetryProvenance records optional external metric enrichment on HostFacts.
+// Provider is a plain string (e.g. "beszel") so new providers need no model change.
+// Secrets never appear here — only non-secret ids and window metadata.
+type TelemetryProvenance struct {
+	Provider string `json:"provider"`
+	SystemID string `json:"systemId,omitempty"`
+	Window   string `json:"window,omitempty"`
+	Samples  int    `json:"samples,omitempty"`
+}
+
 // HostFacts is normalized capacity and service state for one server.
 type HostFacts struct {
-	ServerID                 string              `json:"serverId"`
-	Name                     string              `json:"name"`
-	Hostname                 string              `json:"hostname,omitempty"`
-	Tags                     []string            `json:"tags,omitempty"`
-	ExpectedServices         []string            `json:"expectedServices,omitempty"`
-	StorageMount             string              `json:"storageMount,omitempty"`
-	Reachable                bool                `json:"reachable"`
-	CPUCores                 int                 `json:"cpuCores,omitempty"`
-	Load1                    float64             `json:"load1,omitempty"`
-	Load5                    float64             `json:"load5,omitempty"`
-	Load15                   float64             `json:"load15,omitempty"`
-	UptimeSeconds            float64             `json:"uptimeSeconds,omitempty"`
-	MemoryTotalMB            int64               `json:"memoryTotalMb,omitempty"`
-	MemoryUsedMB             int64               `json:"memoryUsedMb,omitempty"`
-	MemoryAvailMB            int64               `json:"memoryAvailMb,omitempty"`
-	SwapTotalMB              int64               `json:"swapTotalMb,omitempty"`
-	SwapUsedMB               int64               `json:"swapUsedMb,omitempty"`
-	MemoryPSI                *PSIMemoryFacts     `json:"memoryPsi,omitempty"`
-	DiskTotalGB              float64             `json:"diskTotalGb,omitempty"`
-	DiskFreeGB               float64             `json:"diskFreeGb,omitempty"`
-	DiskUsedPercent          float64             `json:"diskUsedPercent,omitempty"`
-	Mounts                   []MountFacts        `json:"mounts,omitempty"`
-	RebootRequired           bool                `json:"rebootRequired,omitempty"`
-	RebootPackages           []string            `json:"rebootPackages,omitempty"`
-	KernelRunning            string              `json:"kernelRunning,omitempty"`
-	KernelInstalledLatest    string              `json:"kernelInstalledLatest,omitempty"`
-	KernelUpdatePending      bool                `json:"kernelUpdatePending,omitempty"`
-	FailedUnits              []string            `json:"failedUnits,omitempty"`
-	ServiceRestartsSuggested []string            `json:"serviceRestartsSuggested,omitempty"`
-	ListeningPorts           []int               `json:"listeningPorts,omitempty"`
-	GPUs                     []GPUFacts          `json:"gpus,omitempty"`
-	Containers               []ContainerFacts    `json:"containers,omitempty"`
-	DockerPSFormat           string              `json:"dockerPsFormat,omitempty"` // rich|simple|minimal|none from collect ladder
-	DockerNetworks           []string            `json:"dockerNetworks,omitempty"`
-	ComposeStackDirs         []ComposeStackDir   `json:"composeStackDirs,omitempty"`
-	Proxies                  []ProxyFacts        `json:"proxies,omitempty"`
-	ContainerNetworks        map[string][]string `json:"containerNetworks,omitempty"`
-	TailscaleServe           bool                `json:"tailscaleServe,omitempty"`
-	CollectedAt              time.Time           `json:"collectedAt"`
-	CollectionIssues         []CollectionIssue   `json:"collectionIssues,omitempty"`
-	CollectionErrors         []string            `json:"collectionErrors,omitempty"` // derived from CollectionIssues for compatibility
+	ServerID                 string               `json:"serverId"`
+	Name                     string               `json:"name"`
+	Hostname                 string               `json:"hostname,omitempty"`
+	Tags                     []string             `json:"tags,omitempty"`
+	ExpectedServices         []string             `json:"expectedServices,omitempty"`
+	StorageMount             string               `json:"storageMount,omitempty"`
+	Reachable                bool                 `json:"reachable"`
+	CPUCores                 int                  `json:"cpuCores,omitempty"`
+	Load1                    float64              `json:"load1,omitempty"`
+	Load5                    float64              `json:"load5,omitempty"`
+	Load15                   float64              `json:"load15,omitempty"`
+	UptimeSeconds            float64              `json:"uptimeSeconds,omitempty"`
+	MemoryTotalMB            int64                `json:"memoryTotalMb,omitempty"`
+	MemoryUsedMB             int64                `json:"memoryUsedMb,omitempty"`
+	MemoryAvailMB            int64                `json:"memoryAvailMb,omitempty"`
+	SwapTotalMB              int64                `json:"swapTotalMb,omitempty"`
+	SwapUsedMB               int64                `json:"swapUsedMb,omitempty"`
+	MemoryPSI                *PSIMemoryFacts      `json:"memoryPsi,omitempty"`
+	DiskTotalGB              float64              `json:"diskTotalGb,omitempty"`
+	DiskFreeGB               float64              `json:"diskFreeGb,omitempty"`
+	DiskUsedPercent          float64              `json:"diskUsedPercent,omitempty"`
+	Mounts                   []MountFacts         `json:"mounts,omitempty"`
+	RebootRequired           bool                 `json:"rebootRequired,omitempty"`
+	RebootPackages           []string             `json:"rebootPackages,omitempty"`
+	KernelRunning            string               `json:"kernelRunning,omitempty"`
+	KernelInstalledLatest    string               `json:"kernelInstalledLatest,omitempty"`
+	KernelUpdatePending      bool                 `json:"kernelUpdatePending,omitempty"`
+	FailedUnits              []string             `json:"failedUnits,omitempty"`
+	ServiceRestartsSuggested []string             `json:"serviceRestartsSuggested,omitempty"`
+	ListeningPorts           []int                `json:"listeningPorts,omitempty"`
+	GPUs                     []GPUFacts           `json:"gpus,omitempty"`
+	Containers               []ContainerFacts     `json:"containers,omitempty"`
+	DockerPSFormat           string               `json:"dockerPsFormat,omitempty"` // rich|simple|minimal|none from collect ladder
+	DockerNetworks           []string             `json:"dockerNetworks,omitempty"`
+	ComposeStackDirs         []ComposeStackDir    `json:"composeStackDirs,omitempty"`
+	Proxies                  []ProxyFacts         `json:"proxies,omitempty"`
+	ContainerNetworks        map[string][]string  `json:"containerNetworks,omitempty"`
+	TailscaleServe           bool                 `json:"tailscaleServe,omitempty"`
+	CollectedAt              time.Time            `json:"collectedAt"`
+	CollectionIssues         []CollectionIssue    `json:"collectionIssues,omitempty"`
+	CollectionErrors         []string             `json:"collectionErrors,omitempty"` // derived from CollectionIssues for compatibility
+	Telemetry                *TelemetryProvenance `json:"telemetry,omitempty"`
 }
 
 // PSIMemoryFacts holds /proc/pressure/memory averages when the kernel exposes PSI.
@@ -210,6 +223,23 @@ func (h HostFacts) SustainedLoadWindow() string {
 		return "load5"
 	}
 	return "load1"
+}
+
+// TelemetryLoadNote is a short provenance phrase when Hub enrichment applied
+// load (e.g. "load5 from beszel 15m avg"). Empty when no telemetry provenance.
+func (h HostFacts) TelemetryLoadNote() string {
+	if h.Telemetry == nil {
+		return ""
+	}
+	provider := strings.TrimSpace(h.Telemetry.Provider)
+	if provider == "" {
+		return ""
+	}
+	window := strings.TrimSpace(h.Telemetry.Window)
+	if window == "" {
+		window = "15m"
+	}
+	return fmt.Sprintf("%s from %s %s avg", h.SustainedLoadWindow(), provider, window)
 }
 
 // PlacementLoadPerCore is the larger of 1- and 5-minute load per core, so

@@ -12,6 +12,7 @@ import (
 	"github.com/Rouche01/fleetloom/internal/diagnose"
 	"github.com/Rouche01/fleetloom/internal/inventory"
 	"github.com/Rouche01/fleetloom/internal/model"
+	"github.com/Rouche01/fleetloom/internal/telemetry"
 )
 
 //go:embed fixtures/demo-inventory.json fixtures/remote_vps1.txt fixtures/remote_home.txt fixtures/remote_diagnose_vps1.txt
@@ -64,7 +65,8 @@ func NewApp() (*app.App, error) {
 	}
 
 	return &app.App{
-		Inventory: inv,
+		Inventory:          inv,
+		TelemetryProviders: []telemetry.Provider{}, // offline demo: never call a real Hub
 		Collector: &collect.Collector{
 			Runner: &fixtureRunner{out: map[string]string{
 				"vps-1":    string(sovg),

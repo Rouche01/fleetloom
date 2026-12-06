@@ -38,12 +38,16 @@ func Fleet(snap model.FleetSnapshot) string {
 	var heaviestCPU float64
 	var rebootHosts, failedUnitHosts, swapHosts []string
 	degradedCount := 0
+	telemetryEnriched := 0
 
 	for _, h := range snap.Hosts {
 		label := displayName(h)
 		if !h.Reachable {
 			unreachable = append(unreachable, label)
 			continue
+		}
+		if h.Telemetry != nil && strings.TrimSpace(h.Telemetry.Provider) != "" {
+			telemetryEnriched++
 		}
 		underPressure, swapOccupied := hostPressureSignals(h)
 		if swapOccupied {
@@ -112,6 +116,11 @@ func Fleet(snap model.FleetSnapshot) string {
 	}
 	if driftPart := summarizeDrift(snap.Drift); driftPart != "" {
 		parts = append(parts, driftPart)
+	}
+	if telemetryEnriched == 1 {
+		parts = append(parts, "1 host uses Hub telemetry for load/memory")
+	} else if telemetryEnriched > 1 {
+		parts = append(parts, fmt.Sprintf("%d hosts use Hub telemetry for load/memory", telemetryEnriched))
 	}
 	if len(pressure) == 0 && len(unreachable) == 0 && degradedCount == 0 && len(snap.Drift) == 0 &&
 		len(rebootHosts) == 0 && len(failedUnitHosts) == 0 {

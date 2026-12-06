@@ -148,3 +148,22 @@ func TestLoadWindowHelpers(t *testing.T) {
 		}
 	}
 }
+
+func TestTelemetryLoadNote(t *testing.T) {
+	t.Parallel()
+	if got := (model.HostFacts{}).TelemetryLoadNote(); got != "" {
+		t.Fatalf("empty = %q", got)
+	}
+	h := model.HostFacts{
+		Load5: 1.2,
+		Telemetry: &model.TelemetryProvenance{
+			Provider: "beszel",
+			Window:   "15m",
+			Samples:  12,
+		},
+	}
+	got := h.TelemetryLoadNote()
+	if got != "load5 from beszel 15m avg" {
+		t.Fatalf("got %q", got)
+	}
+}

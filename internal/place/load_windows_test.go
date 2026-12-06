@@ -47,6 +47,37 @@ func TestScoreRejectsIdleTroughOnSustainedLoad(t *testing.T) {
 	}
 }
 
+func TestScoreMentionsTelemetryProvenance(t *testing.T) {
+	t.Parallel()
+	maxLoad := 0.85
+	servers := []inventory.ResolvedServer{
+		{ID: "home", Name: "home", Constraints: inventory.ResourceConstraints{MaxCpuLoadPerCore: &maxLoad}},
+	}
+	snap := &model.FleetSnapshot{Hosts: []model.HostFacts{{
+		ServerID: "home", Name: "home", Reachable: true, CPUCores: 4,
+		Load1: 0.4, Load5: 0.4, MemoryAvailMB: 8000, DiskFreeGB: 100,
+		Telemetry: &model.TelemetryProvenance{Provider: "beszel", Window: "15m", Samples: 15},
+	}}}
+	decision := place.Score(model.WorkloadRequest{Name: "app"}, servers, snap, place.Options{})
+	if len(decision.Candidates) != 1 {
+		t.Fatalf("candidates = %d", len(decision.Candidates))
+	}
+	c := decision.Candidates[0]
+	if !slices.Contains(c.Pros, "load5 from beszel 15m avg") {
+		t.Fatalf("pros = %v", c.Pros)
+	}
+	found := false
+	for _, b := range c.ScoreBreakdown {
+		if b.Category == "cpu" && strings.Contains(b.Reason, "load5 from beszel 15m avg") {
+			found = true
+			break
+		}
+	}
+	if !found {
+		t.Fatalf("cpu breakdown missing provenance: %#v", c.ScoreBreakdown)
+	}
+}
+
 func TestScoreRanksIdleTroughBelowQuietPeer(t *testing.T) {
 	t.Parallel()
 

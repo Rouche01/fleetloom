@@ -35,6 +35,14 @@ func ResolveServer(server ServerConfig, inv *Inventory) ResolvedServer {
 		profile = &cp
 	}
 
+	var telemetry *TelemetryConfig
+	if server.Telemetry != nil {
+		cp := *server.Telemetry
+		cp.Provider = strings.TrimSpace(cp.Provider)
+		cp.System = strings.TrimSpace(cp.System)
+		telemetry = &cp
+	}
+
 	return ResolvedServer{
 		ID:               server.ID,
 		Name:             name,
@@ -43,6 +51,7 @@ func ResolveServer(server ServerConfig, inv *Inventory) ResolvedServer {
 		ExpectedServices: services,
 		StorageMount:     strings.TrimSpace(server.StorageMount),
 		DeployProfile:    profile,
+		Telemetry:        telemetry,
 		Constraints:      constraints,
 		Notes:            server.Notes,
 		Enabled:          server.Enabled,

@@ -30,7 +30,7 @@ func (a *App) Host(ctx context.Context, serverID string) (*model.HostDetail, err
 	}
 
 	enabled := inventory.ResolveEnabledServers(inv)
-	snap := a.collector().CollectFleet(ctx, enabled)
+	snap := a.collectFleet(ctx, enabled)
 	var facts model.HostFacts
 	found := false
 	for _, h := range snap.Hosts {
@@ -87,7 +87,7 @@ func (a *App) Find(ctx context.Context, query string) (*model.FindResult, error)
 		return nil, err
 	}
 	servers := inventory.ResolveEnabledServers(inv)
-	snap := a.collector().CollectFleet(ctx, servers)
+	snap := a.collectFleet(ctx, servers)
 	needle := strings.ToLower(query)
 	portQuery, portErr := strconv.Atoi(query)
 
@@ -198,7 +198,7 @@ func (a *App) Compare(ctx context.Context, ids []string) (*model.CompareResult, 
 	}
 
 	enabled := inventory.ResolveEnabledServers(inv)
-	snap := a.collector().CollectFleet(ctx, enabled)
+	snap := a.collectFleet(ctx, enabled)
 	byID := map[string]model.HostFacts{}
 	for _, h := range snap.Hosts {
 		byID[strings.ToLower(h.ServerID)] = h

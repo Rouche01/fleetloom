@@ -161,6 +161,68 @@ func TestFindServerCaseInsensitive(t *testing.T) {
 	}
 }
 
+func TestParseAcceptsTelemetryMapping(t *testing.T) {
+	t.Parallel()
+
+	inv, err := inventory.Parse([]byte(`{
+		"version": 1,
+		"servers": [{
+			"id": "home",
+			"ssh": {"host": "home"},
+			"telemetry": {"provider": "beszel", "system": "home"}
+		}]
+	}`))
+	if err != nil {
+		t.Fatalf("Parse: %v", err)
+	}
+	tel := inv.Servers[0].Telemetry
+	if tel == nil || tel.Provider != "beszel" || tel.System != "home" {
+		t.Fatalf("telemetry = %#v, want beszel/home", tel)
+	}
+	resolved := inventory.ResolveServer(inv.Servers[0], inv)
+	if resolved.Telemetry == nil || resolved.Telemetry.Provider != "beszel" || resolved.Telemetry.System != "home" {
+		t.Fatalf("resolved telemetry = %#v", resolved.Telemetry)
+	}
+}
+
+func TestParseRejectsUnknownTelemetryProvider(t *testing.T) {
+	t.Parallel()
+
+	_, err := inventory.Parse([]byte(`{
+		"version": 1,
+		"servers": [{
+			"id": "home",
+			"ssh": {"host": "home"},
+			"telemetry": {"provider": "netdata", "system": "home"}
+		}]
+	}`))
+	if err == nil {
+		t.Fatal("expected error")
+	}
+	if !strings.Contains(err.Error(), "unknown telemetry provider") {
+		t.Fatalf("error = %q, want unknown telemetry provider", err.Error())
+	}
+}
+
+func TestParseRejectsTelemetryWithoutProvider(t *testing.T) {
+	t.Parallel()
+
+	_, err := inventory.Parse([]byte(`{
+		"version": 1,
+		"servers": [{
+			"id": "home",
+			"ssh": {"host": "home"},
+			"telemetry": {"system": "home"}
+		}]
+	}`))
+	if err == nil {
+		t.Fatal("expected error")
+	}
+	if !strings.Contains(err.Error(), "provider") {
+		t.Fatalf("error = %q, want provider required", err.Error())
+	}
+}
+
 func containsString(items []string, want string) bool {
 	for _, item := range items {
 		if item == want {

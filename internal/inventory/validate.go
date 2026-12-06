@@ -122,6 +122,9 @@ func validateServer(server ServerConfig, index int, allowed map[string]struct{})
 	if err := validateDeployProfile(server.DeployProfile, prefix+".deployProfile"); err != nil {
 		return err
 	}
+	if err := validateTelemetry(server.Telemetry, prefix+".telemetry"); err != nil {
+		return err
+	}
 
 	return validateConstraints(server.Constraints, prefix+".constraints")
 }
@@ -132,6 +135,23 @@ func validateDeployProfile(p *DeployProfile, prefix string) error {
 	}
 	if dir := strings.TrimSpace(p.StacksDir); dir != "" && !strings.HasPrefix(dir, "/") {
 		return inventoryErrorf("invalid inventory: %s.stacksDir: must be an absolute path", prefix)
+	}
+	return nil
+}
+
+func validateTelemetry(t *TelemetryConfig, prefix string) error {
+	if t == nil {
+		return nil
+	}
+	provider := strings.TrimSpace(t.Provider)
+	if provider == "" {
+		return inventoryErrorf("invalid inventory: %s.provider: is required", prefix)
+	}
+	if _, ok := KnownTelemetryProviders[provider]; !ok {
+		return inventoryErrorf("invalid inventory: %s.provider: unknown telemetry provider %q", prefix, provider)
+	}
+	if t.System != "" && strings.TrimSpace(t.System) == "" {
+		return inventoryErrorf("invalid inventory: %s.system: must not be empty when set", prefix)
 	}
 	return nil
 }

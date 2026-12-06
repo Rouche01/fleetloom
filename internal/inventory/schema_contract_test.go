@@ -36,6 +36,26 @@ func TestInventorySchemaContract(t *testing.T) {
 		t.Fatal("missing $defs.server")
 	}
 	assertContainsAll(t, stringSlice(t, server["required"]), "id", "ssh")
+	serverProps, _ := server["properties"].(map[string]any)
+	if serverProps == nil {
+		t.Fatal("missing $defs.server.properties")
+	}
+	if _, ok := serverProps["telemetry"]; !ok {
+		t.Fatal("schema missing servers[].telemetry")
+	}
+	telem, _ := defs["telemetry"].(map[string]any)
+	if telem == nil {
+		t.Fatal("missing $defs.telemetry")
+	}
+	assertContainsAll(t, stringSlice(t, telem["required"]), "provider")
+	telemProps, _ := telem["properties"].(map[string]any)
+	provider, _ := telemProps["provider"].(map[string]any)
+	if provider == nil {
+		t.Fatal("missing $defs.telemetry.properties.provider")
+	}
+	for name := range KnownTelemetryProviders {
+		assertContainsAll(t, stringSlice(t, provider["enum"]), name)
+	}
 
 	known, _ := defs["knownTag"].(map[string]any)
 	if known == nil {

@@ -194,9 +194,13 @@ func scoreOne(req model.WorkloadRequest, server inventory.ResolvedServer, facts 
 		reject(fmt.Sprintf("free disk %.1f GiB below required %.1f GiB", facts.DiskFreeGB, minDisk))
 	}
 	if maxLoad > 0 && facts.CPUCores > 0 && facts.SustainedLoadPerCore() >= maxLoad {
-		reject(fmt.Sprintf("sustained %s/core %.2f at or above max %.2f (load1/core %.2f, load5/core %.2f)",
+		msg := fmt.Sprintf("sustained %s/core %.2f at or above max %.2f (load1/core %.2f, load5/core %.2f)",
 			facts.SustainedLoadWindow(), facts.SustainedLoadPerCore(), maxLoad,
-			facts.LoadPerCore(), facts.Load5PerCore()))
+			facts.LoadPerCore(), facts.Load5PerCore())
+		if note := facts.TelemetryLoadNote(); note != "" {
+			msg += " (" + note + ")"
+		}
+		reject(msg)
 	}
 	if server.Constraints.MaxDiskUsedPercent != nil && facts.DiskUsedPercent > *server.Constraints.MaxDiskUsedPercent {
 		reject(fmt.Sprintf("disk used %.0f%% above max %.0f%%", facts.DiskUsedPercent, *server.Constraints.MaxDiskUsedPercent))
@@ -237,7 +241,11 @@ func scoreOne(req model.WorkloadRequest, server inventory.ResolvedServer, facts 
 	if facts.CPUCores > 0 {
 		loadDelta := math.Max(0, 20-facts.PlacementLoadPerCore()*20)
 		score += loadDelta
-		add("cpu", loadDelta, fmt.Sprintf("load1/core %.2f, load5/core %.2f", facts.LoadPerCore(), facts.Load5PerCore()))
+		cpuReason := fmt.Sprintf("load1/core %.2f, load5/core %.2f", facts.LoadPerCore(), facts.Load5PerCore())
+		if note := facts.TelemetryLoadNote(); note != "" {
+			cpuReason += " (" + note + ")"
+		}
+		add("cpu", loadDelta, cpuReason)
 	}
 
 	if _, ok := workloadTags["storage-heavy"]; ok {
@@ -352,6 +360,9 @@ func scoreOne(req model.WorkloadRequest, server inventory.ResolvedServer, facts 
 		c.Pros = append(c.Pros, "CPU load is comfortable")
 	} else if facts.CPUCores > 0 && facts.PlacementLoadPerCore() > 0.75 {
 		c.Cons = append(c.Cons, "CPU load is elevated")
+	}
+	if note := facts.TelemetryLoadNote(); note != "" {
+		c.Pros = append(c.Pros, note)
 	}
 
 	if !c.Eligible {

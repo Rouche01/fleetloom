@@ -42,6 +42,7 @@ GUI apps often omit Homebrew / nvm from `PATH`. Prefer an absolute `FLEETLOOM_BI
 | --- | --- | --- |
 | `FLEETLOOM_BIN` | `fleetloom` (resolved via PATH + Homebrew dirs) | Go CLI binary |
 | `FLEETLOOM_INVENTORY` | Go CLI default | Inventory JSON path |
+| `FLEETLOOM_BESZEL_*` | unset | Optional Hub overrides; prefer `fleetloom telemetry login` so passwords stay out of MCP config ([telemetry](https://fleetloom.theemate.com/docs/telemetry/)) |
 
 ## Develop from source
 

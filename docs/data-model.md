@@ -14,8 +14,8 @@ The canonical runtime definition lives in Go (`internal/model`, `internal/invent
 
 | Layer | What it is | Where |
 | --- | --- | --- |
-| **Declared** | Operator intent you write ahead of time | Inventory `servers.json` (`ServerConfig`, policies, constraints, tags, `expectedServices`, `deployProfile`) |
-| **Observed** | Facts from one live SSH poll | `HostFacts` inside a `FleetSnapshot` |
+| **Declared** | Operator intent you write ahead of time | Inventory `servers.json` (`ServerConfig`, policies, constraints, tags, `expectedServices`, `deployProfile`, optional `telemetry`) |
+| **Observed** | Facts from one live SSH poll (optionally enriched) | `HostFacts` inside a `FleetSnapshot` |
 | **Derived** | Deterministic analysis over declared + observed | Drift, policy findings, placement scores, headroom, maintenance, deploy briefs |
 
 Declared data does not replace live Docker/CPU/RAM/disk. Observed data does not invent tags or expected services. Placement and advice always combine both.
@@ -35,8 +35,10 @@ place / analyze / advise ──► summaries + JSON
 | Concept | Slug | Go type | Meaning |
 | --- | --- | --- | --- |
 | Inventory | `inventory` | `inventory.Inventory` | Versioned fleet declaration: defaults, policies, servers. |
-| Host (declared) | `host-config` | `inventory.ServerConfig` / `ResolvedServer` | One SSH-reachable machine: id, ssh target, tags, expected services, constraints, optional deploy profile. |
-| Host (observed) | `host` | `model.HostFacts` | Normalized capacity and service state for one server after a poll (reachable, CPU/RAM/disk, containers, issues). |
+| Host (declared) | `host-config` | `inventory.ServerConfig` / `ResolvedServer` | One SSH-reachable machine: id, ssh target, tags, expected services, constraints, optional deploy profile / telemetry mapping. |
+| Host (observed) | `host` | `model.HostFacts` | Normalized capacity and service state for one server after a poll (reachable, CPU/RAM/disk, containers, issues; optional `telemetry` provenance). |
+| Telemetry mapping | `telemetry-config` | `inventory.TelemetryConfig` | Declared Hub provider + system id (no secrets). See [telemetry](telemetry.md). |
+| Telemetry provenance | `telemetry` | `model.TelemetryProvenance` | Non-secret enrichment metadata on observed facts (`provider`, `systemId`, window, samples). |
 | Fleet snapshot | `fleet-snapshot` | `model.FleetSnapshot` | Parallel poll across inventory at one `collectedAt`, plus optional drift findings. |
 | Container | `container` | `model.ContainerFacts` | One Docker container: name/image/state, CPU/memory stats, optional Compose project. |
 | Mount | `mount` | `model.MountFacts` | One real filesystem from `df` (size, free, used %). |
@@ -65,6 +67,8 @@ Field-level inventory reference: [inventory](inventory.md). MCP tool mapping: [M
 | Host (declared) | `expects` | Expected service | Name string; not a live container |
 | Host (declared) | `constrains` | Resource thresholds | Merged defaults + per-host |
 | Host (declared) | `profiles` | Deploy profile | Optional pin for stacks/proxy/domain |
+| Host (declared) | `maps-telemetry` | Telemetry mapping | Optional Hub provider + system id |
+| Host (observed) | `enriched-by` | Telemetry provenance | Optional after Hub enrich; SSH remains primary |
 | Host (observed) | `runs` | Container | From Docker poll |
 | Host (observed) | `has-mount` | Mount | From `df` |
 | Host (observed) | `has-gpu` | GPU | Optional |

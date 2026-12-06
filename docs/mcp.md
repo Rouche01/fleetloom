@@ -176,6 +176,11 @@ Toggle the MCP server off/on (or quit the client), then start a **new** chat. Op
 | --- | --- | --- |
 | `FLEETLOOM_BIN` | `fleetloom` on `PATH` (+ Homebrew probes) | Go binary to execute |
 | `FLEETLOOM_INVENTORY` | Go CLI default (`~/.config/fleetloom/servers.json` when present) | Inventory file |
+| `FLEETLOOM_BESZEL_URL` | unset | Optional Beszel Hub URL override (see [telemetry](telemetry.md)) |
+| `FLEETLOOM_BESZEL_EMAIL` | unset | Optional Hub email override |
+| `FLEETLOOM_BESZEL_PASSWORD` | unset | Optional Hub password override (prefer `fleetloom telemetry login`) |
+
+**Optional Hub enrichment:** prefer `fleetloom telemetry login` so Hub credentials live in `~/.config/fleetloom/telemetry.beszel.json` (0600). The MCP adapter does **not** need those secrets in `mcp.json`—the CLI reads the same file. The three `FLEETLOOM_BESZEL_*` vars are overrides for CI / one-offs only.
 
 Each tool also accepts an optional `inventory` argument to override the path for one call.
 

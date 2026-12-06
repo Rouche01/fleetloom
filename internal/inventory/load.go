@@ -38,6 +38,7 @@ type serverWire struct {
 	ExpectedServices []string            `json:"expectedServices,omitempty"`
 	StorageMount     string              `json:"storageMount,omitempty"`
 	DeployProfile    *DeployProfile      `json:"deployProfile,omitempty"`
+	Telemetry        *TelemetryConfig    `json:"telemetry,omitempty"`
 	Constraints      ResourceConstraints `json:"constraints,omitempty"`
 	Notes            string              `json:"notes,omitempty"`
 	Enabled          *bool               `json:"enabled"`
@@ -86,6 +87,7 @@ func Parse(raw []byte) (*Inventory, error) {
 			ExpectedServices: services,
 			StorageMount:     w.StorageMount,
 			DeployProfile:    w.DeployProfile,
+			Telemetry:        w.Telemetry,
 			Constraints:      w.Constraints,
 			Notes:            w.Notes,
 			Enabled:          enabled,

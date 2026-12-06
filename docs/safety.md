@@ -54,9 +54,9 @@ Source of truth: [`internal/diagnose/script.go`](../internal/diagnose/script.go)
 
 ## What stays on your machine
 
-- **No telemetry.** Fleetloom does not phone home, and the CLI makes no network calls of its own. The only outbound connections are the SSH sessions you configured.
-- **Local files only.** Your inventory lives in `~/.config/fleetloom/` (or wherever you point `-i`). A short-lived snapshot cache lives in `~/.cache/fleetloom/` (files are `0600`, 30-second TTL, keyed by your host list). Pass `--no-cache` to skip it, or delete the folder any time. See [snapshot caching](how-it-works.md#snapshot-caching).
-- **Nothing is installed remotely.** The probe script is sent as the SSH command itself and writes no files on the host.
+- **No phone-home.** Fleetloom does not report usage to us. Outbound connections are the SSH sessions you configured, plus an **optional** read-only HTTP call to a metrics Hub you configure (Beszel) for historical enrichment. If Hub env/login is unset, behavior stays SSH-only. See [telemetry](telemetry.md).
+- **Local files only.** Your inventory lives in `~/.config/fleetloom/` (or wherever you point `-i`). Optional Hub credentials from `fleetloom telemetry login` live there too (`telemetry.beszel.json`, mode `0600`)—never in `servers.json`. A short-lived snapshot cache lives in `~/.cache/fleetloom/` (files are `0600`, 30-second TTL, keyed by your host list; no Hub passwords). Pass `--no-cache` to skip it, or delete the folder any time. See [snapshot caching](how-it-works.md#snapshot-caching).
+- **Nothing is installed remotely.** The probe script is sent as the SSH command itself and writes no files on the host. Fleetloom never talks to Beszel agents on hosts—only the Hub API you point at.
 
 ## What the LLM can and can't see
 
@@ -80,4 +80,4 @@ Host keys: Fleetloom connects with `StrictHostKeyChecking=accept-new`, so the fi
 2. Use `fleetloom doctor` to see reachability and tooling gaps before relying on placement.
 3. Treat CLI/MCP output as advice — review before you change a host.
 
-See also: [diagnose](diagnose.md), [inventory](inventory.md), [install](install.md), [MCP](mcp.md).
+See also: [diagnose](diagnose.md), [telemetry](telemetry.md), [inventory](inventory.md), [install](install.md), [MCP](mcp.md).

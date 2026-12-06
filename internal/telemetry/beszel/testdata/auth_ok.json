@@ -1,0 +1,7 @@
+{
+  "token": "test-token-abc",
+  "record": {
+    "id": "user001",
+    "email": "ops@example.com"
+  }
+}
