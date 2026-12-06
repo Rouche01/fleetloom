@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Cut a Fleetloom CLI release: tag vX.Y.Z on main and push to trigger GoReleaser.
-# Full checklist: docs/release.md
+# Requires curated notes at docs/releases/vX.Y.Z.md (see docs/release.md).
 set -euo pipefail
 
 usage() {
@@ -8,6 +8,10 @@ usage() {
 Usage: scripts/release-cli.sh <X.Y.Z> [--dry-run] [--skip-tests] [--yes]
 
 Creates annotated tag vX.Y.Z on origin/main and pushes it (triggers .github/workflows/release.yml).
+
+Requires on the tagged commit:
+  docs/releases/vX.Y.Z.md     curated GitHub Release body (required)
+  docs/releases/vX.Y.Z.name   optional one-line release title
 
 Options:
   --dry-run      Print actions only; do not tag or push
@@ -64,6 +68,9 @@ TAG="v${VERSION}"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 
+NOTES_PATH="docs/releases/${TAG}.md"
+NAME_PATH="docs/releases/${TAG}.name"
+
 if ! git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
   echo "not a git repository" >&2
   exit 1
@@ -73,6 +80,29 @@ if [[ -n "$(git status --porcelain)" ]]; then
   echo "working tree is dirty; commit or stash first" >&2
   git status -sb >&2
   exit 1
+fi
+
+if [[ ! -f "$NOTES_PATH" ]]; then
+  echo "missing curated release notes: $NOTES_PATH" >&2
+  echo "Write the GitHub Release body (see docs/release.md), commit it on main, then re-run." >&2
+  exit 1
+fi
+
+if ! git cat-file -e "HEAD:${NOTES_PATH}" 2>/dev/null; then
+  echo "$NOTES_PATH exists on disk but is not in HEAD; commit it before tagging." >&2
+  exit 1
+fi
+
+RELEASE_NAME="$TAG"
+if [[ -f "$NAME_PATH" ]]; then
+  if ! git cat-file -e "HEAD:${NAME_PATH}" 2>/dev/null; then
+    echo "$NAME_PATH exists on disk but is not in HEAD; commit it before tagging." >&2
+    exit 1
+  fi
+  RELEASE_NAME="$(tr -d '\r' < "$NAME_PATH" | sed -n '1p' | sed 's/[[:space:]]*$//')"
+  if [[ -z "$RELEASE_NAME" ]]; then
+    RELEASE_NAME="$TAG"
+  fi
 fi
 
 git fetch origin main --tags
@@ -112,7 +142,13 @@ fi
 echo
 echo "Ready to release CLI $TAG from origin/main"
 echo "  commit: $(git rev-parse --short HEAD) $(git log -1 --pretty=%s)"
-echo "  action: annotated tag + push → GoReleaser + Homebrew cask"
+echo "  title:  $RELEASE_NAME"
+echo "  notes:  $NOTES_PATH ($(wc -l < "$NOTES_PATH" | tr -d ' ') lines)"
+echo "  action: annotated tag + push → GoReleaser (--release-notes) + Homebrew cask"
+echo
+echo "----- notes preview (first 20 lines) -----"
+sed -n '1,20p' "$NOTES_PATH"
+echo "------------------------------------------"
 echo
 
 if [[ "$ASSUME_YES" -eq 0 ]]; then
@@ -130,6 +166,7 @@ if [[ "$DRY_RUN" -eq 1 ]]; then
   echo "dry-run: would run:"
   echo "  git tag -a $TAG -m \"Release $TAG\""
   echo "  git push origin $TAG"
+  echo "CI will publish with --release-notes=$NOTES_PATH and RELEASE_NAME=$(printf %q "$RELEASE_NAME")"
   exit 0
 fi
 

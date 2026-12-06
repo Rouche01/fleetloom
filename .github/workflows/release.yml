@@ -1,6 +1,6 @@
 name: release
 
-# Full checklist: docs/release.md (tag v*, verify GitHub Release + Homebrew)
+# Full checklist: docs/release.md (tag v*, curated notes in docs/releases/, verify GitHub Release + Homebrew)
 
 on:
   push:
@@ -19,6 +19,32 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: Load release notes
+        id: notes
+        run: |
+          set -euo pipefail
+          NOTES="docs/releases/${GITHUB_REF_NAME}.md"
+          if [[ ! -f "$NOTES" ]]; then
+            echo "Missing $NOTES" >&2
+            echo "Commit curated notes on main before tagging (see docs/release.md)." >&2
+            exit 1
+          fi
+          NAME_FILE="docs/releases/${GITHUB_REF_NAME}.name"
+          if [[ -f "$NAME_FILE" ]]; then
+            NAME="$(tr -d '\r' < "$NAME_FILE" | sed -n '1p' | sed 's/[[:space:]]*$//')"
+          else
+            NAME=""
+          fi
+          if [[ -z "$NAME" ]]; then
+            NAME="${GITHUB_REF_NAME}"
+          fi
+          {
+            echo "path=${NOTES}"
+            echo "name=${NAME}"
+          } >> "$GITHUB_OUTPUT"
+          echo "notes=$NOTES"
+          echo "name=$NAME"
+
       - name: Set up Go
         uses: actions/setup-go@v5
         with:
@@ -29,8 +55,9 @@ jobs:
         with:
           distribution: goreleaser
           version: "~> v2"
-          args: release --clean
+          args: release --clean --release-notes=${{ steps.notes.outputs.path }}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           # PAT with Contents: write on Rouche01/homebrew-fleetloom
           TAP_GITHUB_TOKEN: ${{ secrets.TAP_GITHUB_TOKEN }}
+          RELEASE_NAME: ${{ steps.notes.outputs.name }}

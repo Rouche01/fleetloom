@@ -53,6 +53,8 @@ release:
   github:
     owner: Rouche01
     name: fleetloom
+  # Set by .github/workflows/release.yml from docs/releases/<tag>.name (fallback: tag).
+  name_template: "{{ .Env.RELEASE_NAME }}"
   draft: false
   prerelease: auto
 

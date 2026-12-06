@@ -62,20 +62,29 @@ Expect only the new version (plus any intentional historical notes).
 
 - [ ] `main` is green; changelog-worthy changes are merged
 - [ ] Version in tag matches what you intend users to see (`fleetloom version` comes from GoReleaser ldflags)
+- [ ] Curated GitHub Release notes committed on `main` (required before tagging):
+
+  | File | Required? | Purpose |
+  | --- | --- | --- |
+  | [`docs/releases/vX.Y.Z.md`](releases/) | **yes** | Release body (Highlights, upgrade notes, optional Commits). GoReleaser uses `--release-notes` and skips its auto changelog. |
+  | [`docs/releases/vX.Y.Z.name`](releases/) | no | One-line GitHub release title (e.g. `v0.4.0 — Optional Beszel telemetry`). Defaults to the tag. |
+
+  Shape the `.md` like [v0.3.0](https://github.com/Rouche01/fleetloom/releases/tag/v0.3.0) / [`v0.4.0.md`](releases/v0.4.0.md): start at `## Highlights` (no H1 — the `.name` file owns the title).
 
 ### 2. Ship
 
-Preferred (checks clean `origin/main`, runs tests, tags, pushes):
+Preferred (checks clean `origin/main`, requires notes on `HEAD`, runs tests, tags, pushes):
 
 ```bash
-scripts/release-cli.sh 0.4.0           # prompts; use --dry-run first
+scripts/release-cli.sh 0.4.0           # prompts + notes preview; use --dry-run first
 scripts/release-cli.sh 0.4.0 --yes     # non-interactive
 ```
 
 Manual equivalent:
 
+- [ ] Confirm `docs/releases/vX.Y.Z.md` (and optional `.name`) are on `origin/main`
 - [ ] Tag and push: `git tag -a vX.Y.Z -m "Release vX.Y.Z" && git push origin vX.Y.Z`
-- [ ] Confirm Actions: `release` / GoReleaser succeeded
+- [ ] Confirm Actions: `release` / GoReleaser succeeded (body = notes file, title = `.name` or tag)
 - [ ] Confirm GitHub Release assets exist
 - [ ] Confirm Homebrew: `brew update && brew upgrade --cask fleetloom` (or install) lands `X.Y.Z`
 
@@ -83,6 +92,7 @@ Manual equivalent:
 
 - [ ] Spot-check `fleetloom status --demo` and `fleetloom place --demo` on the new binary
 - [ ] If MCP docs mention a minimum CLI version, update them
+- [ ] Do **not** hand-edit the release body for routine releases — fix the notes file and only re-edit on GitHub for emergencies
 
 CLI and MCP versions can diverge. That is fine; do not force them to match unless a feature requires it.
 
