@@ -1,6 +1,6 @@
 {
   "name": "@fleetloom/mcp",
-  "version": "0.3.1",
+  "version": "0.5.0",
   "description": "MCP server adapter that shells out to the Fleetloom Go CLI",
   "mcpName": "io.github.Rouche01/fleetloom",
   "type": "module",

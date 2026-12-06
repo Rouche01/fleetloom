@@ -138,6 +138,29 @@ func TestBuildMappingReportConflict(t *testing.T) {
 	}
 }
 
+func TestBuildMappingReportExplicitClaimBlocksAutoMatch(t *testing.T) {
+	t.Parallel()
+	report := beszel.BuildMappingReport(beszel.ReportInput{
+		Configured:  true,
+		ResolveHost: func(string) string { return "" },
+		Systems:     []beszel.System{{ID: "sys_home", Name: "home"}},
+		Servers: []inventory.ResolvedServer{
+			{ID: "pinned", Telemetry: &inventory.TelemetryConfig{Provider: "beszel", System: "home"}},
+			{ID: "home", Name: "a"},
+		},
+	})
+	pinned, auto := report.Hosts[0], report.Hosts[1]
+	if pinned.State != beszel.StateMapped || pinned.Match != string(beszel.MatchExplicit) {
+		t.Fatalf("pinned=%#v", pinned)
+	}
+	if auto.State != beszel.StateConflict || !strings.Contains(auto.Reason, "explicitly mapped") {
+		t.Fatalf("auto=%#v", auto)
+	}
+	if report.Systems[0].ClaimedBy != "pinned" {
+		t.Fatalf("system should be claimed by explicit host: %#v", report.Systems[0])
+	}
+}
+
 func TestBuildMappingReportSkippedAndHubOff(t *testing.T) {
 	t.Parallel()
 	report := beszel.BuildMappingReport(beszel.ReportInput{

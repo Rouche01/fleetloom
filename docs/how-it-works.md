@@ -107,7 +107,8 @@ Polling every host for every question would be slow and noisy, so Fleetloom reus
 
 | You want to… | Run | Notes |
 | --- | --- | --- |
-| Check connectivity / why a poll is degraded | `fleetloom doctor` | SSH, tools, Docker diagnostics |
+| Check connectivity / why a poll is degraded | `fleetloom doctor` | SSH, tools, Docker + setup recommendations (`required` / `recommended` / `optional`) |
+| Inspect Beszel Hub ↔ inventory mapping | `fleetloom telemetry map` | No SSH; suggestions are read-only ([telemetry](telemetry.md)) |
 | See fleet health | `fleetloom status` | Pressure, drift, policies; `--watch 10s` to refresh |
 | List configured hosts | `fleetloom list-servers` | `--live` adds a capacity poll |
 | Deep-dive one host | `fleetloom host <id>` | Mounts, containers by stack, headroom |
@@ -120,7 +121,7 @@ Polling every host for every question would be slow and noisy, so Fleetloom reus
 | Relieve a stressed host | `fleetloom rebalance` | One advisory move; never executes it |
 | Pending reboots / kernel / failed units | `fleetloom maintenance` | Read-only (`--server <id>`) |
 | Why does this host look broken? | `fleetloom diagnose <id>` | On-demand redacted log findings ([diagnose](diagnose.md)) |
-| Optional Beszel Hub login / status | `fleetloom telemetry …` | Enrich polls with history ([telemetry](telemetry.md)) |
+| Optional Beszel Hub login / status / map | `fleetloom telemetry …` | Enrich polls with history; map inventory to Hub systems ([telemetry](telemetry.md)) |
 | Show inventory as JSON | `fleetloom inventory` | Secrets paths stripped |
 | Draft inventory from Tailscale | `fleetloom discover` | Review before using |
 | Explain concepts in output | add `--teach` | On status/place/host/advise-deploy; see [learn](learn.md) |

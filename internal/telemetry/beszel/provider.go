@@ -77,20 +77,19 @@ func (p *Provider) Patches(ctx context.Context, servers []inventory.ResolvedServ
 		claims = append(claims, resolvedClaim{server: server, result: res})
 	}
 
-	autoCount := map[string]int{}
-	for _, c := range claims {
-		if c.result.Kind != MatchExplicit {
-			autoCount[c.result.System.ID]++
-		}
+	results := make([]ResolveResult, len(claims))
+	for i, c := range claims {
+		results[i] = c.result
 	}
+	tally := newClaimTally(results)
 
 	patches := make(map[string]telemetry.Patch)
 	for _, c := range claims {
 		sys := c.result.System
-		if c.result.Kind != MatchExplicit && autoCount[sys.ID] > 1 {
+		if reason := tally.conflict(c.result); reason != "" {
 			issues = append(issues, telemetry.HostIssue{
 				ServerID: c.server.ID,
-				Issue:    conflictIssue(sys.Name, sys.ID),
+				Issue:    conflictIssue(reason),
 			})
 			continue
 		}
@@ -134,15 +133,11 @@ func unmapIssue() model.CollectionIssue {
 	)
 }
 
-func conflictIssue(systemName, systemID string) model.CollectionIssue {
-	label := systemName
-	if label == "" {
-		label = systemID
-	}
+func conflictIssue(reason string) model.CollectionIssue {
 	return model.NewCollectionIssue(
 		telemetry.CodeConflict,
 		model.CollectionSeverityWarn,
-		"multiple inventory hosts auto-matched Hub system "+label,
+		reason,
 		"SSH facts unchanged; Hub metrics not applied for this host",
 		"Set servers[].telemetry.system explicitly on each host to disambiguate",
 		"",

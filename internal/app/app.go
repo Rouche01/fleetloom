@@ -243,12 +243,15 @@ func (a *App) Doctor(ctx context.Context) (*model.DoctorResult, error) {
 		}, nil
 	}
 
+	hubCh := make(chan HubSetup, 1)
+	go func() { hubCh <- a.resolveHubSetup(ctx, servers) }()
+
 	c := a.collector()
 	for _, server := range servers {
 		probe := c.ProbeDoctor(ctx, server)
 		checks = append(checks, collect.HostDoctorChecks(server, probe)...)
 	}
-	checks = append(checks, SetupRecommendationChecks(inv, servers, a.resolveHubSetup(ctx, servers))...)
+	checks = append(checks, SetupRecommendationChecks(inv, servers, <-hubCh)...)
 
 	return &model.DoctorResult{
 		Summary: summarize.Doctor(checks),
@@ -261,36 +264,10 @@ func (a *App) resolveHubSetup(ctx context.Context, servers []inventory.ResolvedS
 		return *a.HubSetupOverride
 	}
 
-	store := beszel.CredsStore{}
-	creds, enabled, err := store.Resolve()
-	if err != nil {
-		return HubSetup{Configured: false, Error: err.Error()}
+	report := beszel.LoadMappingReport(ctx, servers, beszel.CredsStore{})
+	hub := HubSetup{Configured: report.Configured, URL: report.HubURL, Error: report.HubError}
+	if report.Configured && report.HubError == "" {
+		hub.Report = &report
 	}
-	if !enabled {
-		return HubSetup{Configured: false}
-	}
-
-	hub := HubSetup{Configured: true, URL: creds.URL}
-	client, err := beszel.NewClient(creds.URL, creds.Email, creds.Password, beszel.Options{})
-	if err != nil {
-		hub.Error = err.Error()
-		return hub
-	}
-	if err := client.Authenticate(ctx); err != nil {
-		hub.Error = err.Error()
-		return hub
-	}
-	systems, err := client.ListSystems(ctx)
-	if err != nil {
-		hub.Error = err.Error()
-		return hub
-	}
-	report := beszel.BuildMappingReport(beszel.ReportInput{
-		Servers:    servers,
-		Systems:    systems,
-		Configured: true,
-		HubURL:     creds.URL,
-	})
-	hub.Report = &report
 	return hub
 }

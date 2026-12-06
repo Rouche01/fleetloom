@@ -65,9 +65,9 @@ type hostDraft struct {
 }
 
 // BuildMappingReport links inventory servers to Hub systems without SSH polls.
-// Conflict and elimination suggestion rules match enrichment: auto-auto
-// duplicates are conflicts; suggestion only when exactly one host is unmapped
-// and exactly one Hub system is unclaimed.
+// Conflict rules match enrichment (claimTally); the elimination suggestion
+// fires only when exactly one host is unmapped and exactly one Hub system is
+// unclaimed.
 func BuildMappingReport(in ReportInput) MappingReport {
 	report := MappingReport{
 		Configured: in.Configured,
@@ -127,23 +127,21 @@ func BuildMappingReport(in ReportInput) MappingReport {
 		drafts = append(drafts, d)
 	}
 
-	autoCount := map[string]int{}
+	results := make([]ResolveResult, 0, len(drafts))
 	for _, d := range drafts {
-		if d.host.State == StateMapped && d.result.Kind != MatchExplicit {
-			autoCount[d.result.System.ID]++
+		if d.host.State == StateMapped {
+			results = append(results, d.result)
 		}
 	}
+	tally := newClaimTally(results)
 	for i := range drafts {
 		d := &drafts[i]
-		if d.host.State != StateMapped || d.result.Kind == MatchExplicit {
+		if d.host.State != StateMapped {
 			continue
 		}
-		if autoCount[d.result.System.ID] > 1 {
+		if reason := tally.conflict(d.result); reason != "" {
 			d.host.State = StateConflict
-			d.host.Reason = fmt.Sprintf(
-				"multiple inventory hosts auto-matched Hub system %s",
-				systemLabel(d.result.System),
-			)
+			d.host.Reason = reason
 			// Keep systemId/name so the conflict is inspectable.
 		}
 	}

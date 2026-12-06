@@ -124,6 +124,15 @@ func constraintsEmpty(c inventory.ResourceConstraints) bool {
 }
 
 func setupTelemetryChecks(hub HubSetup) []model.DoctorCheck {
+	if !hub.Configured && hub.Error != "" {
+		return []model.DoctorCheck{{
+			ID:      "setup.telemetry.hub",
+			Status:  model.DoctorWarn,
+			Level:   model.DoctorLevelRecommended,
+			Message: "Beszel Hub credentials could not be read: " + hub.Error,
+			Hint:    "Run fleetloom telemetry login to rewrite the creds file, or fix FLEETLOOM_BESZEL_* env vars.",
+		}}
+	}
 	if !hub.Configured {
 		return []model.DoctorCheck{{
 			ID:      "setup.telemetry.hub",
@@ -146,7 +155,7 @@ func setupTelemetryChecks(hub HubSetup) []model.DoctorCheck {
 			ID:      "setup.telemetry.map",
 			Status:  model.DoctorWarn,
 			Level:   model.DoctorLevelRecommended,
-			Message: "could not load Hub systems for mapping check",
+			Message: "could not load Hub systems for mapping check: " + hub.Error,
 			Hint:    "Run fleetloom telemetry map / MCP telemetry_map after fixing Hub reachability (TLS, URL, credentials).",
 		})
 		return out

@@ -37,7 +37,7 @@ func writeDoctorChecks(out io.Writer, checks []model.DoctorCheck) {
 	s := styleFor(out)
 	required, recommended, optional := partitionDoctorChecks(checks)
 
-	writeDoctorSection(out, s, "Must fix", required, false)
+	writeDoctorSection(out, s, "Required checks", required, false)
 	writeDoctorSection(out, s, "Recommended", recommended, false)
 	writeDoctorSection(out, s, "Nice to have", optional, true)
 }

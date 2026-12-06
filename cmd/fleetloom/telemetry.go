@@ -193,60 +193,16 @@ func buildBeszelMappingReport(ctx context.Context, invPath string) (beszel.Mappi
 		return beszel.MappingReport{}, err
 	}
 	servers := inventory.ResolveEnabledServers(inv)
-
-	store := beszel.CredsStore{}
-	creds, enabled, err := store.Resolve()
-	if err != nil {
-		return beszel.BuildMappingReport(beszel.ReportInput{
-			Servers:    servers,
-			Configured: false,
-			HubError:   err.Error(),
-		}), nil
-	}
-	if !enabled {
-		return beszel.BuildMappingReport(beszel.ReportInput{
-			Servers:    servers,
-			Configured: false,
-		}), nil
-	}
-
-	client, err := beszel.NewClient(creds.URL, creds.Email, creds.Password, beszel.Options{})
-	if err != nil {
-		return beszel.BuildMappingReport(beszel.ReportInput{
-			Servers:    servers,
-			Configured: true,
-			HubURL:     creds.URL,
-			HubError:   err.Error(),
-		}), nil
-	}
-	if err := client.Authenticate(ctx); err != nil {
-		return beszel.BuildMappingReport(beszel.ReportInput{
-			Servers:    servers,
-			Configured: true,
-			HubURL:     creds.URL,
-			HubError:   err.Error(),
-		}), nil
-	}
-	systems, err := client.ListSystems(ctx)
-	if err != nil {
-		return beszel.BuildMappingReport(beszel.ReportInput{
-			Servers:    servers,
-			Configured: true,
-			HubURL:     creds.URL,
-			HubError:   err.Error(),
-		}), nil
-	}
-	return beszel.BuildMappingReport(beszel.ReportInput{
-		Servers:    servers,
-		Systems:    systems,
-		Configured: true,
-		HubURL:     creds.URL,
-	}), nil
+	return beszel.LoadMappingReport(ctx, servers, beszel.CredsStore{}), nil
 }
 
 func writeTelemetryMap(w io.Writer, report beszel.MappingReport) {
 	s := styleFor(w)
-	if !report.Configured {
+	if !report.Configured && report.HubError != "" {
+		fmt.Fprintln(w, s.Warn("Beszel telemetry: credentials unreadable"))
+		fmt.Fprintf(w, "  error: %s\n", s.Dim(report.HubError))
+		fmt.Fprintf(w, "  fix:   fleetloom telemetry login (rewrites the creds file)\n")
+	} else if !report.Configured {
 		fmt.Fprintln(w, s.Warn("Beszel telemetry: off"))
 		fmt.Fprintf(w, "  login: fleetloom telemetry login\n")
 	} else if report.HubError != "" {

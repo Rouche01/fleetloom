@@ -358,7 +358,7 @@ async function main() {
     {
       ...toolIconSpread(icons),
       description:
-        "Show how inventory hosts map to Beszel Hub systems (configured?, systems list, per-host mapped/unmapped/conflict, reasons, suggested servers.json telemetry snippets). Use when Hub enrichment is missing, collectionIssues include telemetry.unmap or telemetry.conflict, or the user asks how hosts link to Beszel. Works without SSH. Read-only — does not write servers.json or accept Hub passwords; show any suggestion and ask before editing inventory. Prefer fleetloom telemetry login for Hub credentials.",
+        "Show how inventory hosts map to Beszel Hub systems (configured?, systems list, per-host mapped/unmapped/conflict, reasons, suggested servers.json telemetry snippets). Use when Hub enrichment is missing, collectionIssues include telemetry.unmap or telemetry.conflict, or the user asks how hosts link to Beszel. Works without SSH. Read-only — does not write servers.json or accept Hub passwords; show any suggestion and ask before editing inventory. Prefer fleetloom telemetry login for Hub credentials. Requires fleetloom CLI ≥ v0.5.0.",
       annotations: readOnlyAnnotations,
       inputSchema: {
         inventory: inventoryPath,
@@ -909,7 +909,7 @@ For reboot/kernel/failed-unit maintenance, prefer fleet_maintenance instead of r
 Focus: ${focus?.trim() || "overall setup (SSH inventory, tags, constraints, Beszel mapping)"}
 
 1) Call fleet_doctor. Treat checks with level=required as must-fix; level=recommended as recommended; level=optional as nice-to-have. Recommendations/optional never count as hard failures.
-2) If Beszel Hub credentials look configured (or the user asks about telemetry), also call telemetry_map for per-host mapping reasons and suggested telemetry snippets.
+2) If Beszel Hub credentials look configured (or the user asks about telemetry), also call telemetry_map for per-host mapping reasons and suggested telemetry snippets. If it errors because the CLI is too old, surface the minimum-version message and continue with doctor results only.
 3) Explain in plain language, ordered: must fix → recommended → nice to have. One short “why it matters” per item.
 4) For any inventory change (tags, telemetry.system, constraints, deployProfile, expectedServices): show the exact JSON snippet and ask before editing servers.json. Never write Hub passwords into inventory or mcp.json.
 5) After approved edits, re-run fleet_doctor (and telemetry_map if mapping changed) to confirm.`,

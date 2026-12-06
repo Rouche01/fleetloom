@@ -7,12 +7,12 @@
     "url": "https://github.com/Rouche01/fleetloom",
     "source": "github"
   },
-  "version": "0.3.1",
+  "version": "0.5.0",
   "packages": [
     {
       "registryType": "npm",
       "identifier": "@fleetloom/mcp",
-      "version": "0.3.1",
+      "version": "0.5.0",
       "transport": {
         "type": "stdio"
       },

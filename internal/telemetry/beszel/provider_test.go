@@ -217,6 +217,62 @@ func TestProviderExplicitWinsOverAutoConflict(t *testing.T) {
 	}
 }
 
+func TestProviderExplicitClaimBlocksSingleAutoMatch(t *testing.T) {
+	t.Parallel()
+
+	authBody := mustRead(t, "auth_ok.json")
+	systemsBody := mustRead(t, "systems_list.json")
+	statsBody := mustRead(t, "system_stats_1m.json")
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch {
+		case strings.Contains(r.URL.Path, "auth-with-password"):
+			_, _ = w.Write(authBody)
+		case strings.Contains(r.URL.Path, "/systems/"):
+			_, _ = w.Write(systemsBody)
+		case strings.Contains(r.URL.Path, "/system_stats/"):
+			_, _ = w.Write(statsBody)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	t.Cleanup(srv.Close)
+
+	client, err := beszel.NewClient(srv.URL, "ops@example.com", "secret", beszel.Options{HTTPClient: srv.Client()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := &beszel.Provider{
+		Client:      client,
+		ResolveHost: func(string) string { return "" },
+	}
+	servers := []inventory.ResolvedServer{
+		{
+			ID:        "pinned",
+			Telemetry: &inventory.TelemetryConfig{Provider: "beszel", System: "home"},
+		},
+		{ID: "home", Name: "also-home"},
+	}
+	hosts := []model.HostFacts{
+		{ServerID: "pinned", Reachable: true},
+		{ServerID: "home", Reachable: true},
+	}
+
+	patches, issues, err := p.Patches(context.Background(), servers, hosts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := patches["pinned"]; !ok {
+		t.Fatalf("expected explicit host enriched, patches=%#v issues=%#v", patches, issues)
+	}
+	if _, ok := patches["home"]; ok {
+		t.Fatalf("auto host must not reuse an explicitly claimed system: %#v", patches)
+	}
+	if len(issues) != 1 || issues[0].ServerID != "home" || issues[0].Issue.Code != telemetry.CodeConflict {
+		t.Fatalf("expected one conflict on home, issues=%#v", issues)
+	}
+}
+
 func TestProviderFromConfigDisabled(t *testing.T) {
 	t.Parallel()
 	store := beszel.CredsStore{Dir: t.TempDir()}
