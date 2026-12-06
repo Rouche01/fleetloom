@@ -169,7 +169,7 @@ Desktop MCP hosts often skip your shell `PATH`, so `"FLEETLOOM_BIN": "fleetloom"
 3. Typical Homebrew: Apple Silicon `/opt/homebrew/bin/fleetloom`, Intel `/usr/local/bin/fleetloom`.
 4. Restart/toggle the MCP server, then confirm with a tool call (or `fleetloom version` via that path).
 
-When `FLEETLOOM_BIN=fleetloom`, the adapter also probes `/opt/homebrew/bin` and `/usr/local/bin`. An absolute path skips ambiguity if you have multiple installs (`go install`, cask, repo `bin/`).
+When `FLEETLOOM_BIN=fleetloom`, the adapter also probes `/opt/homebrew/bin` and `/usr/local/bin`. An absolute path that exists wins; if that path is **missing** (stale local `go build -o bin/…`), the adapter falls back to PATH / Homebrew instead of failing with ENOENT.
 
 **Cursor shows a letter “F” instead of the logo**  
 The server advertises Fleetloom icons in `serverInfo.icons` (packaged PNGs plus `https://fleetloom.theemate.com/assets/…` fallbacks), but Cursor’s MCP settings UI currently ignores them and shows a letter avatar. Other clients, such as MCP Inspector, may render the logo. It is not a packaging failure.

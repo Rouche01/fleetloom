@@ -46,15 +46,22 @@ function pathWithExtras(base = process.env.PATH ?? ""): string {
 /**
  * Resolve the fleetloom binary for Cursor MCP, where PATH is often minimal
  * and bare `fleetloom` fails even when Homebrew installed it.
+ *
+ * Stale absolute `FLEETLOOM_BIN` values (e.g. a removed local `go build -o bin/…`)
+ * fall through to PATH / Homebrew probes instead of failing with ENOENT.
  */
 export function resolveFleetloomBin(raw?: string): string {
   const requested = expandUserPath((raw ?? process.env.FLEETLOOM_BIN)?.trim() || "fleetloom");
-  if (isAbsolute(requested)) {
+
+  if (isAbsolute(requested) && isExecutable(requested)) {
     return requested;
   }
 
+  // Absolute-but-missing: search for a working `fleetloom`, not the dead path.
+  const name = isAbsolute(requested) ? "fleetloom" : requested;
+
   const enrichedPath = pathWithExtras();
-  const which = spawnSync("which", [requested], {
+  const which = spawnSync("which", [name], {
     encoding: "utf8",
     env: { ...process.env, PATH: enrichedPath },
   });
@@ -64,20 +71,25 @@ export function resolveFleetloomBin(raw?: string): string {
   }
 
   for (const dir of EXTRA_BIN_DIRS) {
-    const candidate = join(dir, requested);
+    const candidate = join(dir, name);
     if (isExecutable(candidate)) {
       return candidate;
     }
   }
 
-  // Fall back to the bare name; spawn error text still guides the user.
-  return requested;
+  // Prefer returning the last known absolute request so spawn errors show it,
+  // otherwise the bare command name.
+  return isAbsolute(requested) ? requested : name;
 }
 
 export function loadConfig(): FleetloomConfig {
   const inventoryEnv = process.env.FLEETLOOM_INVENTORY?.trim();
   return {
-    bin: resolveFleetloomBin(),
+    // Resolve on each read so a fixed brew install (or removed stale path)
+    // is picked up without restarting the MCP process.
+    get bin() {
+      return resolveFleetloomBin();
+    },
     inventory: inventoryEnv ? expandUserPath(inventoryEnv) : undefined,
   };
 }
@@ -117,7 +129,10 @@ export async function runFleetloom(
   if (config.inventory) {
     fullArgs.unshift("--inventory", config.inventory);
   }
-  const { stdout, stderr, code } = await spawnCapture(config.bin, fullArgs);
+  // Always re-resolve: `{...config}` spreads freeze bin, and stale absolute
+  // FLEETLOOM_BIN should fall back to Homebrew on each tool call.
+  const bin = resolveFleetloomBin();
+  const { stdout, stderr, code } = await spawnCapture(bin, fullArgs);
   if (code !== 0) {
     throw new Error(
       `fleetloom exited ${code}: ${stderr.trim() || stdout.trim() || "unknown error"}`,
