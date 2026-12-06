@@ -164,6 +164,107 @@ func TestTelemetryMapJSON(t *testing.T) {
 	}
 }
 
+func TestTelemetryMapApplyDryRunAndWrite(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+
+	authBody := []byte(`{"token":"t","record":{"id":"u1"}}`)
+	systemsBody := []byte(`{
+		"page":1,"perPage":200,"totalItems":2,"totalPages":1,
+		"items":[
+			{"id":"w3fn","name":"home-server","host":"/beszel_socket/beszel.sock","status":"up"},
+			{"id":"qn7f","name":"sovg-server","host":"sovg-server.tail988bc1.ts.net","status":"up"}
+		]
+	}`)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch {
+		case strings.Contains(r.URL.Path, "auth-with-password"):
+			_, _ = w.Write(authBody)
+		case strings.Contains(r.URL.Path, "/systems/"):
+			_, _ = w.Write(systemsBody)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	t.Cleanup(srv.Close)
+
+	t.Setenv("FLEETLOOM_BESZEL_URL", srv.URL)
+	t.Setenv("FLEETLOOM_BESZEL_EMAIL", "ops@example.com")
+	t.Setenv("FLEETLOOM_BESZEL_PASSWORD", "secret")
+
+	invPath := filepath.Join(t.TempDir(), "servers.json")
+	inv := `{
+		"version": 1,
+		"servers": [
+			{"id":"sovg-server","name":"sovg-server","ssh":{"host":"sovg-server"},"enabled":true},
+			{"id":"home-thinkpad","name":"richard-ThinkPad-E480","ssh":{"host":"thinkpad"},"enabled":true}
+		]
+	}`
+	if err := os.WriteFile(invPath, []byte(inv), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	root := newRootCmd()
+	var out bytes.Buffer
+	root.SetOut(&out)
+	root.SetErr(&out)
+	root.SetArgs([]string{"telemetry", "map", "--apply", "--dry-run", "--inventory", invPath})
+	if err := root.Execute(); err != nil {
+		t.Fatalf("dry-run: %v\n%s", err, out.String())
+	}
+	if !strings.Contains(out.String(), "dry-run") || !strings.Contains(out.String(), "home-thinkpad") {
+		t.Fatalf("dry-run output=%s", out.String())
+	}
+	raw, err := os.ReadFile(invPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(raw), "home-server") {
+		t.Fatalf("dry-run must not write inventory: %s", raw)
+	}
+
+	out.Reset()
+	root = newRootCmd()
+	root.SetOut(&out)
+	root.SetErr(&out)
+	root.SetArgs([]string{"telemetry", "map", "--apply", "--inventory", invPath})
+	if err := root.Execute(); err != nil {
+		t.Fatalf("apply: %v\n%s", err, out.String())
+	}
+	if !strings.Contains(out.String(), "Applied:") {
+		t.Fatalf("apply output=%s", out.String())
+	}
+	loaded, err := os.ReadFile(invPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(loaded), `"system": "home-server"`) {
+		t.Fatalf("inventory after apply: %s", loaded)
+	}
+
+	out.Reset()
+	root = newRootCmd()
+	root.SetOut(&out)
+	root.SetErr(&out)
+	root.SetArgs([]string{"telemetry", "map", "--json", "--inventory", invPath})
+	if err := root.Execute(); err != nil {
+		t.Fatalf("remap: %v\n%s", err, out.String())
+	}
+	var report beszel.MappingReport
+	if err := json.Unmarshal(out.Bytes(), &report); err != nil {
+		t.Fatalf("json: %v\n%s", err, out.String())
+	}
+	byID := map[string]beszel.MappedHost{}
+	for _, h := range report.Hosts {
+		byID[h.ServerID] = h
+	}
+	if byID["home-thinkpad"].State != beszel.StateMapped || byID["home-thinkpad"].Match != string(beszel.MatchExplicit) {
+		t.Fatalf("after apply thinkpad=%#v", byID["home-thinkpad"])
+	}
+}
+
 func TestTelemetryMapHubOff(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)

@@ -62,9 +62,11 @@ Ambiguous or missing matches skip that host (`telemetry.unmap`, info) and keep S
 ```bash
 fleetloom telemetry map
 fleetloom telemetry map --json
+fleetloom telemetry map --apply --dry-run   # preview suggestion writes
+fleetloom telemetry map --apply             # write suggested telemetry blocks only
 ```
 
-No SSH poll — works when hosts are offline. Soft Hub failures mark hosts `hub_unavailable`. When exactly one host is unmapped and one Hub system is unclaimed, the report includes a suggested `"telemetry": { … }` snippet (not applied). MCP: `telemetry_map`.
+No SSH poll — works when hosts are offline. Soft Hub failures mark hosts `hub_unavailable`. When exactly one host is unmapped and one Hub system is unclaimed, the report includes a suggested `"telemetry": { … }` snippet. `--apply` merges only those suggestions into the inventory file (other fields preserved); `--dry-run` requires `--apply` and writes nothing. MCP `telemetry_map` stays read-only — show the snippet / point at CLI `--apply` and ask before editing inventory.
 
 ## What enrichment changes
 
