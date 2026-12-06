@@ -230,6 +230,13 @@ export async function placeWorkloads(
   }
 }
 
+/** Inventory ↔ Beszel Hub mapping report (no SSH). */
+export async function telemetryMap(
+  config: FleetloomConfig,
+): Promise<unknown> {
+  return runFleetloom(config, ["telemetry", "map"]);
+}
+
 function spawnCapture(
   command: string,
   args: string[],

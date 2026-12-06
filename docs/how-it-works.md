@@ -172,7 +172,7 @@ Why it's built this way:
 - **Read-only.** Tools only observe and advise. Nothing deploys, moves, or restarts, even if the model asks.
 - **Fleetloom never calls a model itself.** The adapter runs on your machine; your assistant sees the tool results, as with any MCP tool.
 
-The MCP adapter exposes the CLI as tools (`fleet_status`, `place_service`, `place_workloads`, `advise_deploy`, `fleet_headroom`, `fleet_doctor`, `fleet_maintenance`, `diagnose_host`, `suggest_rebalance`, `explain_host`, `find_service`, `compare_hosts`, `list_servers`), an inventory resource, and starter prompts (including `diagnose_review`). Setup and the full tool list: [MCP](mcp.md).
+The MCP adapter exposes the CLI as tools (`fleet_status`, `place_service`, `place_workloads`, `advise_deploy`, `fleet_headroom`, `fleet_doctor`, `telemetry_map`, `fleet_maintenance`, `diagnose_host`, `suggest_rebalance`, `explain_host`, `find_service`, `compare_hosts`, `list_servers`), an inventory resource, and starter prompts (including `diagnose_review`). Setup and the full tool list: [MCP](mcp.md).
 
 ## What Fleetloom won’t do
 

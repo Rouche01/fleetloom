@@ -14,6 +14,7 @@ import {
   placeService,
   placeWorkloads,
   runFleetloom,
+  telemetryMap,
 } from "./cli.js";
 import { fleetloomIcons } from "./icons.js";
 
@@ -345,6 +346,31 @@ async function main() {
           inventory: resolveInventory(config.inventory, inventory),
         };
         const payload = await runFleetloom(cfg, ["doctor"]);
+        return textResult(payload);
+      } catch (err) {
+        return errorResult(err);
+      }
+    },
+  );
+
+  server.registerTool(
+    "telemetry_map",
+    {
+      ...toolIconSpread(icons),
+      description:
+        "Show how inventory hosts map to Beszel Hub systems (configured?, systems list, per-host mapped/unmapped/conflict, reasons, suggested servers.json telemetry snippets). Use when Hub enrichment is missing, collectionIssues include telemetry.unmap or telemetry.conflict, or the user asks how hosts link to Beszel. Works without SSH. Read-only — does not write servers.json or accept Hub passwords; show any suggestion and ask before editing inventory. Prefer fleetloom telemetry login for Hub credentials.",
+      annotations: readOnlyAnnotations,
+      inputSchema: {
+        inventory: inventoryPath,
+      },
+    },
+    async ({ inventory }) => {
+      try {
+        const cfg = {
+          ...config,
+          inventory: resolveInventory(config.inventory, inventory),
+        };
+        const payload = await telemetryMap(cfg);
         return textResult(payload);
       } catch (err) {
         return errorResult(err);
