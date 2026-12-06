@@ -77,6 +77,7 @@ func writeMaintenance(out io.Writer, report *model.MaintenanceReport) error {
 			}
 			rows = append(rows, []string{h.Name, reboot, kernel, failed, restarts, actions})
 		}
+		s := styleFor(w)
 		switch effectiveFormat() {
 		case "markdown":
 			writeMarkdownTable(w, headers, rows)
@@ -87,9 +88,9 @@ func writeMaintenance(out io.Writer, report *model.MaintenanceReport) error {
 			if len(h.Actions) == 0 {
 				continue
 			}
-			fmt.Fprintf(w, "%s:\n", h.Name)
+			fmt.Fprintf(w, "%s:\n", s.Bold(h.Name))
 			for _, a := range h.Actions {
-				fmt.Fprintf(w, "  - [%s/%s] %s\n", a.Priority, a.Kind, a.Reason)
+				fmt.Fprintf(w, "  - [%s/%s] %s\n", colorStatus(s, a.Priority), a.Kind, a.Reason)
 			}
 		}
 	})

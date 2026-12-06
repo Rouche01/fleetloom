@@ -127,6 +127,8 @@ Polling every host for every question would be slow and noisy, so Fleetloom reus
 
 Handy flags on most commands: `--json` (machine output), `--format text|table|markdown|json`, `-i path/to/servers.json`.
 
+TTY terminals get light severity colors on human `text`/`table` output (ok / warn / error). Set `NO_COLOR=1` (or `FORCE_COLOR=0`) to keep plain text. JSON, markdown, and MCP tool payloads are never colored.
+
 ### Describing a workload for `place` / `advise-deploy`
 
 Any mix of:

@@ -42,39 +42,63 @@ func newHostCmd() *cobra.Command {
 
 func writeHost(out io.Writer, detail *model.HostDetail) error {
 	return writePayload(out, detail.Summary, detail, func(w io.Writer) {
-		fmt.Fprintf(w, "Host: %s (%s) ssh=%s reachable=%v\n", detail.Name, detail.ServerID, detail.SSHHost, detail.Facts.Reachable)
-		if len(detail.Tags) > 0 {
-			fmt.Fprintf(w, "Tags: %s\n", strings.Join(detail.Tags, ", "))
+		s := styleFor(w)
+		reach := s.Success("true")
+		if !detail.Facts.Reachable {
+			reach = s.Error("false")
 		}
-		fmt.Fprintf(w, "Capacity: memAvail=%dMiB diskFree=%.1fGiB load1=%.2f cores=%d swap=%d/%dMiB\n",
+		fmt.Fprintf(w, "%s %s (%s) ssh=%s reachable=%s\n",
+			s.Accent("Host:"), s.Bold(detail.Name), detail.ServerID, detail.SSHHost, reach)
+		if len(detail.Tags) > 0 {
+			fmt.Fprintf(w, "%s %s\n", s.Dim("Tags:"), strings.Join(detail.Tags, ", "))
+		}
+		fmt.Fprintf(w, "%s memAvail=%dMiB diskFree=%.1fGiB load1=%.2f cores=%d swap=%d/%dMiB\n",
+			s.Accent("Capacity:"),
 			detail.Facts.MemoryAvailMB, detail.Facts.DiskFreeGB, detail.Facts.Load1, detail.Facts.CPUCores,
 			detail.Facts.SwapUsedMB, detail.Facts.SwapTotalMB)
 		if psi := detail.Facts.MemoryPSI; psi != nil {
-			fmt.Fprintf(w, "Memory PSI: some.avg10=%.2f avg60=%.2f  full.avg10=%.2f avg60=%.2f\n",
+			fmt.Fprintf(w, "%s some.avg10=%.2f avg60=%.2f  full.avg10=%.2f avg60=%.2f\n",
+				s.Dim("Memory PSI:"),
 				psi.SomeAvg10, psi.SomeAvg60, psi.FullAvg10, psi.FullAvg60)
 		}
-		fmt.Fprintf(w, "Headroom: mem %+dMiB above floor, disk %+.1fGiB above floor\n",
+		fmt.Fprintf(w, "%s mem %+dMiB above floor, disk %+.1fGiB above floor\n",
+			s.Accent("Headroom:"),
 			detail.Headroom.MemoryAboveMinMB, detail.Headroom.DiskAboveMinGB)
 		if len(detail.Facts.Mounts) > 0 {
-			fmt.Fprintln(w, "Mounts:")
+			fmt.Fprintln(w, s.Accent("Mounts:"))
 			for _, m := range detail.Facts.Mounts {
-				fmt.Fprintf(w, "  - %s: %.1fGiB free (%.0f%% used)\n", m.MountPoint, m.FreeGB, m.UsedPercent)
+				used := fmt.Sprintf("%.0f%% used", m.UsedPercent)
+				if m.UsedPercent >= 90 {
+					used = s.Error(used)
+				} else if m.UsedPercent >= 80 {
+					used = s.Warn(used)
+				}
+				fmt.Fprintf(w, "  - %s: %.1fGiB free (%s)\n", m.MountPoint, m.FreeGB, used)
 			}
 		}
 		if len(detail.ComposeGroups) > 0 {
-			fmt.Fprintln(w, "Containers by Compose project:")
+			fmt.Fprintln(w, s.Accent("Containers by Compose project:"))
 			for _, g := range detail.ComposeGroups {
-				fmt.Fprintf(w, "  [%s]\n", g.Project)
+				fmt.Fprintf(w, "  [%s]\n", s.Bold(g.Project))
 				for _, c := range g.Containers {
-					fmt.Fprintf(w, "    - %s state=%s status=%s\n", c.Name, c.State, c.Status)
+					state := c.State
+					switch strings.ToLower(c.State) {
+					case "running":
+						state = s.Success(c.State)
+					case "exited", "dead":
+						state = s.Error(c.State)
+					case "restarting", "paused":
+						state = s.Warn(c.State)
+					}
+					fmt.Fprintf(w, "    - %s state=%s status=%s\n", c.Name, state, s.Dim(c.Status))
 				}
 			}
 		}
 		writeCollectionIssues(w, []model.HostFacts{detail.Facts})
 		if len(detail.Drift) > 0 {
-			fmt.Fprintln(w, "Drift:")
+			fmt.Fprintln(w, s.Accent("Drift:"))
 			for _, d := range detail.Drift {
-				fmt.Fprintf(w, "  - [%s] %s: %s\n", d.Kind, d.Target, d.Detail)
+				fmt.Fprintf(w, "  - [%s] %s: %s\n", s.Warn(d.Kind), d.Target, d.Detail)
 			}
 		}
 		writeTeachNotes(w, detail.TeachNotes)

@@ -25,17 +25,19 @@ func newDoctorCmd() *cobra.Command {
 				return writeJSON(out, result)
 			}
 			writeHumanSummary(out, result.Summary)
+			s := styleFor(out)
 			for _, c := range result.Checks {
-				line := fmt.Sprintf("  - [%s] %s: %s", c.Status, c.ID, c.Message)
+				status := colorStatus(s, c.Status)
+				line := fmt.Sprintf("  - [%s] %s: %s", status, c.ID, c.Message)
 				if c.ServerID != "" {
-					line = fmt.Sprintf("  - [%s] %s/%s: %s", c.Status, c.ServerID, c.ID, c.Message)
+					line = fmt.Sprintf("  - [%s] %s/%s: %s", status, s.Bold(c.ServerID), c.ID, c.Message)
 				}
 				if c.LatencyMS > 0 && c.ID == "ssh" {
 					line += fmt.Sprintf(" (%dms)", c.LatencyMS)
 				}
 				fmt.Fprintln(out, line)
 				if c.Hint != "" && c.Status != model.DoctorPass {
-					fmt.Fprintf(out, "      hint: %s\n", c.Hint)
+					fmt.Fprintf(out, "      %s\n", s.Dim("hint: "+c.Hint))
 				}
 			}
 			return nil

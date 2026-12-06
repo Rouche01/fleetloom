@@ -34,6 +34,7 @@ func newHeadroomCmd() *cobra.Command {
 
 func writeHeadroom(out io.Writer, report *model.HeadroomReport) error {
 	return writePayload(out, report.Summary, report, func(w io.Writer) {
+		s := styleFor(w)
 		headers := []string{"host", "memAboveMiB", "diskAboveGiB", "pressure"}
 		rows := make([][]string, 0, len(report.Hosts))
 		for _, h := range report.Hosts {
@@ -57,19 +58,20 @@ func writeHeadroom(out io.Writer, report *model.HeadroomReport) error {
 			writeTable(w, headers, rows)
 		}
 		if len(report.Profiles) > 0 {
-			fmt.Fprintln(w, "Profiles:")
+			fmt.Fprintln(w, s.Accent("Profiles:"))
 			for _, p := range report.Profiles {
 				sat := ""
 				if p.Saturated {
-					sat = " SATURATED"
+					sat = s.Warn(" SATURATED")
 				}
 				fmt.Fprintf(w, "  - %s (%d hosts): memAbove total=%d min=%d; diskAbove total=%.1f min=%.1f%s\n",
-					p.Tag, p.HostCount, p.TotalMemoryAboveMinMB, p.MinMemoryAboveMinMB,
+					s.Bold(p.Tag), p.HostCount, p.TotalMemoryAboveMinMB, p.MinMemoryAboveMinMB,
 					p.TotalDiskAboveMinGB, p.MinDiskAboveMinGB, sat)
 			}
 		}
 		if report.NextServer != nil && report.NextServer.Needed {
-			fmt.Fprintf(w, "Next server: ≥%d MiB RAM, ≥%.0f GiB disk, ≥%d cores (%s)\n",
+			fmt.Fprintf(w, "%s ≥%d MiB RAM, ≥%.0f GiB disk, ≥%d cores (%s)\n",
+				s.Warn("Next server:"),
 				report.NextServer.MinMemoryMB, report.NextServer.MinDiskGB, report.NextServer.MinCPUCores, report.NextServer.Reason)
 		}
 	})
