@@ -152,7 +152,11 @@ func newTelemetryStatusCmd() *cobra.Command {
 }
 
 func newTelemetryMapCmd() *cobra.Command {
-	var provider string
+	var (
+		provider string
+		apply    bool
+		dryRun   bool
+	)
 	cmd := &cobra.Command{
 		Use:   "map",
 		Short: "Show inventory ↔ Hub system mapping (no SSH)",
@@ -162,8 +166,14 @@ Uses Hub credentials from fleetloom telemetry login (or FLEETLOOM_BESZEL_*).
 Does not SSH to hosts. Hub auth/list failures are soft: hosts are marked
 hub_unavailable and the command still exits 0 when inventory loads.
 
-Suggestions are read-only JSON snippets for servers.json — nothing is written.`,
+When exactly one host is unmapped and one Hub system is unclaimed, the report
+includes a suggested telemetry snippet. Pass --apply to write only those
+suggestions into the inventory file (merge; other fields preserved). Use
+--apply --dry-run to preview without writing. MCP telemetry_map stays read-only.`,
 		RunE: func(cmd *cobra.Command, args []string) error {
+			if dryRun && !apply {
+				return fmt.Errorf("--dry-run requires --apply")
+			}
 			name, err := telemetry.ResolveLoginProvider(provider)
 			if err != nil {
 				return err
@@ -176,15 +186,71 @@ Suggestions are read-only JSON snippets for servers.json — nothing is written.
 				return err
 			}
 			out := cmd.OutOrStdout()
+
+			var applied []beszel.AppliedMapping
+			if apply {
+				inv, loadErr := inventory.Load(inventoryPath)
+				if loadErr != nil {
+					return loadErr
+				}
+				applied, err = beszel.ApplyReportSuggestions(inv, report)
+				if err != nil {
+					return err
+				}
+				if len(applied) == 0 {
+					if effectiveFormat() == "json" {
+						return writeJSON(out, mapApplyResult{
+							Report:  report,
+							Applied: applied,
+							DryRun:  dryRun,
+							Path:    inventoryPath,
+						})
+					}
+					writeTelemetryMap(out, report)
+					fmt.Fprintln(out, styleFor(out).Dim("Nothing to apply (no mapping suggestions)."))
+					return nil
+				}
+				if !dryRun {
+					if err := inventory.Save(inventoryPath, inv); err != nil {
+						return err
+					}
+					// Refresh so text/JSON show post-apply mapping (explicit matches).
+					report, err = buildBeszelMappingReport(cmd.Context(), inventoryPath)
+					if err != nil {
+						return err
+					}
+				}
+			}
+
 			if effectiveFormat() == "json" {
+				if apply {
+					return writeJSON(out, mapApplyResult{
+						Report:  report,
+						Applied: applied,
+						DryRun:  dryRun,
+						Path:    inventoryPath,
+					})
+				}
 				return writeJSON(out, report)
 			}
 			writeTelemetryMap(out, report)
+			if apply {
+				writeTelemetryMapApply(out, inventoryPath, applied, dryRun)
+			}
 			return nil
 		},
 	}
 	cmd.Flags().StringVar(&provider, "provider", "", "telemetry provider (default: sole registered provider, currently beszel)")
+	cmd.Flags().BoolVar(&apply, "apply", false, "write suggested telemetry blocks into the inventory file")
+	cmd.Flags().BoolVar(&dryRun, "dry-run", false, "with --apply, show what would be written without saving")
 	return cmd
+}
+
+type mapApplyResult struct {
+	Report  beszel.MappingReport    `json:"report"`
+	Applied []beszel.AppliedMapping `json:"applied"`
+	DryRun  bool                    `json:"dryRun"`
+	Path    string                  `json:"path"`
 }
 
 func buildBeszelMappingReport(ctx context.Context, invPath string) (beszel.MappingReport, error) {
@@ -254,11 +320,24 @@ func writeTelemetryMap(w io.Writer, report beszel.MappingReport) {
 	}
 
 	if len(suggestions) > 0 {
-		fmt.Fprintln(w, s.Accent("Suggestions (add to servers.json; not applied):"))
+		fmt.Fprintln(w, s.Accent("Suggestions (use --apply to write; MCP stays read-only):"))
 		for _, h := range suggestions {
 			fmt.Fprintf(w, "  %s:\n", s.Bold(h.ServerID))
 			fmt.Fprintf(w, "    %s\n", h.Suggestion)
 		}
+	}
+}
+
+func writeTelemetryMapApply(w io.Writer, path string, applied []beszel.AppliedMapping, dryRun bool) {
+	s := styleFor(w)
+	if dryRun {
+		fmt.Fprintln(w, s.Accent("Would apply (dry-run; not written):"))
+	} else {
+		fmt.Fprintln(w, s.Success("Applied:"))
+	}
+	fmt.Fprintf(w, "  path: %s\n", path)
+	for _, a := range applied {
+		fmt.Fprintf(w, "  - %s → telemetry.system=%q\n", s.Bold(a.ServerID), a.System)
 	}
 }
 

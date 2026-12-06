@@ -108,7 +108,7 @@ Polling every host for every question would be slow and noisy, so Fleetloom reus
 | You want to… | Run | Notes |
 | --- | --- | --- |
 | Check connectivity / why a poll is degraded | `fleetloom doctor` | SSH, tools, Docker + setup recommendations (`required` / `recommended` / `optional`) |
-| Inspect Beszel Hub ↔ inventory mapping | `fleetloom telemetry map` | No SSH; suggestions are read-only ([telemetry](telemetry.md)) |
+| Inspect Beszel Hub ↔ inventory mapping | `fleetloom telemetry map` | No SSH; optional `--apply` writes suggestion-only telemetry blocks ([telemetry](telemetry.md)) |
 | See fleet health | `fleetloom status` | Pressure, drift, policies; `--watch 10s` to refresh |
 | List configured hosts | `fleetloom list-servers` | `--live` adds a capacity poll |
 | Deep-dive one host | `fleetloom host <id>` | Mounts, containers by stack, headroom |

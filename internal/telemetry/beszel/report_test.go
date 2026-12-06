@@ -77,6 +77,9 @@ func TestBuildMappingReportEliminationSuggestion(t *testing.T) {
 	if thinkpad.Suggestion != want {
 		t.Fatalf("suggestion=%q want %q", thinkpad.Suggestion, want)
 	}
+	if thinkpad.SuggestedSystem != "home-server" {
+		t.Fatalf("suggestedSystem=%q", thinkpad.SuggestedSystem)
+	}
 	if !strings.Contains(thinkpad.Reason, "home-server") {
 		t.Fatalf("reason=%q", thinkpad.Reason)
 	}

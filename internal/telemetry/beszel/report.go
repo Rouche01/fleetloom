@@ -47,15 +47,16 @@ type MappedSystem struct {
 
 // MappedHost is one inventory server row in the report.
 type MappedHost struct {
-	ServerID   string `json:"serverId"`
-	Name       string `json:"name,omitempty"`
-	SSHHost    string `json:"sshHost,omitempty"`
-	State      string `json:"state"`
-	Match      string `json:"match"`
-	SystemID   string `json:"systemId,omitempty"`
-	SystemName string `json:"systemName,omitempty"`
-	Reason     string `json:"reason"`
-	Suggestion string `json:"suggestion,omitempty"`
+	ServerID        string `json:"serverId"`
+	Name            string `json:"name,omitempty"`
+	SSHHost         string `json:"sshHost,omitempty"`
+	State           string `json:"state"`
+	Match           string `json:"match"`
+	SystemID        string `json:"systemId,omitempty"`
+	SystemName      string `json:"systemName,omitempty"`
+	Reason          string `json:"reason"`
+	Suggestion      string `json:"suggestion,omitempty"`
+	SuggestedSystem string `json:"suggestedSystem,omitempty"`
 }
 
 type hostDraft struct {
@@ -188,6 +189,7 @@ func BuildMappingReport(in ReportInput) MappingReport {
 			needle = sys.ID
 		}
 		drafts[i].host.Suggestion = suggestionSnippet(needle)
+		drafts[i].host.SuggestedSystem = needle
 		drafts[i].host.Reason = fmt.Sprintf(
 			"%s; suggested pairing with sole unclaimed Hub system %s",
 			drafts[i].host.Reason,

@@ -200,7 +200,7 @@ Tools marked with an optional `teach` flag can add plain-English concept notes; 
 | `fleet_status` | `fleetloom status --json` | Fleet health summary + host facts (`collectionIssues` on degraded hosts); optional `teach` → `teachNotes` |
 | `list_servers` | `fleetloom list-servers --json` | Configured hosts (optional `--live`) |
 | `fleet_doctor` | `fleetloom doctor --json` | Inventory/SSH/tools/Docker + setup recommendations (`level`: required / recommended / optional) |
-| `telemetry_map` | `fleetloom telemetry map --json` | Inventory ↔ Beszel Hub mapping + suggested `telemetry` snippets (no SSH; read-only) |
+| `telemetry_map` | `fleetloom telemetry map --json` | Inventory ↔ Beszel Hub mapping + suggested `telemetry` snippets (no SSH; read-only — CLI `telemetry map --apply` writes suggestions) |
 | `fleet_maintenance` | `fleetloom maintenance --json` | Pending reboot/kernel/failed units/needrestart (read-only) |
 | `diagnose_host` | `fleetloom diagnose <id> --json` | On-demand redacted log findings for one host (CLI ≥ v0.3.0); see [diagnose](diagnose.md) |
 | `fleet_headroom` | `fleetloom headroom --json` | Usable capacity above constraints + next-server sizing |
