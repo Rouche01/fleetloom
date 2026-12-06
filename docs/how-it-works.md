@@ -42,7 +42,9 @@ Install first if you haven’t: [install](install.md).
    fleetloom status
    ```
 
-5. **Ask where something should go**
+5. **Optional: ground with a metrics Hub** — if you already run Beszel, `fleetloom telemetry login` lets each poll enrich SSH facts with short historical load/memory windows. Skip this and behavior stays SSH-only. Details: [telemetry](telemetry.md).
+
+6. **Ask where something should go**
 
    ```bash
    fleetloom place --name my-app --tag internal-only --min-ram-mb 1024 --min-disk-gb 10
@@ -50,13 +52,14 @@ Install first if you haven’t: [install](install.md).
    fleetloom place --preset nextcloud
    ```
 
-6. **Optional: ask from your editor** — add the MCP server so Cursor, Claude, VS Code, etc. can call the same commands. See [where LLMs fit](#where-llms-fit) and [MCP](mcp.md).
+7. **Optional: ask from your editor** — add the MCP server so Cursor, Claude, VS Code, etc. can call the same commands. See [where LLMs fit](#where-llms-fit) and [MCP](mcp.md).
 
 ## The loop
 
 ```diagram
 Inventory (declared) ──► collect (SSH)
-            │
+            │                 │
+            │                 └── optional Hub enrich (Beszel)
             ▼
 FleetSnapshot (observed) ◄── WorkloadRequest
             │
@@ -67,7 +70,7 @@ place / analyze / advise ──► summaries + JSON
 | Piece | What it is |
 | --- | --- |
 | **Inventory** | Your intent: hosts, tags, expected services, capacity floors |
-| **Snapshot** | Evidence: one live poll of every enabled host |
+| **Snapshot** | Evidence: one live poll of every enabled host (optionally Hub-enriched) |
 | **WorkloadRequest** | What you want to run (RAM/disk needs, tags, ports, GPU, …) |
 | **Result** | A named host with reasons — or “you need another server” |
 
@@ -84,6 +87,8 @@ Declared intent never replaces live facts, and live facts never invent your tags
 ## What a poll collects
 
 Each enabled host gets read-only probes over your system `ssh`: uptime/load, memory, disk, failed units, listening ports, optional GPU, and Docker (containers, stats, networks, Compose dirs) when available. Nothing is installed, uploaded, restarted, or rebooted — exact commands in [safety](safety.md).
+
+If you configured a Hub (`fleetloom telemetry login`), Fleetloom may enrich those same facts with short historical windows from the Hub API—still no host agents, and SSH facts stay authoritative if the Hub is down. See [telemetry](telemetry.md).
 
 If something is missing (no Docker access, a bad `storageMount`, …), the host shows as **degraded** with a reason and fix hint instead of silently looking healthy.
 
@@ -115,6 +120,7 @@ Polling every host for every question would be slow and noisy, so Fleetloom reus
 | Relieve a stressed host | `fleetloom rebalance` | One advisory move; never executes it |
 | Pending reboots / kernel / failed units | `fleetloom maintenance` | Read-only (`--server <id>`) |
 | Why does this host look broken? | `fleetloom diagnose <id>` | On-demand redacted log findings ([diagnose](diagnose.md)) |
+| Optional Beszel Hub login / status | `fleetloom telemetry …` | Enrich polls with history ([telemetry](telemetry.md)) |
 | Show inventory as JSON | `fleetloom inventory` | Secrets paths stripped |
 | Draft inventory from Tailscale | `fleetloom discover` | Review before using |
 | Explain concepts in output | add `--teach` | On status/place/host/advise-deploy; see [learn](learn.md) |
@@ -170,7 +176,7 @@ The MCP adapter exposes the CLI as tools (`fleet_status`, `place_service`, `plac
 
 - Install agents or software on your servers
 - Deploy, move, restart, or reboot anything (rebalance/maintenance/advise are advisory)
-- Replace Beszel/Netdata-style dashboards — it turns capacity into a placement decision
+- Replace Beszel/Netdata-style dashboards — it turns capacity into a placement decision (optional Hub enrichment only; see [telemetry](telemetry.md))
 - Let natural language choose a host
 
 ## Mental model in one line
