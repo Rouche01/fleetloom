@@ -230,6 +230,28 @@ export async function placeWorkloads(
   }
 }
 
+export const TELEMETRY_MAP_MIN_CLI =
+  "telemetry_map requires fleetloom CLI ≥ v0.5.0 (brew upgrade --cask fleetloom)";
+
+/** Inventory ↔ Beszel Hub mapping report (no SSH). */
+export async function telemetryMap(
+  config: FleetloomConfig,
+): Promise<unknown> {
+  try {
+    return await runFleetloom(config, ["telemetry", "map"]);
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    // CLI < v0.5.0 prints `telemetry` help (exit 0) instead of a map report.
+    if (
+      /unknown command ["']map["']/i.test(message) ||
+      /fleetloom telemetry \[command\]/.test(message)
+    ) {
+      throw new Error(TELEMETRY_MAP_MIN_CLI);
+    }
+    throw err;
+  }
+}
+
 function spawnCapture(
   command: string,
   args: string[],

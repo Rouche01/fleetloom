@@ -14,6 +14,7 @@ import {
   placeService,
   placeWorkloads,
   runFleetloom,
+  telemetryMap,
 } from "./cli.js";
 import { fleetloomIcons } from "./icons.js";
 
@@ -332,7 +333,7 @@ async function main() {
     {
       ...toolIconSpread(icons),
       description:
-        "Diagnose Fleetloom setup: validate inventory schema, probe SSH reachability/latency per host, required remote tools (free/df/nproc), and Docker daemon access. Use when status/placement fails or a host looks misconfigured. Read-only probes — does not install packages or change hosts.",
+        "Diagnose Fleetloom setup: validate inventory schema, probe SSH reachability/latency per host, required remote tools (free/df/nproc), Docker daemon access, plus inventory setup recommendations (tags, constraints, Beszel mapping). Checks include level=required|recommended|optional. Use when status/placement fails, a host looks misconfigured, or the user asks if setup is optimal. Read-only — does not install packages or change hosts.",
       annotations: readOnlyAnnotations,
       inputSchema: {
         inventory: inventoryPath,
@@ -345,6 +346,31 @@ async function main() {
           inventory: resolveInventory(config.inventory, inventory),
         };
         const payload = await runFleetloom(cfg, ["doctor"]);
+        return textResult(payload);
+      } catch (err) {
+        return errorResult(err);
+      }
+    },
+  );
+
+  server.registerTool(
+    "telemetry_map",
+    {
+      ...toolIconSpread(icons),
+      description:
+        "Show how inventory hosts map to Beszel Hub systems (configured?, systems list, per-host mapped/unmapped/conflict, reasons, suggested servers.json telemetry snippets). Use when Hub enrichment is missing, collectionIssues include telemetry.unmap or telemetry.conflict, or the user asks how hosts link to Beszel. Works without SSH. Read-only — does not write servers.json or accept Hub passwords; show any suggestion and ask before editing inventory. Prefer fleetloom telemetry login for Hub credentials. Requires fleetloom CLI ≥ v0.5.0.",
+      annotations: readOnlyAnnotations,
+      inputSchema: {
+        inventory: inventoryPath,
+      },
+    },
+    async ({ inventory }) => {
+      try {
+        const cfg = {
+          ...config,
+          inventory: resolveInventory(config.inventory, inventory),
+        };
+        const payload = await telemetryMap(cfg);
         return textResult(payload);
       } catch (err) {
         return errorResult(err);
@@ -853,6 +879,40 @@ async function main() {
 3) concrete follow-up checks
 Do not invent host capacity.
 For reboot/kernel/failed-unit maintenance, prefer fleet_maintenance instead of reinterpreting pressure.`,
+          },
+        },
+      ],
+    }),
+  );
+
+  server.registerPrompt(
+    "setup_review",
+    {
+      description:
+        "Review whether Fleetloom inventory/Hub setup is optimal and suggest concrete improvements (doctor levels + telemetry_map). Does not write servers.json without user consent.",
+      argsSchema: {
+        focus: z
+          .string()
+          .optional()
+          .describe(
+            "Optional focus, e.g. telemetry mapping, tags, or a server id",
+          ),
+      },
+    },
+    ({ focus }) => ({
+      messages: [
+        {
+          role: "user",
+          content: {
+            type: "text",
+            text: `Review Fleetloom setup quality with tools only — do not invent inventory or Hub state.
+Focus: ${focus?.trim() || "overall setup (SSH inventory, tags, constraints, Beszel mapping)"}
+
+1) Call fleet_doctor. Treat checks with level=required as must-fix; level=recommended as recommended; level=optional as nice-to-have. Recommendations/optional never count as hard failures.
+2) If Beszel Hub credentials look configured (or the user asks about telemetry), also call telemetry_map for per-host mapping reasons and suggested telemetry snippets. If it errors because the CLI is too old, surface the minimum-version message and continue with doctor results only.
+3) Explain in plain language, ordered: must fix → recommended → nice to have. One short “why it matters” per item.
+4) For any inventory change (tags, telemetry.system, constraints, deployProfile, expectedServices): show the exact JSON snippet and ask before editing servers.json. Never write Hub passwords into inventory or mcp.json.
+5) After approved edits, re-run fleet_doctor (and telemetry_map if mapping changed) to confirm.`,
           },
         },
       ],

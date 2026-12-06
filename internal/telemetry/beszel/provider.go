@@ -12,11 +12,18 @@ import (
 // Provider implements telemetry.Provider for a Beszel Hub.
 type Provider struct {
 	Client *Client
+	// ResolveHost overrides DefaultSSHHostResolver for tests; nil uses default.
+	ResolveHost HostResolver
 }
 
 // Name returns the inventory/provider id.
 func (p *Provider) Name() string {
 	return inventory.TelemetryProviderBeszel
+}
+
+type resolvedClaim struct {
+	server inventory.ResolvedServer
+	result ResolveResult
 }
 
 // Patches authenticates (if needed), lists systems, and fetches recent 1m stats per mapped host.
@@ -43,7 +50,8 @@ func (p *Provider) Patches(ctx context.Context, servers []inventory.ResolvedServ
 		return nil, nil, err
 	}
 
-	patches := make(map[string]telemetry.Patch)
+	opts := ResolveOptions{ResolveHost: p.ResolveHost}
+	var claims []resolvedClaim
 	var issues []telemetry.HostIssue
 
 	for _, server := range servers {
@@ -58,11 +66,30 @@ func (p *Provider) Patches(ctx context.Context, servers []inventory.ResolvedServ
 			}
 		}
 
-		sys, ok := ResolveSystem(server, systems)
-		if !ok {
+		res := ResolveSystemWith(server, systems, opts)
+		if !res.OK {
 			issues = append(issues, telemetry.HostIssue{
 				ServerID: server.ID,
 				Issue:    unmapIssue(),
+			})
+			continue
+		}
+		claims = append(claims, resolvedClaim{server: server, result: res})
+	}
+
+	results := make([]ResolveResult, len(claims))
+	for i, c := range claims {
+		results[i] = c.result
+	}
+	tally := newClaimTally(results)
+
+	patches := make(map[string]telemetry.Patch)
+	for _, c := range claims {
+		sys := c.result.System
+		if reason := tally.conflict(c.result); reason != "" {
+			issues = append(issues, telemetry.HostIssue{
+				ServerID: c.server.ID,
+				Issue:    conflictIssue(reason),
 			})
 			continue
 		}
@@ -70,7 +97,7 @@ func (p *Provider) Patches(ctx context.Context, servers []inventory.ResolvedServ
 		records, err := p.Client.FetchSystemStats(ctx, sys.ID, StatsQuery{})
 		if err != nil {
 			issues = append(issues, telemetry.HostIssue{
-				ServerID: server.ID,
+				ServerID: c.server.ID,
 				Issue:    fetchIssue(err.Error()),
 			})
 			continue
@@ -78,19 +105,19 @@ func (p *Provider) Patches(ctx context.Context, servers []inventory.ResolvedServ
 		patch, err := PatchFromStatRecords(sys.ID, records)
 		if err != nil {
 			issues = append(issues, telemetry.HostIssue{
-				ServerID: server.ID,
+				ServerID: c.server.ID,
 				Issue:    fetchIssue(err.Error()),
 			})
 			continue
 		}
 		if patch.Samples == 0 {
 			issues = append(issues, telemetry.HostIssue{
-				ServerID: server.ID,
+				ServerID: c.server.ID,
 				Issue:    emptyIssue(),
 			})
 			continue
 		}
-		patches[server.ID] = patch
+		patches[c.server.ID] = patch
 	}
 	return patches, issues, nil
 }
@@ -102,6 +129,17 @@ func unmapIssue() model.CollectionIssue {
 		"no beszel system mapping for this host",
 		"SSH facts unchanged; Hub metrics not applied",
 		"Set servers[].telemetry.system to the Hub system id/name, or rename to match",
+		"",
+	)
+}
+
+func conflictIssue(reason string) model.CollectionIssue {
+	return model.NewCollectionIssue(
+		telemetry.CodeConflict,
+		model.CollectionSeverityWarn,
+		reason,
+		"SSH facts unchanged; Hub metrics not applied for this host",
+		"Set servers[].telemetry.system explicitly on each host to disambiguate",
 		"",
 	)
 }

@@ -182,9 +182,9 @@ Optional provider-tagged block for historical metric enrichment after SSH collec
 | Field | Required | What it does |
 | --- | --- | --- |
 | `provider` | yes (when `telemetry` is set) | Metrics provider id (`beszel` in v1). |
-| `system` | no | Provider-native system id/name. When omitted, a configured Hub may auto-match inventory `id` or `name`. |
+| `system` | no | Provider-native system id/name. When omitted, a configured Hub may auto-match (exact then case-insensitive name, then unique SSH/host rules). Prefer an explicit value when Hub and inventory names differ. |
 
-Hub URL/credentials are **not** inventory fields — use `fleetloom telemetry login` (or env overrides). Details: [telemetry](telemetry.md).
+Hub URL/credentials are **not** inventory fields — use `fleetloom telemetry login` (or env overrides). Inspect links with `fleetloom telemetry map` / MCP `telemetry_map`. Details: [telemetry](telemetry.md).
 
 ### `deployProfile`
 

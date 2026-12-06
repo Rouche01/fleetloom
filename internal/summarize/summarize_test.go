@@ -8,6 +8,24 @@ import (
 	"github.com/Rouche01/fleetloom/internal/summarize"
 )
 
+func TestDoctorSummaryIgnoresRecommendationFails(t *testing.T) {
+	t.Parallel()
+	summary := summarize.Doctor([]model.DoctorCheck{
+		{ID: "inventory", Status: model.DoctorPass, Level: model.DoctorLevelRequired},
+		{ID: "setup.tags", Status: model.DoctorWarn, Level: model.DoctorLevelRecommended, Message: "no tags"},
+		{ID: "setup.telemetry.hub", Status: model.DoctorWarn, Level: model.DoctorLevelOptional, Message: "no hub"},
+	})
+	if strings.Contains(strings.ToLower(summary), "fix:") {
+		t.Fatalf("recommendations must not become fix: %q", summary)
+	}
+	if !strings.Contains(summary, "setup works") {
+		t.Fatalf("summary=%q", summary)
+	}
+	if !strings.Contains(summary, "1 recommendation") || !strings.Contains(summary, "1 nice-to-have") {
+		t.Fatalf("summary=%q", summary)
+	}
+}
+
 func TestFleetSummaryStaleSwapNotUnderPressure(t *testing.T) {
 	t.Parallel()
 

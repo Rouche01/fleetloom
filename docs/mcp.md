@@ -44,7 +44,7 @@ Pin a version (avoid unpinned `npx @fleetloom/mcp`). `env` is optional: the adap
 ```json
 "fleetloom": {
   "command": "npx",
-  "args": ["-y", "@fleetloom/mcp@0.3.1"],
+  "args": ["-y", "@fleetloom/mcp@0.5.0"],
   "env": {
     "FLEETLOOM_BIN": "fleetloom",
     "FLEETLOOM_INVENTORY": "~/.config/fleetloom/servers.json"
@@ -77,7 +77,7 @@ Manual `~/.cursor/mcp.json`:
   "mcpServers": {
     "fleetloom": {
       "command": "npx",
-      "args": ["-y", "@fleetloom/mcp@0.3.1"],
+      "args": ["-y", "@fleetloom/mcp@0.5.0"],
       "env": {
         "FLEETLOOM_BIN": "fleetloom",
         "FLEETLOOM_INVENTORY": "~/.config/fleetloom/servers.json"
@@ -91,7 +91,7 @@ See [adapters/mcp-ts/mcp.example.json](../adapters/mcp-ts/mcp.example.json).
 
 #### Cursor plugin (logo + MCP)
 
-This repo ships a Cursor plugin manifest at [`.cursor-plugin/plugin.json`](../.cursor-plugin/plugin.json) with logo `assets/icon.png` (same mark as `brand/logo/icon.png`) and root [`mcp.json`](../mcp.json) (npx `@fleetloom/mcp@0.3.1`, optional `_meta.ideToolIconPath` → `assets/icon-white.png`).
+This repo ships a Cursor plugin manifest at [`.cursor-plugin/plugin.json`](../.cursor-plugin/plugin.json) with logo `assets/icon.png` (same mark as `brand/logo/icon.png`) and root [`mcp.json`](../mcp.json) (npx `@fleetloom/mcp@0.5.0`, optional `_meta.ideToolIconPath` → `assets/icon-white.png`).
 
 To try it from a clone:
 
@@ -108,7 +108,7 @@ Edit `claude_desktop_config.json` (macOS: `~/Library/Application Support/Claude/
 ### 5. Claude Code
 
 ```bash
-claude mcp add fleetloom -- npx -y @fleetloom/mcp@0.3.1
+claude mcp add fleetloom -- npx -y @fleetloom/mcp@0.5.0
 ```
 
 Set env vars in your shell or Claude Code MCP settings if you need a non-default inventory / binary path (`FLEETLOOM_INVENTORY`, `FLEETLOOM_BIN`).
@@ -123,7 +123,7 @@ Project file `.vscode/mcp.json` (or user MCP settings). VS Code uses a `servers`
     "fleetloom": {
       "type": "stdio",
       "command": "npx",
-      "args": ["-y", "@fleetloom/mcp@0.3.1"],
+      "args": ["-y", "@fleetloom/mcp@0.5.0"],
       "env": {
         "FLEETLOOM_BIN": "fleetloom",
         "FLEETLOOM_INVENTORY": "~/.config/fleetloom/servers.json"
@@ -135,7 +135,7 @@ Project file `.vscode/mcp.json` (or user MCP settings). VS Code uses a `servers`
 
 Optional install link (VS Code builds that support it):
 
-[Add Fleetloom MCP in VS Code](vscode:mcp/install?%7B%22name%22%3A%22fleetloom%22%2C%22command%22%3A%22npx%22%2C%22args%22%3A%5B%22-y%22%2C%22%40fleetloom/mcp%400.3.1%22%5D%2C%22env%22%3A%7B%22FLEETLOOM_BIN%22%3A%22fleetloom%22%2C%22FLEETLOOM_INVENTORY%22%3A%22~/.config/fleetloom/servers.json%22%7D%7D)
+[Add Fleetloom MCP in VS Code](vscode:mcp/install?%7B%22name%22%3A%22fleetloom%22%2C%22command%22%3A%22npx%22%2C%22args%22%3A%5B%22-y%22%2C%22%40fleetloom/mcp%400.5.0%22%5D%2C%22env%22%3A%7B%22FLEETLOOM_BIN%22%3A%22fleetloom%22%2C%22FLEETLOOM_INVENTORY%22%3A%22~/.config/fleetloom/servers.json%22%7D%7D)
 
 ### 7. Windsurf
 
@@ -199,7 +199,8 @@ Tools marked with an optional `teach` flag can add plain-English concept notes; 
 | --- | --- | --- |
 | `fleet_status` | `fleetloom status --json` | Fleet health summary + host facts (`collectionIssues` on degraded hosts); optional `teach` → `teachNotes` |
 | `list_servers` | `fleetloom list-servers --json` | Configured hosts (optional `--live`) |
-| `fleet_doctor` | `fleetloom doctor --json` | Inventory/SSH/tools/Docker diagnostics (incl. ps/stats format probes) |
+| `fleet_doctor` | `fleetloom doctor --json` | Inventory/SSH/tools/Docker + setup recommendations (`level`: required / recommended / optional) |
+| `telemetry_map` | `fleetloom telemetry map --json` | Inventory ↔ Beszel Hub mapping + suggested `telemetry` snippets (no SSH; read-only) |
 | `fleet_maintenance` | `fleetloom maintenance --json` | Pending reboot/kernel/failed units/needrestart (read-only) |
 | `diagnose_host` | `fleetloom diagnose <id> --json` | On-demand redacted log findings for one host (CLI ≥ v0.3.0); see [diagnose](diagnose.md) |
 | `fleet_headroom` | `fleetloom headroom --json` | Usable capacity above constraints + next-server sizing |
@@ -226,6 +227,7 @@ Use these so the host model translates chat intent into Fleetloom tool calls **w
 | Prompt | Use when |
 | --- | --- |
 | `fleet_health_review` | “How’s my fleet?” / pressure & drift review |
+| `setup_review` | “Is my setup good?” / improve inventory & Beszel mapping → `fleet_doctor` + `telemetry_map` (ask before editing `servers.json`) |
 | `fleet_maintenance_review` | “What maintenance is pending?” / reboot & units |
 | `diagnose_review` | “Why is this host broken?” → call `diagnose_host`, explain findings only (no raw logs) |
 | `placement_check` | “Where should I deploy X?” → `place_service` |
@@ -286,7 +288,7 @@ Or start the MCP process (stdio; Ctrl+C after it stays up cleanly):
 ```bash
 FLEETLOOM_BIN="$(brew --prefix)/bin/fleetloom" \
 FLEETLOOM_INVENTORY="$HOME/.config/fleetloom/servers.json" \
-npx -y @fleetloom/mcp@0.3.1
+npx -y @fleetloom/mcp@0.5.0
 ```
 
 ## Develop the adapter from source
