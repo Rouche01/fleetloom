@@ -57,6 +57,8 @@ release:
   name_template: "{{ .Env.RELEASE_NAME }}"
   draft: false
   prerelease: auto
+  # Default make_latest=true: CLI owns /releases/latest (binaries).
+  # MCP GitHub Releases use --latest=false; keep Glama auto-release off.
 
 # Publishes Casks/fleetloom.rb to Rouche01/homebrew-fleetloom on tagged releases.
 # Requires TAP_GITHUB_TOKEN (PAT with write access to the tap repo) in CI.
