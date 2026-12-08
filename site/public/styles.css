@@ -927,6 +927,16 @@ h3 {
   color: var(--foreground);
 }
 
+.footer-nav .footer-badge {
+  display: inline-flex;
+  margin-left: 0.25rem;
+}
+
+.footer-nav .footer-badge img {
+  width: 123px;
+  height: 40px;
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;

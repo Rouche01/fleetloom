@@ -358,7 +358,7 @@ async function main() {
     {
       ...toolIconSpread(icons),
       description:
-        "Show how inventory hosts map to Beszel Hub systems (configured?, systems list, per-host mapped/unmapped/conflict, reasons, suggested servers.json telemetry snippets). Use when Hub enrichment is missing, collectionIssues include telemetry.unmap or telemetry.conflict, or the user asks how hosts link to Beszel. Works without SSH. Read-only — does not write servers.json or accept Hub passwords; show any suggestion and ask before editing inventory (or point the user at `fleetloom telemetry map --apply`). Prefer fleetloom telemetry login for Hub credentials. Requires fleetloom CLI ≥ v0.5.0.",
+        "Map inventory hosts to Beszel Hub systems (no SSH): Hub configured flag, systems list, and per-host state (mapped, unmapped, conflict, hub_unavailable) with reasons, plus suggested servers.json telemetry snippets when a unique match exists. Use when Hub enrichment is missing, collectionIssues include telemetry.unmap or telemetry.conflict, setup_review asks about Beszel, or the user asks how hosts link to Hub. Prefer fleet_doctor for SSH/schema/Docker checks and fleet_status for live health. Soft Hub failures mark hosts hub_unavailable; ambiguous matches omit a suggestion rather than guessing. Read-only — does not write servers.json or accept Hub passwords; show any suggestion and ask before editing inventory (or point at CLI: fleetloom telemetry map --apply). Use fleetloom telemetry login for Hub credentials, not mcp.json. Requires fleetloom CLI >= v0.5.0.",
       annotations: readOnlyAnnotations,
       inputSchema: {
         inventory: inventoryPath,

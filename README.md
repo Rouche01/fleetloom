@@ -50,11 +50,13 @@ Works with any MCP client. Fastest path in Cursor:
 
 Claude Desktop, Claude Code, VS Code, Windsurf, and troubleshooting (`spawn npx ENOENT`): [MCP docs](https://fleetloom.theemate.com/docs/mcp/).
 
-### Try on Glama
+### Listings
 
 [![Rouche01/fleetloom MCP server](https://glama.ai/mcp/servers/Rouche01/fleetloom/badges/score.svg)](https://glama.ai/mcp/servers/Rouche01/fleetloom)
+[![Fleetloom MCP on mcprush](https://mcprush.com/badge/fleetloom-mcp/score.svg)](https://mcprush.com/to/fleetloom-mcp?ref=badge)
+[![Fleetloom — listed on Serverdex](https://serverdex.io/brand/badge.svg)](https://serverdex.io/server/io-github-rouche01-fleetloom?utm_source=badge)
 
-Browse tools and the quality score on the [Glama listing](https://glama.ai/mcp/servers/Rouche01/fleetloom), or try the server online with [MCP Inspector](https://glama.ai/mcp/inspector).
+Browse tools and scores on [Glama](https://glama.ai/mcp/servers/Rouche01/fleetloom), [mcprush](https://mcprush.com/to/fleetloom-mcp), and [Serverdex](https://serverdex.io/server/io-github-rouche01-fleetloom), or try the server online with [MCP Inspector](https://glama.ai/mcp/inspector).
 
 ## Quick start
 
