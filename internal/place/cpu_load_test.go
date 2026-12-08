@@ -202,3 +202,90 @@ func TestScoreNotesIOWaitWhenLoadHighAndCPUPSILow(t *testing.T) {
 		}
 	}
 }
+
+func TestScoreRejectsExpectedCoresExceedingHost(t *testing.T) {
+	t.Parallel()
+
+	servers := []inventory.ResolvedServer{{
+		ID: "tiny", Name: "Tiny",
+		Constraints: inventory.ResourceConstraints{MaxCpuLoadPerCore: ptrFloat(0.85)},
+	}}
+	snap := &model.FleetSnapshot{Hosts: []model.HostFacts{{
+		ServerID: "tiny", Name: "Tiny", Reachable: true, CPUCores: 2,
+		Load1: 0.2, Load5: 0.2, MemoryAvailMB: 8000, DiskFreeGB: 100,
+	}}}
+	decision := place.Score(model.WorkloadRequest{
+		Name:             "heavy",
+		ExpectedCpuCores: 4,
+	}, servers, snap, place.Options{})
+	if len(decision.Candidates) != 1 || decision.Candidates[0].Eligible {
+		t.Fatalf("expected reject, got %#v", decision.Candidates)
+	}
+	if !strings.Contains(decision.Candidates[0].RejectReasons[0], "expected 4.0 cores exceeds host's 2 cores") {
+		t.Fatalf("reject reasons = %v", decision.Candidates[0].RejectReasons)
+	}
+}
+
+func TestScoreRejectsProjectedSustainedLoad(t *testing.T) {
+	t.Parallel()
+
+	// Current sustained load5/core = 0.66; +1.0 expected core / 4 = +0.25 → 0.91 >= 0.85.
+	servers := []inventory.ResolvedServer{{
+		ID: "host", Name: "Host",
+		Constraints: inventory.ResourceConstraints{MaxCpuLoadPerCore: ptrFloat(0.85)},
+	}}
+	snap := &model.FleetSnapshot{Hosts: []model.HostFacts{{
+		ServerID: "host", Name: "Host", Reachable: true, CPUCores: 4,
+		Load1: 2.0, Load5: 2.64, MemoryAvailMB: 8000, DiskFreeGB: 100,
+	}}}
+	without := place.Score(model.WorkloadRequest{Name: "app"}, servers, snap, place.Options{})
+	if len(without.Candidates) != 1 || !without.Candidates[0].Eligible {
+		t.Fatalf("without demand should stay eligible: %#v", without.Candidates)
+	}
+
+	with := place.Score(model.WorkloadRequest{
+		Name:             "app",
+		ExpectedCpuCores: 1,
+	}, servers, snap, place.Options{})
+	if len(with.Candidates) != 1 || with.Candidates[0].Eligible {
+		t.Fatalf("with demand should reject on projected load: %#v", with.Candidates)
+	}
+	reason := with.Candidates[0].RejectReasons[0]
+	if !strings.Contains(reason, "projected sustained load5/core 0.91") {
+		t.Fatalf("reject reason = %q", reason)
+	}
+	if !strings.Contains(reason, "now 0.66 + 0.25 from 1.0 cores") {
+		t.Fatalf("reject reason should show current+delta: %q", reason)
+	}
+}
+
+func TestScoreUsesProjectedPlacementForSoftCPU(t *testing.T) {
+	t.Parallel()
+
+	servers := []inventory.ResolvedServer{{ID: "host", Name: "Host"}}
+	snap := &model.FleetSnapshot{Hosts: []model.HostFacts{{
+		ServerID: "host", Name: "Host", Reachable: true, CPUCores: 4,
+		Load1: 0.4, Load5: 0.4, MemoryAvailMB: 8000, DiskFreeGB: 100,
+	}}}
+	calm := place.Score(model.WorkloadRequest{Name: "app"}, servers, snap, place.Options{})
+	busy := place.Score(model.WorkloadRequest{
+		Name:             "app",
+		ExpectedCpuCores: 2, // +0.5 per core → projected placement 0.6
+	}, servers, snap, place.Options{})
+	if len(calm.Candidates) != 1 || len(busy.Candidates) != 1 {
+		t.Fatal("expected one candidate each")
+	}
+	if busy.Candidates[0].Score >= calm.Candidates[0].Score {
+		t.Fatalf("demand should lower soft score: calm=%v busy=%v", calm.Candidates[0].Score, busy.Candidates[0].Score)
+	}
+	found := false
+	for _, b := range busy.Candidates[0].ScoreBreakdown {
+		if b.Category == "cpu" && strings.Contains(b.Reason, "projected placement/core 0.60") {
+			found = true
+			break
+		}
+	}
+	if !found {
+		t.Fatalf("cpu breakdown missing projection: %#v", busy.Candidates[0].ScoreBreakdown)
+	}
+}
