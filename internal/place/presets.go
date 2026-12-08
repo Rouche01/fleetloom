@@ -11,44 +11,49 @@ import (
 // Built-in deterministic workload presets. Explicit request fields always win.
 var presets = map[string]model.WorkloadRequest{
 	"postgres": {
-		Name:            "postgres",
-		Tags:            []string{"memory-heavy", "storage-heavy"},
-		MinMemoryFreeMB: 2048,
-		MinDiskFreeGB:   20,
-		Stateful:        true,
-		Notes:           "preset:postgres",
+		Name:             "postgres",
+		Tags:             []string{"memory-heavy", "storage-heavy"},
+		MinMemoryFreeMB:  2048,
+		MinDiskFreeGB:    20,
+		ExpectedCpuCores: 1,
+		Stateful:         true,
+		Notes:            "preset:postgres",
 	},
 	"redis": {
-		Name:            "redis",
-		Tags:            []string{"memory-heavy"},
-		MinMemoryFreeMB: 1024,
-		MinDiskFreeGB:   5,
-		Stateful:        true,
-		Notes:           "preset:redis",
+		Name:             "redis",
+		Tags:             []string{"memory-heavy"},
+		MinMemoryFreeMB:  1024,
+		MinDiskFreeGB:    5,
+		ExpectedCpuCores: 0.25,
+		Stateful:         true,
+		Notes:            "preset:redis",
 	},
 	"nextcloud": {
-		Name:            "nextcloud",
-		Tags:            []string{"storage-heavy", "memory-heavy", "public-apps"},
-		MinMemoryFreeMB: 2048,
-		MinDiskFreeGB:   40,
-		Stateful:        true,
-		Notes:           "preset:nextcloud",
+		Name:             "nextcloud",
+		Tags:             []string{"storage-heavy", "memory-heavy", "public-apps"},
+		MinMemoryFreeMB:  2048,
+		MinDiskFreeGB:    40,
+		ExpectedCpuCores: 1,
+		Stateful:         true,
+		Notes:            "preset:nextcloud",
 	},
 	"jellyfin": {
-		Name:            "jellyfin",
-		Tags:            []string{"storage-heavy", "cpu-heavy", "public-apps"},
-		MinMemoryFreeMB: 2048,
-		MinDiskFreeGB:   50,
-		Stateful:        true,
-		Notes:           "preset:jellyfin",
+		Name:             "jellyfin",
+		Tags:             []string{"storage-heavy", "cpu-heavy", "public-apps"},
+		MinMemoryFreeMB:  2048,
+		MinDiskFreeGB:    50,
+		ExpectedCpuCores: 2,
+		Stateful:         true,
+		Notes:            "preset:jellyfin",
 	},
 	"web-api": {
-		Name:            "web-api",
-		Tags:            []string{"public-apps"},
-		MinMemoryFreeMB: 512,
-		MinDiskFreeGB:   5,
-		Stateful:        false,
-		Notes:           "preset:web-api",
+		Name:             "web-api",
+		Tags:             []string{"public-apps"},
+		MinMemoryFreeMB:  512,
+		MinDiskFreeGB:    5,
+		ExpectedCpuCores: 0.5,
+		Stateful:         false,
+		Notes:            "preset:web-api",
 	},
 }
 
@@ -94,6 +99,9 @@ func ApplyPreset(req model.WorkloadRequest, name string) (model.WorkloadRequest,
 	}
 	if req.MinCPUCores > 0 {
 		out.MinCPUCores = req.MinCPUCores
+	}
+	if req.ExpectedCpuCores > 0 {
+		out.ExpectedCpuCores = req.ExpectedCpuCores
 	}
 	if len(req.RequiredPorts) > 0 {
 		out.RequiredPorts = append([]int(nil), req.RequiredPorts...)
