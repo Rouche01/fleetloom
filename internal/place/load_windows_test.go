@@ -131,3 +131,74 @@ func TestScoreRejectsAtExactMax(t *testing.T) {
 		t.Fatal("sustained load exactly at max must reject, matching headroom pressure")
 	}
 }
+
+func TestScoreAppliesCPUPSISoftPenalties(t *testing.T) {
+	t.Parallel()
+
+	base := model.HostFacts{
+		ServerID: "host", Name: "host", Reachable: true, CPUCores: 4,
+		Load1: 0.8, Load5: 0.8, MemoryAvailMB: 8000, DiskFreeGB: 100,
+	}
+	servers := []inventory.ResolvedServer{{ID: "host", Name: "host"}}
+
+	scoreWith := func(psi *model.PSIFacts) model.PlacementCandidate {
+		h := base
+		h.CPUPSI = psi
+		decision := place.Score(model.WorkloadRequest{Name: "app"}, servers, &model.FleetSnapshot{Hosts: []model.HostFacts{h}}, place.Options{})
+		if len(decision.Candidates) != 1 {
+			t.Fatalf("candidates = %d", len(decision.Candidates))
+		}
+		return decision.Candidates[0]
+	}
+
+	calm := scoreWith(&model.PSIFacts{SomeAvg10: 1, SomeAvg60: 1})
+	elevated := scoreWith(&model.PSIFacts{SomeAvg10: 12, SomeAvg60: 8})
+	sustained := scoreWith(&model.PSIFacts{SomeAvg10: 12, SomeAvg60: 30})
+
+	if elevated.Score >= calm.Score {
+		t.Fatalf("elevated PSI score %v should be below calm %v", elevated.Score, calm.Score)
+	}
+	if sustained.Score >= elevated.Score {
+		t.Fatalf("sustained PSI score %v should be below elevated %v", sustained.Score, elevated.Score)
+	}
+	if !slices.Contains(elevated.Cons, "CPU PSI elevated (some.avg10=12.00)") {
+		t.Fatalf("elevated cons = %v", elevated.Cons)
+	}
+	if !slices.Contains(sustained.Cons, "CPU PSI sustained (some.avg60=30.00)") {
+		t.Fatalf("sustained cons = %v", sustained.Cons)
+	}
+
+	found := false
+	for _, b := range sustained.ScoreBreakdown {
+		if b.Category == "cpu-psi" && b.Delta == -15 {
+			found = true
+			break
+		}
+	}
+	if !found {
+		t.Fatalf("expected cpu-psi -15 breakdown: %#v", sustained.ScoreBreakdown)
+	}
+}
+
+func TestScoreNotesIOWaitWhenLoadHighAndCPUPSILow(t *testing.T) {
+	t.Parallel()
+
+	servers := []inventory.ResolvedServer{{ID: "host", Name: "host"}}
+	snap := &model.FleetSnapshot{Hosts: []model.HostFacts{{
+		ServerID: "host", Name: "host", Reachable: true, CPUCores: 4,
+		Load1: 2.4, Load5: 2.4, MemoryAvailMB: 8000, DiskFreeGB: 100,
+		CPUPSI: &model.PSIFacts{SomeAvg10: 1.0, SomeAvg60: 2.0},
+	}}}
+	decision := place.Score(model.WorkloadRequest{Name: "app"}, servers, snap, place.Options{})
+	if len(decision.Candidates) != 1 {
+		t.Fatalf("candidates = %d", len(decision.Candidates))
+	}
+	if !slices.Contains(decision.Candidates[0].Cons, "load likely I/O wait (CPU PSI low)") {
+		t.Fatalf("cons = %v", decision.Candidates[0].Cons)
+	}
+	for _, b := range decision.Candidates[0].ScoreBreakdown {
+		if b.Category == "cpu-psi" {
+			t.Fatalf("I/O-wait note must not add a score penalty, got %#v", b)
+		}
+	}
+}

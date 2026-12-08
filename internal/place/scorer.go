@@ -332,6 +332,20 @@ func scoreOne(req model.WorkloadRequest, server inventory.ResolvedServer, facts 
 		add("swap", -5, fmt.Sprintf("%d/%d MiB swap occupied", facts.SwapUsedMB, facts.SwapTotalMB))
 		c.Cons = append(c.Cons, fmt.Sprintf("swap occupied (%d/%d MiB; not active pressure)", facts.SwapUsedMB, facts.SwapTotalMB))
 	}
+	if facts.CPUPSISustained() {
+		score -= 15
+		reason := fmt.Sprintf("CPU PSI sustained (some.avg60=%.2f)", facts.CPUPSI.SomeAvg60)
+		add("cpu-psi", -15, reason)
+		c.Cons = append(c.Cons, reason)
+	} else if facts.CPUPSIElevated() {
+		score -= 6
+		reason := fmt.Sprintf("CPU PSI elevated (some.avg10=%.2f)", facts.CPUPSI.SomeAvg10)
+		add("cpu-psi", -6, reason)
+		c.Cons = append(c.Cons, reason)
+	} else if facts.CPUPSI != nil && facts.CPUCores > 0 && facts.PlacementLoadPerCore() >= 0.5 &&
+		facts.CPUPSI.SomeAvg10 < 5 && facts.CPUPSI.SomeAvg60 < 5 {
+		c.Cons = append(c.Cons, "load likely I/O wait (CPU PSI low)")
+	}
 	if facts.RebootRequired {
 		score -= 5
 		add("host-state", -5, "reboot required")

@@ -200,6 +200,7 @@ type CompareHost struct {
 	Reachable      bool         `json:"reachable"`
 	CPUCores       int          `json:"cpuCores,omitempty"`
 	Load1          float64      `json:"load1,omitempty"`
+	CPUPSI         *PSIFacts    `json:"cpuPsi,omitempty"`
 	MemoryAvailMB  int64        `json:"memoryAvailMb,omitempty"`
 	DiskFreeGB     float64      `json:"diskFreeGb,omitempty"`
 	ContainerCount int          `json:"containerCount"`

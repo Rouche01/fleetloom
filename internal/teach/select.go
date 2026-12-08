@@ -85,6 +85,11 @@ func ForPlacement(decision model.PlacementDecision) []model.TeachNote {
 				notes = appendNote(notes, TopicAntiAffinity, reason)
 			}
 		}
+		for _, con := range c.Cons {
+			if strings.Contains(strings.ToLower(con), "cpu psi") {
+				notes = appendNote(notes, TopicCPUPSI, con)
+			}
+		}
 	}
 	return notes
 }
@@ -121,6 +126,19 @@ func appendHostSignals(notes []model.TeachNote, h model.HostFacts) []model.Teach
 	if h.CPUCores > 0 && (h.LoadPerCore() >= loadPerCoreTeachFloor || h.Load5PerCore() >= loadPerCoreTeachFloor) {
 		notes = appendNote(notes, TopicLoadPerCore,
 			fmt.Sprintf("%s load1/core=%.2f load5/core=%.2f", name, h.LoadPerCore(), h.Load5PerCore()))
+	}
+	if h.CPUPSI != nil && h.CPUCores > 0 {
+		lowPSI := !h.CPUPSIElevated() && !h.CPUPSISustained() && h.CPUPSI.SomeAvg10 < 5 && h.CPUPSI.SomeAvg60 < 5
+		highLoad := h.PlacementLoadPerCore() >= 0.5
+		if highLoad && lowPSI {
+			notes = appendNote(notes, TopicCPUPSI,
+				fmt.Sprintf("%s load/core=%.2f with low CPU PSI (some.avg10=%.2f avg60=%.2f)",
+					name, h.PlacementLoadPerCore(), h.CPUPSI.SomeAvg10, h.CPUPSI.SomeAvg60))
+		} else if !highLoad && (h.CPUPSIElevated() || h.CPUPSISustained()) {
+			notes = appendNote(notes, TopicCPUPSI,
+				fmt.Sprintf("%s calm load/core=%.2f with elevated CPU PSI (some.avg10=%.2f avg60=%.2f)",
+					name, h.PlacementLoadPerCore(), h.CPUPSI.SomeAvg10, h.CPUPSI.SomeAvg60))
+		}
 	}
 	if h.LowMemoryAvailable() {
 		notes = appendNote(notes, TopicMemoryAvailable, fmt.Sprintf("%s memAvail=%dMiB", name, h.MemoryAvailMB))
