@@ -23,17 +23,18 @@ func newAdviseDeployCmd() *cobra.Command {
 		antiAffinity   []string
 		minRAMMB       int64
 		minDiskGB      float64
-		maxLoadPerCore float64
-		minCPUCores    int
-		requiredPorts  []int
-		needsGPU       bool
-		minVRAMMB      int64
-		stateful       bool
-		notes          string
-		requestFile    string
-		fromCompose    string
-		preset         string
-		hostID         string
+		maxLoadPerCore   float64
+		minCPUCores      int
+		expectedCpuCores float64
+		requiredPorts    []int
+		needsGPU         bool
+		minVRAMMB        int64
+		stateful         bool
+		notes            string
+		requestFile      string
+		fromCompose      string
+		preset           string
+		hostID           string
 	)
 
 	cmd := &cobra.Command{
@@ -45,23 +46,24 @@ into a factual deploy brief: networking, stack path, memory guardrail, and check
 Never executes deploys — use the brief to write Compose / proxy config accurately.`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			req, err := buildWorkloadRequest(placeBuildInput{
-				Name:           name,
-				Tags:           tags,
-				RequiredTags:   requiredTags,
-				ForbiddenTags:  forbiddenTags,
-				AntiAffinity:   antiAffinity,
-				MinRAMMB:       minRAMMB,
-				MinDiskGB:      minDiskGB,
-				MaxLoadPerCore: maxLoadPerCore,
-				MinCPUCores:    minCPUCores,
-				RequiredPorts:  requiredPorts,
-				NeedsGPU:       needsGPU,
-				MinVRAMMB:      minVRAMMB,
-				Stateful:       stateful,
-				Notes:          notes,
-				RequestFile:    requestFile,
-				FromCompose:    fromCompose,
-				Preset:         preset,
+				Name:             name,
+				Tags:             tags,
+				RequiredTags:     requiredTags,
+				ForbiddenTags:    forbiddenTags,
+				AntiAffinity:     antiAffinity,
+				MinRAMMB:         minRAMMB,
+				MinDiskGB:        minDiskGB,
+				MaxLoadPerCore:   maxLoadPerCore,
+				MinCPUCores:      minCPUCores,
+				ExpectedCpuCores: expectedCpuCores,
+				RequiredPorts:    requiredPorts,
+				NeedsGPU:         needsGPU,
+				MinVRAMMB:        minVRAMMB,
+				Stateful:         stateful,
+				Notes:            notes,
+				RequestFile:      requestFile,
+				FromCompose:      fromCompose,
+				Preset:           preset,
 			})
 			if err != nil {
 				return err
@@ -88,6 +90,7 @@ Never executes deploys — use the brief to write Compose / proxy config accurat
 	cmd.Flags().Float64Var(&minDiskGB, "min-disk-gb", 0, "minimum free disk in GiB")
 	cmd.Flags().Float64Var(&maxLoadPerCore, "max-load-per-core", 0, "maximum sustained load per CPU core (load5, fallback load1)")
 	cmd.Flags().IntVar(&minCPUCores, "min-cpu-cores", 0, "minimum host CPU cores")
+	cmd.Flags().Float64Var(&expectedCpuCores, "expected-cpu-cores", 0, "steady-state CPU cores the workload is expected to keep busy (projects post-placement load; distinct from --min-cpu-cores)")
 	cmd.Flags().IntSliceVar(&requiredPorts, "require-port", nil, "published/host port that must be free (repeatable)")
 	cmd.Flags().BoolVar(&needsGPU, "needs-gpu", false, "require a GPU-capable host")
 	cmd.Flags().Int64Var(&minVRAMMB, "min-vram-mb", 0, "minimum free GPU VRAM in MiB")

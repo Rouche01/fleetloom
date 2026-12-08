@@ -126,7 +126,14 @@ const workloadFields = {
     .int()
     .positive()
     .optional()
-    .describe("Minimum host CPU cores"),
+    .describe("Minimum host CPU cores (host size floor). Distinct from expectedCpuCores."),
+  expectedCpuCores: z
+    .number()
+    .positive()
+    .optional()
+    .describe(
+      "Steady-state CPU cores this workload is expected to keep busy (e.g. 0.5, 2). Projects post-placement load and prevents batch stacking. Distinct from minCpuCores.",
+    ),
   requiredPorts: z
     .array(z.number().int().positive())
     .optional()
@@ -496,6 +503,7 @@ async function main() {
             minDiskFreeGb: args.minDiskFreeGb,
             maxLoadPerCore: args.maxLoadPerCore,
             minCpuCores: args.minCpuCores,
+            expectedCpuCores: args.expectedCpuCores,
             requiredPorts: args.requiredPorts,
             needsGpu: args.needsGpu,
             minVramMb: args.minVramMb,
@@ -522,7 +530,7 @@ async function main() {
     {
       ...toolIconSpread(icons),
       description:
-        "Sequentially place multiple workloads as a what-if plan. Each step virtualizes capacity, ports, and anti-affinity so later workloads do not unrealistically stack on the same host. Prefer place_service for a single workload. Read-only — does not deploy.",
+        "Sequentially place multiple workloads as a what-if plan. Each step virtualizes memory, disk, CPU demand (expectedCpuCores), ports, and anti-affinity so later workloads do not unrealistically stack on the same host. Prefer place_service for a single workload. Read-only — does not deploy.",
       annotations: readOnlyAnnotations,
       inputSchema: {
         workloads: z
@@ -552,6 +560,7 @@ async function main() {
             minDiskFreeGb: w.minDiskFreeGb,
             maxLoadPerCore: w.maxLoadPerCore,
             minCpuCores: w.minCpuCores,
+            expectedCpuCores: w.expectedCpuCores,
             requiredPorts: w.requiredPorts,
             needsGpu: w.needsGpu,
             minVramMb: w.minVramMb,
@@ -674,6 +683,7 @@ async function main() {
             minDiskFreeGb: args.minDiskFreeGb,
             maxLoadPerCore: args.maxLoadPerCore,
             minCpuCores: args.minCpuCores,
+            expectedCpuCores: args.expectedCpuCores,
             requiredPorts: args.requiredPorts,
             needsGpu: args.needsGpu,
             minVramMb: args.minVramMb,
@@ -1002,7 +1012,7 @@ If the tool errors because the CLI is too old, surface the minimum-version messa
             type: "text",
             text: `User intent: ${intent}
 
-Infer a structured WorkloadRequest (name, tags, requiredTags/forbiddenTags, antiAffinityServices, minMemoryFreeMb, minDiskFreeGb, stateful, requiredPorts, needsGpu as needed).
+Infer a structured WorkloadRequest (name, tags, requiredTags/forbiddenTags, antiAffinityServices, minMemoryFreeMb, minDiskFreeGb, expectedCpuCores when CPU demand is known, stateful, requiredPorts, needsGpu as needed).
 Then call place_service with those fields. Optional: composePath or preset when appropriate.
 After placement, call advise_deploy with the same workload (and recommended serverId) for networking/stack/memory checklist.
 Never invent recommendedServerId or host proxy topology — Fleetloom decides.`,

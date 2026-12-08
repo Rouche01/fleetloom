@@ -22,6 +22,7 @@ type fileDoc struct {
 type serviceDoc struct {
 	Image         string     `yaml:"image"`
 	MemLimit      any        `yaml:"mem_limit"`
+	CPUs          any        `yaml:"cpus"`
 	Ports         []any      `yaml:"ports"`
 	Volumes       []any      `yaml:"volumes"`
 	Deploy        *deployDoc `yaml:"deploy"`
@@ -33,11 +34,13 @@ type deployDoc struct {
 }
 
 type resourcesDoc struct {
-	Limits *resourceLimits `yaml:"limits"`
+	Limits       *resourceLimits `yaml:"limits"`
+	Reservations *resourceLimits `yaml:"reservations"`
 }
 
 type resourceLimits struct {
 	Memory any `yaml:"memory"`
+	CPUs   any `yaml:"cpus"`
 }
 
 // LoadWorkloadRequest reads a Compose file and builds a baseline WorkloadRequest.
@@ -79,6 +82,8 @@ func ParseWorkloadRequest(raw []byte, sourceName string) (model.WorkloadRequest,
 
 	var maxMemMB int64
 	var ports []int
+	var expectedCPU float64
+	var cpuSources []string
 	stateful := false
 	publicHint := false
 
@@ -86,6 +91,10 @@ func ParseWorkloadRequest(raw []byte, sourceName string) (model.WorkloadRequest,
 		svc := doc.Services[name]
 		if mb := memoryLimitMB(svc); mb > maxMemMB {
 			maxMemMB = mb
+		}
+		if cpus, src := serviceCPUCores(svc); cpus > 0 {
+			expectedCPU += cpus
+			cpuSources = append(cpuSources, name+":"+src)
 		}
 		for _, p := range extractPublishedPorts(svc.Ports) {
 			ports = append(ports, p)
@@ -102,6 +111,11 @@ func ParseWorkloadRequest(raw []byte, sourceName string) (model.WorkloadRequest,
 	if maxMemMB > 0 {
 		// Ask for a little headroom above the declared container limit.
 		req.MinMemoryFreeMB = maxMemMB + 512
+	}
+	if expectedCPU > 0 {
+		req.ExpectedCpuCores = expectedCPU
+		req.Notes = fmt.Sprintf("%s; expectedCpuCores=%.2f from %s",
+			req.Notes, expectedCPU, strings.Join(cpuSources, ", "))
 	}
 	if stateful {
 		req.Stateful = true
@@ -150,6 +164,9 @@ func MergeRequest(base, overlay model.WorkloadRequest) model.WorkloadRequest {
 	if overlay.MinCPUCores > 0 {
 		out.MinCPUCores = overlay.MinCPUCores
 	}
+	if overlay.ExpectedCpuCores > 0 {
+		out.ExpectedCpuCores = overlay.ExpectedCpuCores
+	}
 	if len(overlay.RequiredPorts) > 0 {
 		out.RequiredPorts = append([]int(nil), overlay.RequiredPorts...)
 	}
@@ -178,6 +195,61 @@ func memoryLimitMB(svc serviceDoc) int64 {
 		}
 	}
 	return parseByteSizeToMB(svc.MemLimit)
+}
+
+// serviceCPUCores returns steady-state CPU demand for one service and which
+// Compose field supplied it. Preference: reservations.cpus → limits.cpus → cpus.
+func serviceCPUCores(svc serviceDoc) (float64, string) {
+	if svc.Deploy != nil && svc.Deploy.Resources != nil {
+		if svc.Deploy.Resources.Reservations != nil {
+			if cpus := parseCPUCount(svc.Deploy.Resources.Reservations.CPUs); cpus > 0 {
+				return cpus, "reservations.cpus"
+			}
+		}
+		if svc.Deploy.Resources.Limits != nil {
+			if cpus := parseCPUCount(svc.Deploy.Resources.Limits.CPUs); cpus > 0 {
+				return cpus, "limits.cpus"
+			}
+		}
+	}
+	if cpus := parseCPUCount(svc.CPUs); cpus > 0 {
+		return cpus, "cpus"
+	}
+	return 0, ""
+}
+
+func parseCPUCount(v any) float64 {
+	switch t := v.(type) {
+	case nil:
+		return 0
+	case int:
+		if t <= 0 {
+			return 0
+		}
+		return float64(t)
+	case int64:
+		if t <= 0 {
+			return 0
+		}
+		return float64(t)
+	case float64:
+		if t <= 0 {
+			return 0
+		}
+		return t
+	case string:
+		s := strings.TrimSpace(t)
+		if s == "" {
+			return 0
+		}
+		f, err := strconv.ParseFloat(s, 64)
+		if err != nil || f <= 0 {
+			return 0
+		}
+		return f
+	default:
+		return 0
+	}
 }
 
 func parseByteSizeToMB(v any) int64 {

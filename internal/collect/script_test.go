@@ -12,6 +12,9 @@ func TestRemoteScriptDockerPSLadder(t *testing.T) {
 		t.Fatal("remoteScript missing DOCKER_PS_FMT marker")
 	}
 	for _, needle := range []string{
+		markerMemoryPSI,
+		markerCPUPSI,
+		`cat /proc/pressure/cpu 2>/dev/null`,
 		`_fl_ps_fmt=rich`,
 		`_fl_ps_fmt=simple`,
 		`_fl_ps_fmt=minimal`,

@@ -74,6 +74,9 @@ func UnderPressure(facts model.HostFacts, c inventory.ResourceConstraints) (bool
 			reasons = append(reasons, msg)
 		}
 	}
+	if facts.CPUPSISustained() {
+		reasons = append(reasons, fmt.Sprintf("cpu PSI some.avg60=%.2f", facts.CPUPSI.SomeAvg60))
+	}
 	return len(reasons) > 0, reasons
 }
 

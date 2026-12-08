@@ -12,6 +12,7 @@ type WorkloadRequest struct {
 	MinDiskFreeGB        float64  `json:"minDiskFreeGb,omitempty"`
 	MaxLoadPerCore       float64  `json:"maxLoadPerCore,omitempty"` // 0 means unset
 	MinCPUCores          int      `json:"minCpuCores,omitempty"`
+	ExpectedCpuCores     float64  `json:"expectedCpuCores,omitempty"` // steady-state cores to keep busy; 0 means unknown
 	RequiredPorts        []int    `json:"requiredPorts,omitempty"`
 	NeedsGPU             bool     `json:"needsGpu,omitempty"`
 	MinVRAMMB            int64    `json:"minVramMb,omitempty"`
@@ -200,6 +201,7 @@ type CompareHost struct {
 	Reachable      bool         `json:"reachable"`
 	CPUCores       int          `json:"cpuCores,omitempty"`
 	Load1          float64      `json:"load1,omitempty"`
+	CPUPSI         *PSIFacts    `json:"cpuPsi,omitempty"`
 	MemoryAvailMB  int64        `json:"memoryAvailMb,omitempty"`
 	DiskFreeGB     float64      `json:"diskFreeGb,omitempty"`
 	ContainerCount int          `json:"containerCount"`

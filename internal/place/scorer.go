@@ -193,10 +193,34 @@ func scoreOne(req model.WorkloadRequest, server inventory.ResolvedServer, facts 
 	if minDisk > 0 && facts.DiskFreeGB < minDisk {
 		reject(fmt.Sprintf("free disk %.1f GiB below required %.1f GiB", facts.DiskFreeGB, minDisk))
 	}
-	if maxLoad > 0 && facts.CPUCores > 0 && facts.SustainedLoadPerCore() >= maxLoad {
-		msg := fmt.Sprintf("sustained %s/core %.2f at or above max %.2f (load1/core %.2f, load5/core %.2f)",
-			facts.SustainedLoadWindow(), facts.SustainedLoadPerCore(), maxLoad,
-			facts.LoadPerCore(), facts.Load5PerCore())
+
+	demand := req.ExpectedCpuCores
+	currentSustained := facts.SustainedLoadPerCore()
+	currentPlacement := facts.PlacementLoadPerCore()
+	sustainedForGate := currentSustained
+	placementForScore := currentPlacement
+	if demand > 0 && facts.CPUCores > 0 {
+		if demand > float64(facts.CPUCores) {
+			reject(fmt.Sprintf("expected %.1f cores exceeds host's %d cores", demand, facts.CPUCores))
+		} else {
+			perCore := demand / float64(facts.CPUCores)
+			sustainedForGate = currentSustained + perCore
+			placementForScore = currentPlacement + perCore
+		}
+	}
+
+	if maxLoad > 0 && facts.CPUCores > 0 && sustainedForGate >= maxLoad {
+		var msg string
+		if demand > 0 && demand <= float64(facts.CPUCores) {
+			msg = fmt.Sprintf(
+				"projected sustained %s/core %.2f (now %.2f + %.2f from %.1f cores) at or above max %.2f",
+				facts.SustainedLoadWindow(), sustainedForGate, currentSustained,
+				demand/float64(facts.CPUCores), demand, maxLoad)
+		} else {
+			msg = fmt.Sprintf("sustained %s/core %.2f at or above max %.2f (load1/core %.2f, load5/core %.2f)",
+				facts.SustainedLoadWindow(), currentSustained, maxLoad,
+				facts.LoadPerCore(), facts.Load5PerCore())
+		}
 		if note := facts.TelemetryLoadNote(); note != "" {
 			msg += " (" + note + ")"
 		}
@@ -239,9 +263,15 @@ func scoreOne(req model.WorkloadRequest, server inventory.ResolvedServer, facts 
 	add("disk", diskDelta, fmt.Sprintf("%.1f GiB free", facts.DiskFreeGB))
 
 	if facts.CPUCores > 0 {
-		loadDelta := math.Max(0, 20-facts.PlacementLoadPerCore()*20)
+		loadDelta := math.Max(0, 20-placementForScore*20)
 		score += loadDelta
 		cpuReason := fmt.Sprintf("load1/core %.2f, load5/core %.2f", facts.LoadPerCore(), facts.Load5PerCore())
+		if demand > 0 && demand <= float64(facts.CPUCores) {
+			cpuReason = fmt.Sprintf(
+				"load1/core %.2f, load5/core %.2f → projected placement/core %.2f (+%.2f from %.1f expected cores)",
+				facts.LoadPerCore(), facts.Load5PerCore(), placementForScore,
+				demand/float64(facts.CPUCores), demand)
+		}
 		if note := facts.TelemetryLoadNote(); note != "" {
 			cpuReason += " (" + note + ")"
 		}
@@ -263,7 +293,7 @@ func scoreOne(req model.WorkloadRequest, server inventory.ResolvedServer, facts 
 		score += d
 		add("tag-cpu", d, "cpu-heavy core bonus")
 		if facts.CPUCores > 0 {
-			d2 := math.Max(0, 15-facts.PlacementLoadPerCore()*15)
+			d2 := math.Max(0, 15-placementForScore*15)
 			score += d2
 			add("tag-cpu", d2, "cpu-heavy load bonus")
 		}
@@ -332,6 +362,20 @@ func scoreOne(req model.WorkloadRequest, server inventory.ResolvedServer, facts 
 		add("swap", -5, fmt.Sprintf("%d/%d MiB swap occupied", facts.SwapUsedMB, facts.SwapTotalMB))
 		c.Cons = append(c.Cons, fmt.Sprintf("swap occupied (%d/%d MiB; not active pressure)", facts.SwapUsedMB, facts.SwapTotalMB))
 	}
+	if facts.CPUPSISustained() {
+		score -= 15
+		reason := fmt.Sprintf("CPU PSI sustained (some.avg60=%.2f)", facts.CPUPSI.SomeAvg60)
+		add("cpu-psi", -15, reason)
+		c.Cons = append(c.Cons, reason)
+	} else if facts.CPUPSIElevated() {
+		score -= 6
+		reason := fmt.Sprintf("CPU PSI elevated (some.avg10=%.2f)", facts.CPUPSI.SomeAvg10)
+		add("cpu-psi", -6, reason)
+		c.Cons = append(c.Cons, reason)
+	} else if facts.CPUPSI != nil && facts.CPUCores > 0 && facts.PlacementLoadPerCore() >= 0.5 &&
+		facts.CPUPSI.SomeAvg10 < 5 && facts.CPUPSI.SomeAvg60 < 5 {
+		c.Cons = append(c.Cons, "load likely I/O wait (CPU PSI low)")
+	}
 	if facts.RebootRequired {
 		score -= 5
 		add("host-state", -5, "reboot required")
@@ -356,9 +400,9 @@ func scoreOne(req model.WorkloadRequest, server inventory.ResolvedServer, facts 
 	} else if facts.DiskFreeGB > 0 && facts.DiskFreeGB < 20 {
 		c.Cons = append(c.Cons, fmt.Sprintf("only %.1f GiB disk free", facts.DiskFreeGB))
 	}
-	if facts.CPUCores > 0 && facts.PlacementLoadPerCore() < 0.4 {
+	if facts.CPUCores > 0 && placementForScore < 0.4 {
 		c.Pros = append(c.Pros, "CPU load is comfortable")
-	} else if facts.CPUCores > 0 && facts.PlacementLoadPerCore() > 0.75 {
+	} else if facts.CPUCores > 0 && placementForScore > 0.75 {
 		c.Cons = append(c.Cons, "CPU load is elevated")
 	}
 	if note := facts.TelemetryLoadNote(); note != "" {

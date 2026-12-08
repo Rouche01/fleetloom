@@ -167,3 +167,73 @@ func TestTelemetryLoadNote(t *testing.T) {
 		t.Fatalf("got %q", got)
 	}
 }
+
+func TestCPUPSIHelpers(t *testing.T) {
+	t.Parallel()
+
+	cases := []struct {
+		name      string
+		psi       *model.PSIFacts
+		elevated  bool
+		sustained bool
+	}{
+		{
+			name:      "nil PSI",
+			psi:       nil,
+			elevated:  false,
+			sustained: false,
+		},
+		{
+			name:      "just below elevated boundary",
+			psi:       &model.PSIFacts{SomeAvg10: 9.99, SomeAvg60: 9.99},
+			elevated:  false,
+			sustained: false,
+		},
+		{
+			name:      "at elevated boundary",
+			psi:       &model.PSIFacts{SomeAvg10: 10.0, SomeAvg60: 5.0},
+			elevated:  true,
+			sustained: false,
+		},
+		{
+			name:      "just below sustained boundary",
+			psi:       &model.PSIFacts{SomeAvg10: 15.0, SomeAvg60: 24.99},
+			elevated:  true,
+			sustained: false,
+		},
+		{
+			name:      "at sustained boundary",
+			psi:       &model.PSIFacts{SomeAvg10: 12.0, SomeAvg60: 25.0},
+			elevated:  true,
+			sustained: true,
+		},
+		{
+			name:      "recovered spike still warm below sustained",
+			psi:       &model.PSIFacts{SomeAvg10: 1.5, SomeAvg60: 18.0},
+			elevated:  false,
+			sustained: false,
+		},
+		{
+			name:      "recovered spike still above sustained",
+			psi:       &model.PSIFacts{SomeAvg10: 2.0, SomeAvg60: 30.0},
+			elevated:  false,
+			sustained: true,
+		},
+		{
+			name:      "ignores full lines for CPU PSI",
+			psi:       &model.PSIFacts{SomeAvg10: 0, SomeAvg60: 0, FullAvg10: 50.0, FullAvg60: 50.0},
+			elevated:  false,
+			sustained: false,
+		},
+	}
+
+	for _, tc := range cases {
+		h := model.HostFacts{Reachable: true, CPUPSI: tc.psi}
+		if got := h.CPUPSIElevated(); got != tc.elevated {
+			t.Errorf("%s: CPUPSIElevated() = %v, want %v", tc.name, got, tc.elevated)
+		}
+		if got := h.CPUPSISustained(); got != tc.sustained {
+			t.Errorf("%s: CPUPSISustained() = %v, want %v", tc.name, got, tc.sustained)
+		}
+	}
+}

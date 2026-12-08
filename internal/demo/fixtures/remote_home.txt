@@ -13,6 +13,8 @@ Swap:              0           0           0
 __FLEETLOOM_MEMORY_PSI__
 some avg10=0.00 avg60=0.00 avg300=0.00 total=0
 full avg10=0.00 avg60=0.00 avg300=0.00 total=0
+__FLEETLOOM_CPU_PSI__
+some avg10=1.20 avg60=2.40 avg300=1.80 total=12345
 __FLEETLOOM_DF__
 Filesystem     1024-blocks      Used Available Capacity Mounted on
 /dev/nvme0n1p2   209715200  31457280 168034304      16% /

@@ -61,6 +61,11 @@ func writeHost(out io.Writer, detail *model.HostDetail) error {
 				s.Dim("Memory PSI:"),
 				psi.SomeAvg10, psi.SomeAvg60, psi.FullAvg10, psi.FullAvg60)
 		}
+		if psi := detail.Facts.CPUPSI; psi != nil {
+			fmt.Fprintf(w, "%s some.avg10=%.2f avg60=%.2f\n",
+				s.Dim("CPU PSI:"),
+				psi.SomeAvg10, psi.SomeAvg60)
+		}
 		fmt.Fprintf(w, "%s mem %+dMiB above floor, disk %+.1fGiB above floor\n",
 			s.Accent("Headroom:"),
 			detail.Headroom.MemoryAboveMinMB, detail.Headroom.DiskAboveMinGB)

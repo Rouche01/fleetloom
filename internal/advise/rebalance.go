@@ -209,6 +209,9 @@ func pressureScore(facts model.HostFacts, c inventory.ResourceConstraints) float
 	if facts.MemoryPSIElevated() {
 		score += 500
 	}
+	if facts.CPUPSISustained() {
+		score += 500
+	}
 	if facts.SwapOccupied() {
 		// Mild occupancy signal only; stale swap is common without active pressure.
 		score += float64(facts.SwapUsedMB) * 0.1

@@ -62,7 +62,12 @@
     "minCpuCores": {
       "type": "integer",
       "minimum": 1,
-      "description": "Minimum host CPU cores."
+      "description": "Minimum host CPU cores (host size floor). Distinct from expectedCpuCores."
+    },
+    "expectedCpuCores": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "description": "Steady-state CPU cores this workload is expected to keep busy (e.g. 0.5, 2). Used to project post-placement load. Distinct from minCpuCores (host floor). Omit or 0 means unknown (no projection)."
     },
     "requiredPorts": {
       "type": "array",

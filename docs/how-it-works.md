@@ -134,10 +134,12 @@ TTY terminals get light severity colors on human `text`/`table` output (ok / war
 
 Any mix of:
 
-- **Flags** — `--name`, `--tag`, `--min-ram-mb`, `--min-disk-gb`, `--require-port`, `--needs-gpu`, `--stateful`, `--anti-affinity`, …
-- **Presets** — `postgres`, `redis`, `nextcloud`, `jellyfin`, `web-api` (explicit flags win)
-- **Compose file** — `--from-compose docker-compose.yml`
+- **Flags** — `--name`, `--tag`, `--min-ram-mb`, `--min-disk-gb`, `--min-cpu-cores`, `--expected-cpu-cores`, `--require-port`, `--needs-gpu`, `--stateful`, `--anti-affinity`, …
+- **Presets** — `postgres`, `redis`, `nextcloud`, `jellyfin`, `web-api` (explicit flags win; presets also set default `expectedCpuCores`)
+- **Compose file** — `--from-compose docker-compose.yml` (sums Compose CPU reservations/limits into `expectedCpuCores` when present)
 - **JSON** — `--request-file workload.json` ([schema](../schemas/workload-request-v1.json))
+
+`minCpuCores` is a host size floor. `expectedCpuCores` is steady-state demand used to project post-placement load (see [data model](data-model.md#workload-cpu-floor-vs-demand)).
 
 ## Where LLMs fit
 
@@ -162,7 +164,7 @@ Named host + reasons ──► MCP ──► assistant explains it
 
 | The assistant does | Fleetloom does |
 | --- | --- |
-| Reads your project and turns it into structured needs (RAM, disk, tags, ports) | Polls your hosts over SSH |
+| Reads your project and turns it into structured needs (RAM, disk, CPU demand, tags, ports) | Polls your hosts over SSH |
 | Calls the right tool (`place_service`, `fleet_status`, `advise_deploy`, …) | Rejects hosts that don't fit and ranks the rest |
 | Explains the result in your words | Picks the host: only the scorer sets `recommendedServerId` |
 

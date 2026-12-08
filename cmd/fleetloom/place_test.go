@@ -10,13 +10,14 @@ func TestBuildWorkloadRequestFromFlags(t *testing.T) {
 	t.Parallel()
 
 	req, err := buildWorkloadRequest(placeBuildInput{
-		Name:           "batch-worker",
-		Tags:           []string{"cpu-heavy", "internal-only"},
-		MinRAMMB:       2048,
-		MinDiskGB:      20,
-		MaxLoadPerCore: 0.8,
-		Stateful:       true,
-		Notes:          "nightly jobs",
+		Name:             "batch-worker",
+		Tags:             []string{"cpu-heavy", "internal-only"},
+		MinRAMMB:         2048,
+		MinDiskGB:        20,
+		MaxLoadPerCore:   0.8,
+		ExpectedCpuCores: 2,
+		Stateful:         true,
+		Notes:            "nightly jobs",
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -26,6 +27,9 @@ func TestBuildWorkloadRequestFromFlags(t *testing.T) {
 	}
 	if req.MinMemoryFreeMB != 2048 || req.MinDiskFreeGB != 20 || req.MaxLoadPerCore != 0.8 {
 		t.Fatalf("capacity fields unexpected: %#v", req)
+	}
+	if req.ExpectedCpuCores != 2 {
+		t.Fatalf("expectedCpuCores = %v, want 2", req.ExpectedCpuCores)
 	}
 	if !req.Stateful {
 		t.Fatal("expected stateful")

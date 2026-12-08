@@ -124,6 +124,44 @@ func TestUnderPressureLabelsLoad1Fallback(t *testing.T) {
 	}
 }
 
+func TestUnderPressureFromSustainedCPUPSI(t *testing.T) {
+	t.Parallel()
+
+	facts := model.HostFacts{
+		Reachable:       true,
+		CPUCores:        4,
+		Load1:           1.2, // 0.3 per core — under default max
+		Load5:           1.2,
+		MemoryAvailMB:   8000,
+		DiskFreeGB:      100,
+		DiskUsedPercent: 40,
+		CPUPSI:          &model.PSIFacts{SomeAvg10: 8.0, SomeAvg60: 28.0},
+	}
+	ok, reasons := advise.UnderPressure(facts, inventory.ResourceConstraints{})
+	if !ok || !slices.Contains(reasons, "cpu PSI some.avg60=28.00") {
+		t.Fatalf("sustained CPU PSI must mark under pressure; reasons=%v", reasons)
+	}
+}
+
+func TestUnderPressureIgnoresElevatedOnlyCPUPSI(t *testing.T) {
+	t.Parallel()
+
+	facts := model.HostFacts{
+		Reachable:       true,
+		CPUCores:        4,
+		Load1:           1.2,
+		Load5:           1.2,
+		MemoryAvailMB:   8000,
+		DiskFreeGB:      100,
+		DiskUsedPercent: 40,
+		CPUPSI:          &model.PSIFacts{SomeAvg10: 12.0, SomeAvg60: 8.0},
+	}
+	ok, reasons := advise.UnderPressure(facts, inventory.ResourceConstraints{})
+	if ok {
+		t.Fatalf("elevated-only CPU PSI should stay soft (place penalty), not UnderPressure; reasons=%v", reasons)
+	}
+}
+
 func TestBuildHeadroomReportNextServer(t *testing.T) {
 	t.Parallel()
 

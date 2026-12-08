@@ -194,3 +194,48 @@ func TestScoreBatchAvoidsStacking(t *testing.T) {
 		t.Fatal("expected second workload to need a new server after virtual subtraction")
 	}
 }
+
+func TestScoreBatchSpreadsCPUDemand(t *testing.T) {
+	t.Parallel()
+
+	// Two 4-core hosts, calm load. Three cpu-heavy asks of 2 expected cores each
+	// must not all land on one host (virtual Load1/Load5 carry demand forward).
+	maxLoad := 0.85
+	servers := []inventory.ResolvedServer{
+		{ID: "a", Name: "A", Constraints: inventory.ResourceConstraints{MaxCpuLoadPerCore: &maxLoad}},
+		{ID: "b", Name: "B", Constraints: inventory.ResourceConstraints{MaxCpuLoadPerCore: &maxLoad}},
+	}
+	snap := &model.FleetSnapshot{Hosts: []model.HostFacts{
+		{ServerID: "a", Name: "A", Reachable: true, CPUCores: 4, Load1: 0.4, Load5: 0.4, MemoryAvailMB: 16000, DiskFreeGB: 200},
+		{ServerID: "b", Name: "B", Reachable: true, CPUCores: 4, Load1: 0.4, Load5: 0.4, MemoryAvailMB: 16000, DiskFreeGB: 200},
+	}}
+	reqs := []model.WorkloadRequest{
+		{Name: "cpu-1", Tags: []string{"cpu-heavy"}, ExpectedCpuCores: 2, MinMemoryFreeMB: 512},
+		{Name: "cpu-2", Tags: []string{"cpu-heavy"}, ExpectedCpuCores: 2, MinMemoryFreeMB: 512},
+		{Name: "cpu-3", Tags: []string{"cpu-heavy"}, ExpectedCpuCores: 2, MinMemoryFreeMB: 512},
+	}
+	plan := place.ScoreBatch(reqs, servers, snap, place.Options{})
+	if len(plan.Steps) != 3 {
+		t.Fatalf("steps = %d", len(plan.Steps))
+	}
+
+	counts := map[string]int{}
+	placed := 0
+	for _, step := range plan.Steps {
+		if step.RecommendedServerID == "" {
+			continue
+		}
+		counts[step.RecommendedServerID]++
+		placed++
+	}
+	if placed < 2 {
+		t.Fatalf("expected at least two placements across hosts, got %#v (%s)", counts, plan.Summary)
+	}
+	if counts["a"] == 3 || counts["b"] == 3 {
+		t.Fatalf("expected CPU demand to prevent stacking all three on one host, got %#v (%s)", counts, plan.Summary)
+	}
+	// After one 2-core ask on each 4-core host, a third 2-core ask should need a new server.
+	if !plan.NeedsNewServer && !plan.Steps[2].NeedsNewServer {
+		t.Fatalf("expected third workload to need a new server after both hosts absorb 2 cores: %s", plan.Summary)
+	}
+}

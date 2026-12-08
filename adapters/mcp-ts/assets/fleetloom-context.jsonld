@@ -81,6 +81,20 @@
       "@id": "fl:cpuCores",
       "@type": "xsd:integer"
     },
+    "minCpuCores": {
+      "@id": "fl:minCpuCores",
+      "@type": "xsd:integer"
+    },
+    "expectedCpuCores": {
+      "@id": "fl:expectedCpuCores",
+      "@type": "xsd:double"
+    },
+    "maxLoadPerCore": {
+      "@id": "fl:maxLoadPerCore",
+      "@type": "xsd:double"
+    },
+    "cpuPsi": "fl:cpuPsi",
+    "memoryPsi": "fl:memoryPsi",
     "load1": {
       "@id": "fl:load1",
       "@type": "xsd:double"

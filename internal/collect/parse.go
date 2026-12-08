@@ -18,6 +18,7 @@ const (
 	markerNproc             = "__FLEETLOOM_NPROC__"
 	markerFree              = "__FLEETLOOM_FREE__"
 	markerMemoryPSI         = "__FLEETLOOM_MEMORY_PSI__"
+	markerCPUPSI            = "__FLEETLOOM_CPU_PSI__"
 	markerDF                = "__FLEETLOOM_DF__"
 	markerReboot            = "__FLEETLOOM_REBOOT__"
 	markerRebootPkgs        = "__FLEETLOOM_REBOOT_PKGS__"
@@ -96,10 +97,18 @@ func ParseRemoteOutput(server inventory.ResolvedServer, raw string, collectedAt 
 	}
 
 	if v := strings.TrimSpace(sections[markerMemoryPSI]); v != "" {
-		if psi, err := parseMemoryPSI(v); err != nil {
+		if psi, err := parsePSI(v); err != nil {
 			issueMemoryPSIParse(&facts, err)
 		} else {
 			facts.MemoryPSI = psi
+		}
+	}
+
+	if v := strings.TrimSpace(sections[markerCPUPSI]); v != "" {
+		if psi, err := parsePSI(v); err != nil {
+			issueCPUPSIParse(&facts, err)
+		} else {
+			facts.CPUPSI = psi
 		}
 	}
 
@@ -241,6 +250,7 @@ func splitSections(raw string) map[string]string {
 		markerNproc,
 		markerFree,
 		markerMemoryPSI,
+		markerCPUPSI,
 		markerDF,
 		markerReboot,
 		markerRebootPkgs,
@@ -340,8 +350,8 @@ func parseUptime(raw string) (float64, float64, float64, error) {
 	return load1, load5, load15, nil
 }
 
-func parseMemoryPSI(raw string) (*model.PSIMemoryFacts, error) {
-	psi := &model.PSIMemoryFacts{}
+func parsePSI(raw string) (*model.PSIFacts, error) {
+	psi := &model.PSIFacts{}
 	saw := false
 	scanner := bufio.NewScanner(strings.NewReader(raw))
 	for scanner.Scan() {
@@ -354,6 +364,9 @@ func parseMemoryPSI(raw string) (*model.PSIMemoryFacts, error) {
 			continue
 		}
 		kind := strings.ToLower(fields[0])
+		if kind != "some" && kind != "full" {
+			continue
+		}
 		avgs := map[string]float64{}
 		for _, field := range fields[1:] {
 			key, val, ok := strings.Cut(field, "=")
@@ -365,6 +378,12 @@ func parseMemoryPSI(raw string) (*model.PSIMemoryFacts, error) {
 				return nil, fmt.Errorf("psi %s %s: %w", kind, key, err)
 			}
 			avgs[key] = f
+		}
+		_, has10 := avgs["avg10"]
+		_, has60 := avgs["avg60"]
+		_, has300 := avgs["avg300"]
+		if !has10 && !has60 && !has300 {
+			return nil, fmt.Errorf("psi %s: missing avg fields", kind)
 		}
 		switch kind {
 		case "some":

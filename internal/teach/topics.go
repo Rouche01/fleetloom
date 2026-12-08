@@ -2,8 +2,9 @@ package teach
 
 // Ontology concept slugs — must stay aligned with docs/data-model.md.
 const (
-	TopicLoadPerCore       = "load-per-core"
-	TopicMemoryAvailable   = "memory-available"
+	TopicLoadPerCore        = "load-per-core"
+	TopicCPUPSI             = "cpu-psi"
+	TopicMemoryAvailable    = "memory-available"
 	TopicSwapPressure      = "swap-pressure"
 	TopicStorageMount      = "storage-mount"
 	TopicHeadroom          = "headroom"
@@ -20,6 +21,7 @@ const (
 func AllTopics() []string {
 	return []string{
 		TopicLoadPerCore,
+		TopicCPUPSI,
 		TopicMemoryAvailable,
 		TopicSwapPressure,
 		TopicStorageMount,
@@ -37,6 +39,8 @@ func AllTopics() []string {
 var explanations = map[string]string{
 	TopicLoadPerCore: "Linux load average counts runnable + uninterruptible tasks, not bare CPU %. " +
 		"Divide by core count: sustained load/core near or above 1.0 means the box is queueing work.",
+	TopicCPUPSI: "CPU PSI is the share of time tasks waited for CPU; Linux load average also counts I/O waits. " +
+		"High load with low PSI points to I/O wait, while high PSI with calm load points to short CPU bursts.",
 	TopicMemoryAvailable: "Prefer MemAvailable over MemUsed. Much of “used” RAM is reclaimable page cache; " +
 		"MemAvailable is what apps can still get without heavy reclaim.",
 	TopicSwapPressure: "Swap pages sitting after reclaim are common and often harmless. " +

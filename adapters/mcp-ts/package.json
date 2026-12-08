@@ -1,6 +1,6 @@
 {
   "name": "@fleetloom/mcp",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "MCP server adapter that shells out to the Fleetloom Go CLI",
   "mcpName": "io.github.Rouche01/fleetloom",
   "type": "module",
@@ -39,7 +39,7 @@
     "start": "node dist/index.js",
     "dev": "tsx src/index.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "tsx --test src/cli.resolve.test.ts src/telemetry-map.test.ts",
+    "test": "tsx --test src/cli.resolve.test.ts src/telemetry-map.test.ts src/expected-cpu-cores.test.ts",
     "prepublishOnly": "npm run build"
   },
   "engines": {

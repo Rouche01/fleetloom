@@ -15,6 +15,7 @@ const (
 	codeFreeMissing     = "free.missing"
 	codeFreeParse       = "free.parse"
 	codeMemoryPSIParse  = "memory.psi.parse"
+	codeCPUPSIParse     = "cpu.psi.parse"
 	codeUptimeSecParse  = "uptime.sec.parse"
 	codeDFMissing       = "disk.df.missing"
 	codeDFParse         = "disk.df.parse"
@@ -92,6 +93,14 @@ func issueMemoryPSIParse(facts *model.HostFacts, err error) {
 	appendIssue(facts, codeMemoryPSIParse, model.CollectionSeverityInfo,
 		"could not parse memory PSI",
 		"Pressure detection falls back to MemAvailable only",
+		"",
+		err.Error())
+}
+
+func issueCPUPSIParse(facts *model.HostFacts, err error) {
+	appendIssue(facts, codeCPUPSIParse, model.CollectionSeverityInfo,
+		"could not parse CPU PSI",
+		"CPU contention detection falls back to load averages only",
 		"",
 		err.Error())
 }

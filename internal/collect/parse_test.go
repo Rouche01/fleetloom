@@ -446,3 +446,125 @@ __FLEETLOOM_END__
 		t.Fatal("simple format info should not degrade host")
 	}
 }
+
+func TestParseRemoteOutputCPUPSI(t *testing.T) {
+	t.Parallel()
+
+	base := func(cpuPSISection string) string {
+		return `__FLEETLOOM_HOSTNAME__
+host-psi
+__FLEETLOOM_UPTIME__
+ 12:00:00 up 1 day,  1 user,  load average: 0.50, 0.40, 0.30
+__FLEETLOOM_UPTIME_SEC__
+86400.00 86000.00
+__FLEETLOOM_NPROC__
+4
+__FLEETLOOM_FREE__
+              total        used        free      shared  buff/cache   available
+Mem:     4294967296  1073741824  1073741824           0  2147483648  3221225472
+Swap:             0           0           0
+__FLEETLOOM_MEMORY_PSI__
+some avg10=0.00 avg60=0.00 avg300=0.00 total=0
+full avg10=0.00 avg60=0.00 avg300=0.00 total=0
+` + cpuPSISection + `__FLEETLOOM_DF__
+Filesystem     1024-blocks      Used Available Capacity Mounted on
+/dev/sda1         10485760   5242880   5242880      50% /
+__FLEETLOOM_REBOOT__
+no
+__FLEETLOOM_DOCKER_PS__
+__FLEETLOOM_DOCKER_PS_FMT__
+rich
+__FLEETLOOM_DOCKER_STATS__
+__FLEETLOOM_END__
+`
+	}
+
+	server := inventory.ResolvedServer{ID: "host-psi", Name: "Host PSI"}
+	now := time.Now().UTC()
+
+	t.Run("some-only", func(t *testing.T) {
+		raw := base("__FLEETLOOM_CPU_PSI__\nsome avg10=12.50 avg60=26.75 avg300=8.10 total=987654\n")
+		facts := collect.ParseRemoteOutput(server, raw, now)
+		if facts.CPUPSI == nil {
+			t.Fatal("expected CPUPSI to be populated")
+		}
+		if facts.CPUPSI.SomeAvg10 != 12.50 || facts.CPUPSI.SomeAvg60 != 26.75 || facts.CPUPSI.SomeAvg300 != 8.10 {
+			t.Fatalf("CPUPSI some = %#v", facts.CPUPSI)
+		}
+		if facts.CPUPSI.FullAvg10 != 0 || facts.CPUPSI.FullAvg60 != 0 || facts.CPUPSI.FullAvg300 != 0 {
+			t.Fatalf("CPUPSI full = %#v, want zeros", facts.CPUPSI)
+		}
+		for _, issue := range facts.CollectionIssues {
+			if issue.Code == "cpu.psi.parse" {
+				t.Fatalf("unexpected cpu.psi.parse issue: %#v", issue)
+			}
+		}
+	})
+
+	t.Run("some+full", func(t *testing.T) {
+		raw := base("__FLEETLOOM_CPU_PSI__\nsome avg10=4.20 avg60=3.10 avg300=1.05 total=100\nfull avg10=0.10 avg60=0.05 avg300=0.00 total=5\n")
+		facts := collect.ParseRemoteOutput(server, raw, now)
+		if facts.CPUPSI == nil {
+			t.Fatal("expected CPUPSI to be populated")
+		}
+		if facts.CPUPSI.SomeAvg10 != 4.20 || facts.CPUPSI.SomeAvg60 != 3.10 || facts.CPUPSI.SomeAvg300 != 1.05 {
+			t.Fatalf("CPUPSI some = %#v", facts.CPUPSI)
+		}
+		if facts.CPUPSI.FullAvg10 != 0.10 || facts.CPUPSI.FullAvg60 != 0.05 || facts.CPUPSI.FullAvg300 != 0 {
+			t.Fatalf("CPUPSI full = %#v", facts.CPUPSI)
+		}
+	})
+
+	t.Run("garbage", func(t *testing.T) {
+		for _, payload := range []string{
+			"not psi at all\n",
+			"some avg10=oops avg60=1.0\n",
+			"some nonsense without keyvals\n",
+		} {
+			raw := base("__FLEETLOOM_CPU_PSI__\n" + payload)
+			facts := collect.ParseRemoteOutput(server, raw, now)
+			if facts.CPUPSI != nil {
+				t.Fatalf("payload %q: expected nil CPUPSI, got %#v", payload, facts.CPUPSI)
+			}
+			found := false
+			for _, issue := range facts.CollectionIssues {
+				if issue.Code == "cpu.psi.parse" && issue.Severity == "info" {
+					found = true
+					break
+				}
+			}
+			if !found {
+				t.Fatalf("payload %q: expected cpu.psi.parse info issue, got %#v", payload, facts.CollectionIssues)
+			}
+			if facts.CollectionDegraded() {
+				t.Fatalf("payload %q: cpu.psi.parse info issue must not degrade host", payload)
+			}
+		}
+	})
+
+	t.Run("empty-section", func(t *testing.T) {
+		raw := base("__FLEETLOOM_CPU_PSI__\n")
+		facts := collect.ParseRemoteOutput(server, raw, now)
+		if facts.CPUPSI != nil {
+			t.Fatalf("expected nil CPUPSI for empty section, got %#v", facts.CPUPSI)
+		}
+		for _, issue := range facts.CollectionIssues {
+			if issue.Code == "cpu.psi.parse" {
+				t.Fatalf("unexpected cpu.psi.parse issue for empty section: %#v", issue)
+			}
+		}
+	})
+
+	t.Run("missing-section", func(t *testing.T) {
+		raw := base("")
+		facts := collect.ParseRemoteOutput(server, raw, now)
+		if facts.CPUPSI != nil {
+			t.Fatalf("expected nil CPUPSI for missing section, got %#v", facts.CPUPSI)
+		}
+		for _, issue := range facts.CollectionIssues {
+			if issue.Code == "cpu.psi.parse" {
+				t.Fatalf("unexpected cpu.psi.parse issue for missing section: %#v", issue)
+			}
+		}
+	})
+}
