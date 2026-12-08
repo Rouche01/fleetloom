@@ -71,6 +71,12 @@ func applyVirtualPlacement(snap *model.FleetSnapshot, serverID string, req model
 				h.DiskFreeGB = 0
 			}
 		}
+		if req.ExpectedCpuCores > 0 {
+			// One busy core ≈ +1.0 on load average; keep load1 and load5 in sync
+			// so later steps project from the same virtual demand.
+			h.Load1 += req.ExpectedCpuCores
+			h.Load5 += req.ExpectedCpuCores
+		}
 		for _, port := range req.RequiredPorts {
 			h.ListeningPorts = append(h.ListeningPorts, port)
 		}

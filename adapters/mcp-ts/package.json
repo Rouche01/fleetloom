@@ -39,7 +39,7 @@
     "start": "node dist/index.js",
     "dev": "tsx src/index.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "tsx --test src/cli.resolve.test.ts src/telemetry-map.test.ts",
+    "test": "tsx --test src/cli.resolve.test.ts src/telemetry-map.test.ts src/expected-cpu-cores.test.ts",
     "prepublishOnly": "npm run build"
   },
   "engines": {

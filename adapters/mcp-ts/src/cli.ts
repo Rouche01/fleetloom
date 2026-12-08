@@ -104,6 +104,8 @@ export type WorkloadRequest = {
   minDiskFreeGb?: number;
   maxLoadPerCore?: number;
   minCpuCores?: number;
+  /** Steady-state cores to keep busy; projects post-placement load. */
+  expectedCpuCores?: number;
   requiredPorts?: number[];
   needsGpu?: boolean;
   minVramMb?: number;
@@ -180,7 +182,12 @@ export async function placeService(
     if (options.teach) {
       args.push("--teach");
     }
-    return await runFleetloom(config, args);
+    const payload = await runFleetloom(config, args);
+    assertExpectedCpuCoresEchoed(
+      request,
+      echoedExpectedCpuCores(payload, options.advise ? "workload" : "request"),
+    );
+    return payload;
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
@@ -210,7 +217,12 @@ export async function adviseDeploy(
     if (options.teach) {
       args.push("--teach");
     }
-    return await runFleetloom(config, args);
+    const payload = await runFleetloom(config, args);
+    assertExpectedCpuCoresEchoed(
+      request,
+      echoedExpectedCpuCores(payload, "workload"),
+    );
+    return payload;
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
@@ -224,7 +236,21 @@ export async function placeWorkloads(
   const planPath = join(dir, "plan.json");
   try {
     await writeFile(planPath, JSON.stringify({ workloads }), "utf8");
-    return await runFleetloom(config, ["place", "--plan", planPath]);
+    const payload = await runFleetloom(config, ["place", "--plan", planPath]);
+    const steps =
+      payload &&
+      typeof payload === "object" &&
+      "steps" in payload &&
+      Array.isArray((payload as { steps: unknown }).steps)
+        ? ((payload as { steps: unknown[] }).steps)
+        : [];
+    for (let i = 0; i < workloads.length; i++) {
+      assertExpectedCpuCoresEchoed(
+        workloads[i],
+        echoedExpectedCpuCores(steps[i], "request"),
+      );
+    }
+    return payload;
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
@@ -232,6 +258,40 @@ export async function placeWorkloads(
 
 export const TELEMETRY_MAP_MIN_CLI =
   "telemetry_map requires fleetloom CLI ≥ v0.5.0 (brew upgrade --cask fleetloom)";
+
+export const EXPECTED_CPU_CORES_MIN_CLI =
+  "expectedCpuCores requires fleetloom CLI ≥ v0.6.0 (brew upgrade --cask fleetloom)";
+
+/** True when the request asked for demand projection (old CLIs silently drop the field). */
+export function requestHasExpectedCpuCores(
+  request: WorkloadRequest | undefined,
+): boolean {
+  return typeof request?.expectedCpuCores === "number" && request.expectedCpuCores > 0;
+}
+
+function echoedExpectedCpuCores(
+  payload: unknown,
+  key: "request" | "workload",
+): number | undefined {
+  if (!payload || typeof payload !== "object") return undefined;
+  const nested = (payload as Record<string, unknown>)[key];
+  if (!nested || typeof nested !== "object") return undefined;
+  const value = (nested as Record<string, unknown>).expectedCpuCores;
+  return typeof value === "number" ? value : undefined;
+}
+
+/**
+ * Old CLIs decode request JSON leniently and drop unknown fields. When the MCP
+ * sent expectedCpuCores, the echoed request/workload must carry it back.
+ */
+export function assertExpectedCpuCoresEchoed(
+  request: WorkloadRequest | undefined,
+  echoed: number | undefined,
+): void {
+  if (!requestHasExpectedCpuCores(request)) return;
+  if (typeof echoed === "number" && echoed > 0) return;
+  throw new Error(EXPECTED_CPU_CORES_MIN_CLI);
+}
 
 /** Inventory ↔ Beszel Hub mapping report (no SSH). */
 export async function telemetryMap(

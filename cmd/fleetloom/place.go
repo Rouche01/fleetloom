@@ -25,21 +25,22 @@ func newPlaceCmd() *cobra.Command {
 		antiAffinity   []string
 		minRAMMB       int64
 		minDiskGB      float64
-		maxLoadPerCore float64
-		minCPUCores    int
-		requiredPorts  []int
-		needsGPU       bool
-		minVRAMMB      int64
-		stateful       bool
-		notes          string
-		requestFile    string
-		fromCompose    string
-		preset         string
-		explain        bool
-		planFile       string
-		advise         bool
-		hostID         string
-		demoMode       bool
+		maxLoadPerCore   float64
+		minCPUCores      int
+		expectedCpuCores float64
+		requiredPorts    []int
+		needsGPU         bool
+		minVRAMMB        int64
+		stateful         bool
+		notes            string
+		requestFile      string
+		fromCompose      string
+		preset           string
+		explain          bool
+		planFile         string
+		advise           bool
+		hostID           string
+		demoMode         bool
 	)
 
 	cmd := &cobra.Command{
@@ -84,23 +85,24 @@ Natural-language intent should be reduced to these fields first (for example by 
 			}
 
 			in := placeBuildInput{
-				Name:           name,
-				Tags:           tags,
-				RequiredTags:   requiredTags,
-				ForbiddenTags:  forbiddenTags,
-				AntiAffinity:   antiAffinity,
-				MinRAMMB:       minRAMMB,
-				MinDiskGB:      minDiskGB,
-				MaxLoadPerCore: maxLoadPerCore,
-				MinCPUCores:    minCPUCores,
-				RequiredPorts:  requiredPorts,
-				NeedsGPU:       needsGPU,
-				MinVRAMMB:      minVRAMMB,
-				Stateful:       stateful,
-				Notes:          notes,
-				RequestFile:    requestFile,
-				FromCompose:    fromCompose,
-				Preset:         preset,
+				Name:             name,
+				Tags:             tags,
+				RequiredTags:     requiredTags,
+				ForbiddenTags:    forbiddenTags,
+				AntiAffinity:     antiAffinity,
+				MinRAMMB:         minRAMMB,
+				MinDiskGB:        minDiskGB,
+				MaxLoadPerCore:   maxLoadPerCore,
+				MinCPUCores:      minCPUCores,
+				ExpectedCpuCores: expectedCpuCores,
+				RequiredPorts:    requiredPorts,
+				NeedsGPU:         needsGPU,
+				MinVRAMMB:        minVRAMMB,
+				Stateful:         stateful,
+				Notes:            notes,
+				RequestFile:      requestFile,
+				FromCompose:      fromCompose,
+				Preset:           preset,
 			}
 			req, err := buildWorkloadRequest(in)
 			if err != nil {
@@ -154,6 +156,7 @@ Natural-language intent should be reduced to these fields first (for example by 
 	cmd.Flags().Float64Var(&minDiskGB, "min-disk-gb", 0, "minimum free disk in GiB")
 	cmd.Flags().Float64Var(&maxLoadPerCore, "max-load-per-core", 0, "maximum sustained load per CPU core (load5, fallback load1)")
 	cmd.Flags().IntVar(&minCPUCores, "min-cpu-cores", 0, "minimum host CPU cores")
+	cmd.Flags().Float64Var(&expectedCpuCores, "expected-cpu-cores", 0, "steady-state CPU cores the workload is expected to keep busy (projects post-placement load; distinct from --min-cpu-cores)")
 	cmd.Flags().IntSliceVar(&requiredPorts, "require-port", nil, "published/host port that must be free (repeatable)")
 	cmd.Flags().BoolVar(&needsGPU, "needs-gpu", false, "require a GPU-capable host")
 	cmd.Flags().Int64Var(&minVRAMMB, "min-vram-mb", 0, "minimum free GPU VRAM in MiB")
@@ -201,23 +204,24 @@ func printCandidates(out io.Writer, decision model.PlacementDecision, explain bo
 }
 
 type placeBuildInput struct {
-	Name           string
-	Tags           []string
-	RequiredTags   []string
-	ForbiddenTags  []string
-	AntiAffinity   []string
-	MinRAMMB       int64
-	MinDiskGB      float64
-	MaxLoadPerCore float64
-	MinCPUCores    int
-	RequiredPorts  []int
-	NeedsGPU       bool
-	MinVRAMMB      int64
-	Stateful       bool
-	Notes          string
-	RequestFile    string
-	FromCompose    string
-	Preset         string
+	Name             string
+	Tags             []string
+	RequiredTags     []string
+	ForbiddenTags    []string
+	AntiAffinity     []string
+	MinRAMMB         int64
+	MinDiskGB        float64
+	MaxLoadPerCore   float64
+	MinCPUCores      int
+	ExpectedCpuCores float64
+	RequiredPorts    []int
+	NeedsGPU         bool
+	MinVRAMMB        int64
+	Stateful         bool
+	Notes            string
+	RequestFile      string
+	FromCompose      string
+	Preset           string
 }
 
 func buildWorkloadRequest(in placeBuildInput) (model.WorkloadRequest, error) {
@@ -263,6 +267,7 @@ func buildWorkloadRequest(in placeBuildInput) (model.WorkloadRequest, error) {
 		MinDiskFreeGB:        in.MinDiskGB,
 		MaxLoadPerCore:       in.MaxLoadPerCore,
 		MinCPUCores:          in.MinCPUCores,
+		ExpectedCpuCores:     in.ExpectedCpuCores,
 		RequiredPorts:        in.RequiredPorts,
 		NeedsGPU:             in.NeedsGPU,
 		MinVRAMMB:            in.MinVRAMMB,
