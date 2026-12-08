@@ -99,7 +99,8 @@ type HostFacts struct {
 	MemoryAvailMB            int64                `json:"memoryAvailMb,omitempty"`
 	SwapTotalMB              int64                `json:"swapTotalMb,omitempty"`
 	SwapUsedMB               int64                `json:"swapUsedMb,omitempty"`
-	MemoryPSI                *PSIMemoryFacts      `json:"memoryPsi,omitempty"`
+	MemoryPSI                *PSIFacts            `json:"memoryPsi,omitempty"`
+	CPUPSI                   *PSIFacts            `json:"cpuPsi,omitempty"`
 	DiskTotalGB              float64              `json:"diskTotalGb,omitempty"`
 	DiskFreeGB               float64              `json:"diskFreeGb,omitempty"`
 	DiskUsedPercent          float64              `json:"diskUsedPercent,omitempty"`
@@ -126,8 +127,8 @@ type HostFacts struct {
 	Telemetry                *TelemetryProvenance `json:"telemetry,omitempty"`
 }
 
-// PSIMemoryFacts holds /proc/pressure/memory averages when the kernel exposes PSI.
-type PSIMemoryFacts struct {
+// PSIFacts holds Linux /proc/pressure/* averages when the kernel exposes PSI.
+type PSIFacts struct {
 	SomeAvg10  float64 `json:"someAvg10,omitempty"`
 	SomeAvg60  float64 `json:"someAvg60,omitempty"`
 	SomeAvg300 float64 `json:"someAvg300,omitempty"`
@@ -135,6 +136,9 @@ type PSIMemoryFacts struct {
 	FullAvg60  float64 `json:"fullAvg60,omitempty"`
 	FullAvg300 float64 `json:"fullAvg300,omitempty"`
 }
+
+// PSIMemoryFacts is an alias kept for compatibility with existing callers.
+type PSIMemoryFacts = PSIFacts
 
 // FleetSnapshot is one parallel poll across the inventory.
 type FleetSnapshot struct {
@@ -186,6 +190,11 @@ const AbsoluteDiskPressureFloorGB float64 = 10
 const (
 	psiSomeElevated = 5.0
 	psiFullElevated = 1.0
+
+	// CPU PSI thresholds (% of time at least one task waited for CPU).
+	// System-wide CPU full is undefined or zero on most kernels, so only some is checked.
+	cpuPSISomeElevated  = 10.0
+	cpuPSISomeSustained = 25.0
 )
 
 // MemoryPSIElevated is true when /proc/pressure/memory shows recent stalls.
@@ -198,6 +207,23 @@ func (h HostFacts) MemoryPSIElevated() bool {
 		return true
 	}
 	return psi.FullAvg10 >= psiFullElevated
+}
+
+// CPUPSIElevated is true when /proc/pressure/cpu shows recent CPU contention.
+func (h HostFacts) CPUPSIElevated() bool {
+	if h.CPUPSI == nil {
+		return false
+	}
+	return h.CPUPSI.SomeAvg10 >= cpuPSISomeElevated
+}
+
+// CPUPSISustained is true when /proc/pressure/cpu shows sustained CPU contention
+// over the 60-second window (mirroring load5 preference over load1).
+func (h HostFacts) CPUPSISustained() bool {
+	if h.CPUPSI == nil {
+		return false
+	}
+	return h.CPUPSI.SomeAvg60 >= cpuPSISomeSustained
 }
 
 // Load5PerCore returns 5-minute load divided by CPU cores when cores are known.
