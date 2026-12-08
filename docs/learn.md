@@ -81,7 +81,7 @@ Each concept shows at most **once per run**, however many hosts trigger it. Unre
 
 | Slug | Appears when | The idea |
 | --- | --- | --- |
-| `load-per-core` | A host's 1- or 5-minute load per core is 0.85 or higher, or a placement is rejected for load | Load average counts queued work (CPU *and* I/O wait), so divide by cores. Near 1.0 per core means the box is queueing. |
+| `load-per-core` | A host's 1- or 5-minute load per core is 0.85 or higher, or a placement is rejected for load (including projected load when `expectedCpuCores` is set) | Load average counts queued work (CPU *and* I/O wait), so divide by cores. Near 1.0 per core means the box is queueing. Demand projection adds `expectedCpuCores/cores` before reject/rank. |
 | `cpu-psi` | Load and `/proc/pressure/cpu` disagree (high load with low PSI, or calm load with elevated PSI), or placement notes CPU PSI | CPU PSI is time tasks waited for CPU. High load with low PSI often means disk/NFS wait; high PSI with calm load points to short CPU bursts. |
 | `memory-available` | A host has low available memory, or a placement is rejected for memory | Trust `MemAvailable`, not "used". Much of used RAM is reclaimable cache. |
 | `swap-pressure` | Memory pressure (PSI) is elevated, or swap is occupied | Swap sitting full after reclaim is often harmless. Real pressure shows as low available memory or high PSI. |

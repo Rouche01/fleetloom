@@ -45,7 +45,7 @@ place / analyze / advise ──► summaries + JSON
 | GPU | `gpu` | `model.GPUFacts` | Optional NVIDIA GPU capacity (`nvidia-smi`, fail-soft). |
 | Proxy | `proxy` | `model.ProxyFacts` | Detected reverse-proxy endpoint (Caddy, Traefik, nginx, Tailscale Serve, …). |
 | Compose stack dir | `compose-stack` | `model.ComposeStackDir` | Compose project working directory inferred from container labels. |
-| Workload | `workload` | `model.WorkloadRequest` | **Only** input the placement scorer accepts. NL must reduce to these fields first. |
+| Workload | `workload` | `model.WorkloadRequest` | **Only** input the placement scorer accepts. NL must reduce to these fields first (including optional `expectedCpuCores` for demand projection). |
 | Placement decision | `placement` | `model.PlacementDecision` | Ranked hosts, eligibility, score breakdown, optional `needsNewServer`. |
 | Drift finding | `drift` | `model.DriftFinding` | Expected-services / container health mismatch on a host. |
 | Policy finding | `policy-finding` | `model.PolicyFinding` | Deterministic fleet policy audit issue (tag conflict, anti-affinity). |
@@ -82,6 +82,35 @@ Field-level inventory reference: [inventory](inventory.md). MCP tool mapping: [M
 | Workload | `scored-on` | Host (observed + declared) | Deterministic place engine |
 | Policy rule | `audits` | Host / workload pair | `forbid_host_tags`, `anti_affinity` |
 | Placement | `recommends` | Host | Never invented by an LLM as authority |
+
+## Workload CPU: floor vs demand
+
+Two different request fields; do not mix them up.
+
+| Field | Meaning | Effect when set |
+| --- | --- | --- |
+| `minCpuCores` | Host **size floor** | Reject hosts with fewer cores than this integer |
+| `expectedCpuCores` | Steady-state **demand** (cores kept busy, e.g. `0.5`, `2`) | Project post-placement load; omit or `0` → no projection (legacy behavior) |
+
+**Projection** (with host cores known and demand `d > 0`):
+
+- `projectedSustained = sustainedLoadPerCore + d/cores` (sustained prefers load5)
+- `projectedPlacement = placementLoadPerCore + d/cores` (placement ranks on the higher of load1/load5 per core)
+- Hard reject when `projectedSustained >= maxCpuLoadPerCore` (inventory or request)
+- Soft CPU score / `cpu-heavy` bonuses use `projectedPlacement`
+- `d > cores` → reject (`expected N cores exceeds host's M cores`)
+
+Assumption: one busy thread adds roughly `1.0` to load average, so cores and load/core share a unit.
+
+**Where demand comes from** (later sources win overlays; explicit request/CLI wins over compose/preset):
+
+1. CLI `--expected-cpu-cores` / MCP `expectedCpuCores` / request JSON
+2. Compose: sum `deploy.resources.reservations.cpus`, else limits, else top-level `cpus` across services
+3. Presets: `postgres`/`nextcloud` `1`, `redis` `0.25`, `jellyfin` `2`, `web-api` `0.5`
+
+Batch placement (`place --plan` / `place_workloads`) adds `expectedCpuCores` to the virtual host’s `Load1`/`Load5` after each step so later workloads cannot unrealistically stack CPU-heavy asks on one machine.
+
+Observed `cpuPsi` (Phase 1) remains advisory soft signal only; `maxCpuLoadPerCore` stays the sole hard CPU gate. See [inventory](inventory.md).
 
 ## Controlled terms
 

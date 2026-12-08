@@ -28,7 +28,7 @@ Shared server entry (wrap under `mcpServers` or VS Code `servers` + `"type": "st
 ```json
 "fleetloom": {
   "command": "npx",
-  "args": ["-y", "@fleetloom/mcp@0.5.0"],
+  "args": ["-y", "@fleetloom/mcp@0.6.0"],
   "env": {
     "FLEETLOOM_BIN": "/opt/homebrew/bin/fleetloom",
     "FLEETLOOM_INVENTORY": "~/.config/fleetloom/servers.json"

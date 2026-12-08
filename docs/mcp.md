@@ -44,7 +44,7 @@ Pin a version (avoid unpinned `npx @fleetloom/mcp`). `env` is optional: the adap
 ```json
 "fleetloom": {
   "command": "npx",
-  "args": ["-y", "@fleetloom/mcp@0.5.0"],
+  "args": ["-y", "@fleetloom/mcp@0.6.0"],
   "env": {
     "FLEETLOOM_BIN": "fleetloom",
     "FLEETLOOM_INVENTORY": "~/.config/fleetloom/servers.json"
@@ -77,7 +77,7 @@ Manual `~/.cursor/mcp.json`:
   "mcpServers": {
     "fleetloom": {
       "command": "npx",
-      "args": ["-y", "@fleetloom/mcp@0.5.0"],
+      "args": ["-y", "@fleetloom/mcp@0.6.0"],
       "env": {
         "FLEETLOOM_BIN": "fleetloom",
         "FLEETLOOM_INVENTORY": "~/.config/fleetloom/servers.json"
@@ -91,7 +91,7 @@ See [adapters/mcp-ts/mcp.example.json](../adapters/mcp-ts/mcp.example.json).
 
 #### Cursor plugin (logo + MCP)
 
-This repo ships a Cursor plugin manifest at [`.cursor-plugin/plugin.json`](../.cursor-plugin/plugin.json) with logo `assets/icon.png` (same mark as `brand/logo/icon.png`) and root [`mcp.json`](../mcp.json) (npx `@fleetloom/mcp@0.5.0`, optional `_meta.ideToolIconPath` → `assets/icon-white.png`).
+This repo ships a Cursor plugin manifest at [`.cursor-plugin/plugin.json`](../.cursor-plugin/plugin.json) with logo `assets/icon.png` (same mark as `brand/logo/icon.png`) and root [`mcp.json`](../mcp.json) (npx `@fleetloom/mcp@0.6.0`, optional `_meta.ideToolIconPath` → `assets/icon-white.png`).
 
 To try it from a clone:
 
@@ -108,7 +108,7 @@ Edit `claude_desktop_config.json` (macOS: `~/Library/Application Support/Claude/
 ### 5. Claude Code
 
 ```bash
-claude mcp add fleetloom -- npx -y @fleetloom/mcp@0.5.0
+claude mcp add fleetloom -- npx -y @fleetloom/mcp@0.6.0
 ```
 
 Set env vars in your shell or Claude Code MCP settings if you need a non-default inventory / binary path (`FLEETLOOM_INVENTORY`, `FLEETLOOM_BIN`).
@@ -123,7 +123,7 @@ Project file `.vscode/mcp.json` (or user MCP settings). VS Code uses a `servers`
     "fleetloom": {
       "type": "stdio",
       "command": "npx",
-      "args": ["-y", "@fleetloom/mcp@0.5.0"],
+      "args": ["-y", "@fleetloom/mcp@0.6.0"],
       "env": {
         "FLEETLOOM_BIN": "fleetloom",
         "FLEETLOOM_INVENTORY": "~/.config/fleetloom/servers.json"
@@ -248,10 +248,12 @@ Ask your MCP client things like:
 
 Expected model behavior:
 
-1. Infer a `WorkloadRequest` per [`schemas/workload-request-v1.json`](../schemas/workload-request-v1.json) (`name`, `tags`, `requiredTags` / `forbiddenTags`, `antiAffinityServices`, `minMemoryFreeMb`, `minDiskFreeGb`, `stateful`, ports/GPU as needed)
+1. Infer a `WorkloadRequest` per [`schemas/workload-request-v1.json`](../schemas/workload-request-v1.json) (`name`, `tags`, `requiredTags` / `forbiddenTags`, `antiAffinityServices`, `minMemoryFreeMb`, `minDiskFreeGb`, `expectedCpuCores` when CPU demand is known, `stateful`, ports/GPU as needed)
 2. Call `place_service` (or `place_workloads` for several services)
 3. Optionally call `advise_deploy` (same workload, optional `serverId`) for networking/stack/memory checklist grounded in that host
 4. **Never invent `recommendedServerId` or host topology** — Fleetloom decides placement and reports live proxy/Compose conventions
+
+`expectedCpuCores` is optional demand (steady-state cores kept busy). Agents may infer it from the user’s wording, a preset, or Compose CPU reservations. It requires **CLI ≥ v0.6.0**; if the field is sent and the CLI does not echo it, the adapter returns an upgrade error. Distinct from `minCpuCores` (host size floor). Details: [data model](data-model.md#workload-cpu-floor-vs-demand).
 
 Example structured args after NL inference (WorkloadRequest fields only):
 
@@ -262,6 +264,7 @@ Example structured args after NL inference (WorkloadRequest fields only):
   "forbiddenTags": ["internal-only"],
   "minMemoryFreeMb": 4096,
   "minDiskFreeGb": 50,
+  "expectedCpuCores": 1,
   "stateful": true,
   "notes": "Photo sync with DB sidecars"
 }
@@ -288,7 +291,7 @@ Or start the MCP process (stdio; Ctrl+C after it stays up cleanly):
 ```bash
 FLEETLOOM_BIN="$(brew --prefix)/bin/fleetloom" \
 FLEETLOOM_INVENTORY="$HOME/.config/fleetloom/servers.json" \
-npx -y @fleetloom/mcp@0.5.0
+npx -y @fleetloom/mcp@0.6.0
 ```
 
 ## Develop the adapter from source

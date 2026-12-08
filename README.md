@@ -98,7 +98,7 @@ Full field-by-field guide: [inventory](https://fleetloom.theemate.com/docs/inven
 ## Interfaces
 
 - **CLI:** `fleetloom status`, `fleetloom place`, `fleetloom list-servers`, `discover`, `init` — [install](https://fleetloom.theemate.com/docs/install/)
-- **MCP:** `npx -y @fleetloom/mcp@0.5.0` → status/place/doctor/maintenance/headroom/rebalance/advise-deploy and more — [MCP docs](https://fleetloom.theemate.com/docs/mcp/)
+- **MCP:** `npx -y @fleetloom/mcp@0.6.0` → status/place/doctor/maintenance/headroom/rebalance/advise-deploy and more — [MCP docs](https://fleetloom.theemate.com/docs/mcp/)
 
 ## Design principles
 
