@@ -25,10 +25,27 @@ func TestNewAppStatusPlaceHeadroomOffline(t *testing.T) {
 	if len(status.Snapshot.Hosts) != 2 {
 		t.Fatalf("hosts = %d, want 2", len(status.Snapshot.Hosts))
 	}
+	var sawHome bool
 	for _, h := range status.Snapshot.Hosts {
 		if !h.Reachable {
 			t.Fatalf("host %s unreachable in demo mode", h.ServerID)
 		}
+		if h.CPUPSI == nil {
+			t.Fatalf("host %s missing cpuPsi in demo fixtures", h.ServerID)
+		}
+		if h.ServerID == "home-box" {
+			sawHome = true
+			// load5-dominant (4.40 on 8 cores) with low CPU PSI → I/O-wait story.
+			if h.CPUPSIElevated() || h.CPUPSISustained() {
+				t.Fatalf("home-box should have low CPU PSI for I/O-wait demo, got %#v", h.CPUPSI)
+			}
+			if h.Load5 <= h.Load1 {
+				t.Fatalf("home-box fixture should keep load5 > load1, got load1=%v load5=%v", h.Load1, h.Load5)
+			}
+		}
+	}
+	if !sawHome {
+		t.Fatal("expected home-box in demo snapshot")
 	}
 
 	decision, err := a.Place(context.Background(), demo.SampleWorkload())

@@ -36,7 +36,7 @@ place / analyze / advise ──► summaries + JSON
 | --- | --- | --- | --- |
 | Inventory | `inventory` | `inventory.Inventory` | Versioned fleet declaration: defaults, policies, servers. |
 | Host (declared) | `host-config` | `inventory.ServerConfig` / `ResolvedServer` | One SSH-reachable machine: id, ssh target, tags, expected services, constraints, optional deploy profile / telemetry mapping. |
-| Host (observed) | `host` | `model.HostFacts` | Normalized capacity and service state for one server after a poll (reachable, CPU/RAM/disk, containers, issues; optional `telemetry` provenance). |
+| Host (observed) | `host` | `model.HostFacts` | Normalized capacity and service state for one server after a poll (reachable, CPU/RAM/disk, optional `memoryPsi` / `cpuPsi`, containers, issues; optional `telemetry` provenance). |
 | Telemetry mapping | `telemetry-config` | `inventory.TelemetryConfig` | Declared Hub provider + system id (no secrets). See [telemetry](telemetry.md). |
 | Telemetry provenance | `telemetry` | `model.TelemetryProvenance` | Non-secret enrichment metadata on observed facts (`provider`, `systemId`, window, samples). |
 | Fleet snapshot | `fleet-snapshot` | `model.FleetSnapshot` | Parallel poll across inventory at one `collectedAt`, plus optional drift findings. |
@@ -131,6 +131,7 @@ Stable IDs used by `fleetloom … --teach` and MCP `teach: true`. `TeachNote.top
 | Slug | Trigger / topic |
 | --- | --- |
 | `load-per-core` | `load1` and `load5` relative to CPU cores (place rejects on sustained load5, ranks on the higher of the two) |
+| `cpu-psi` | `/proc/pressure/cpu` vs load average: high load with low PSI often means I/O wait; high PSI with calm load means short CPU bursts |
 | `memory-available` | MemAvailable vs “used” (page cache vs truly free) |
 | `swap-pressure` | When swap occupancy is informational vs real pressure (PSI) |
 | `storage-mount` | Why bulk data belongs on a dedicated mount vs `/` |
