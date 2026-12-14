@@ -26,6 +26,7 @@ const (
 	markerKernelLatest      = "__FLEETLOOM_KERNEL_LATEST__"
 	markerNeedrestart       = "__FLEETLOOM_NEEDRESTART__"
 	markerFailedUnits       = "__FLEETLOOM_FAILED_UNITS__"
+	markerUnitStatuses       = "__FLEETLOOM_UNIT_STATUSES__"
 	markerPorts             = "__FLEETLOOM_PORTS__"
 	markerGPU               = "__FLEETLOOM_GPU__"
 	markerDockerPS          = "__FLEETLOOM_DOCKER_PS__"
@@ -45,11 +46,20 @@ const (
 // ParseRemoteOutput turns one remote script dump into HostFacts for a server.
 func ParseRemoteOutput(server inventory.ResolvedServer, raw string, collectedAt time.Time) model.HostFacts {
 	sections := splitSections(raw)
+	expectedUnits := make([]string, 0, len(server.ExpectedUnits))
+	for _, u := range server.ExpectedUnits {
+		if name := strings.TrimSpace(u.Unit); name != "" {
+			expectedUnits = append(expectedUnits, name)
+		}
+	}
+
 	facts := model.HostFacts{
 		ServerID:          server.ID,
 		Name:              server.Name,
 		Tags:              append([]string(nil), server.Tags...),
 		ExpectedServices:  append([]string(nil), server.ExpectedServices...),
+		ExpectedUnits:     expectedUnits,
+		UnitStatuses:       []model.UnitStatusFacts{},
 		StorageMount:      strings.TrimSpace(server.StorageMount),
 		Reachable:         true,
 		CollectedAt:       collectedAt,
@@ -157,6 +167,12 @@ func ParseRemoteOutput(server inventory.ResolvedServer, raw string, collectedAt 
 		facts.FailedUnits = parseFailedUnits(v)
 	}
 
+	if _, ok := sections[markerUnitStatuses]; ok {
+		facts.UnitStatuses = parseUnitStatuses(sections[markerUnitStatuses])
+	} else if len(expectedUnits) > 0 {
+		issueUnitStatusesMissing(&facts)
+	}
+
 	if v := strings.TrimSpace(sections[markerPorts]); v != "" {
 		facts.ListeningPorts = parseListeningPorts(v)
 	}
@@ -258,6 +274,7 @@ func splitSections(raw string) map[string]string {
 		markerKernelLatest,
 		markerNeedrestart,
 		markerFailedUnits,
+		markerUnitStatuses,
 		markerPorts,
 		markerGPU,
 		markerDockerPS,
@@ -554,6 +571,61 @@ func parseUptimeSeconds(raw string) (float64, error) {
 		return 0, err
 	}
 	return sec, nil
+}
+
+func parseUnitStatuses(raw string) []model.UnitStatusFacts {
+	out := []model.UnitStatusFacts{}
+	var cur *model.UnitStatusFacts
+	flush := func() {
+		if cur == nil {
+			return
+		}
+		out = append(out, *cur)
+		cur = nil
+	}
+	scanner := bufio.NewScanner(strings.NewReader(raw))
+	for scanner.Scan() {
+		line := strings.TrimSpace(scanner.Text())
+		if line == "" {
+			flush()
+			continue
+		}
+		if strings.HasPrefix(line, "UNIT ") {
+			flush()
+			name := strings.TrimSpace(strings.TrimPrefix(line, "UNIT "))
+			cur = &model.UnitStatusFacts{Unit: name}
+			continue
+		}
+		if cur == nil {
+			continue
+		}
+		key, val, ok := strings.Cut(line, "=")
+		if !ok {
+			continue
+		}
+		switch key {
+		case "Id":
+			cur.ID = val
+		case "LoadState":
+			cur.LoadState = val
+		case "ActiveState":
+			cur.ActiveState = val
+		case "SubState":
+			cur.SubState = val
+		case "MainPID":
+			if n, err := strconv.Atoi(val); err == nil {
+				cur.MainPID = n
+			}
+		case "NRestarts":
+			if n, err := strconv.Atoi(val); err == nil {
+				cur.NRestarts = n
+			}
+		case "ActiveEnterTimestamp":
+			cur.ActiveEnterTimestamp = val
+		}
+	}
+	flush()
+	return out
 }
 
 func parseFailedUnits(raw string) []string {

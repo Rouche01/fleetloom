@@ -1,8 +1,22 @@
 package collect
 
-// remoteScript gathers host facts in one SSH round-trip.
+import (
+	"fmt"
+	"strings"
+
+	"github.com/Rouche01/fleetloom/internal/inventory"
+)
+
+// Cap on inventory-declared units probed per host (status poll stays bounded).
+const maxExpectedUnitsCollect = 32
+
+// Allowlisted systemctl show properties for declared expected units.
+const unitShowProperties = `-p Id -p LoadState -p ActiveState -p SubState -p MainPID -p NRestarts -p ActiveEnterTimestamp`
+
+// remoteScriptBase gathers host facts in one SSH round-trip (no END marker).
 // Sections are delimited so partial failures (especially Docker) are recoverable.
-const remoteScript = `set +e
+// Declared unit probes are appended by BuildRemoteScript.
+const remoteScriptBase = `set +e
 printf '%s\n' '__FLEETLOOM_HOSTNAME__'
 hostname 2>/dev/null
 printf '%s\n' '__FLEETLOOM_UPTIME__'
@@ -73,8 +87,54 @@ if command -v tailscale >/dev/null 2>&1; then
 else
   echo no
 fi
-printf '%s\n' '__FLEETLOOM_END__'
 `
+
+// remoteScript is the baseline probe with no declared units (tests / docs).
+var remoteScript = BuildRemoteScript(nil)
+
+// BuildRemoteScript returns the capacity probe, optionally probing inventory-declared
+// systemd units via allowlisted systemctl show (never a fleet-wide list-units dump).
+func BuildRemoteScript(units []inventory.ExpectedUnit) string {
+	selected := selectUnitsForCollect(units)
+	var b strings.Builder
+	b.Grow(len(remoteScriptBase) + 256 + len(selected)*180)
+	b.WriteString(remoteScriptBase)
+	fmt.Fprintf(&b, "printf '%%s\\n' '%s'\n", markerUnitStatuses)
+	for _, unit := range selected {
+		quoted := shellSingleQuote(unit)
+		fmt.Fprintf(&b, "printf 'UNIT %%s\\n' %s\n", quoted)
+		fmt.Fprintf(&b, "systemctl show --no-pager %s -- %s 2>/dev/null\n", unitShowProperties, quoted)
+		b.WriteString("printf '\\n'\n")
+	}
+	fmt.Fprintf(&b, "printf '%%s\\n' '%s'\n", markerEnd)
+	return b.String()
+}
+
+func selectUnitsForCollect(units []inventory.ExpectedUnit) []string {
+	out := make([]string, 0, len(units))
+	seen := make(map[string]struct{}, len(units))
+	for _, u := range units {
+		name := strings.TrimSpace(u.Unit)
+		if !inventory.ValidExpectedUnitName(name) {
+			continue
+		}
+		if _, ok := seen[name]; ok {
+			continue
+		}
+		seen[name] = struct{}{}
+		out = append(out, name)
+		if len(out) >= maxExpectedUnitsCollect {
+			break
+		}
+	}
+	return out
+}
+
+// shellSingleQuote wraps s in single quotes for a POSIX shell.
+// Only call with ValidExpectedUnitName(s); unit names never contain '.
+func shellSingleQuote(s string) string {
+	return "'" + s + "'"
+}
 
 // doctorScript is a lightweight connectivity / tooling probe (fail-soft).
 const doctorScript = `set +e

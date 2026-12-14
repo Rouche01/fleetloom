@@ -70,6 +70,18 @@ type DriftFinding struct {
 	Detail   string `json:"detail,omitempty"`
 }
 
+// UnitStatusFacts is observed state for one inventory-declared systemd unit.
+type UnitStatusFacts struct {
+	Unit                 string `json:"unit"`
+	ID                   string `json:"id,omitempty"`
+	LoadState            string `json:"loadState,omitempty"`
+	ActiveState          string `json:"activeState,omitempty"`
+	SubState             string `json:"subState,omitempty"`
+	MainPID              int    `json:"mainPid,omitempty"`
+	NRestarts            int    `json:"nRestarts,omitempty"`
+	ActiveEnterTimestamp string `json:"activeEnterTimestamp,omitempty"`
+}
+
 // TelemetryProvenance records optional external metric enrichment on HostFacts.
 // Provider is a plain string (e.g. "beszel") so new providers need no model change.
 // Secrets never appear here — only non-secret ids and window metadata.
@@ -87,6 +99,8 @@ type HostFacts struct {
 	Hostname                 string               `json:"hostname,omitempty"`
 	Tags                     []string             `json:"tags,omitempty"`
 	ExpectedServices         []string             `json:"expectedServices,omitempty"`
+	ExpectedUnits            []string             `json:"expectedUnits,omitempty"` // declared systemd unit names (intent)
+	UnitStatuses              []UnitStatusFacts    `json:"unitStatuses,omitempty"`   // observed systemctl show for declared units
 	StorageMount             string               `json:"storageMount,omitempty"`
 	Reachable                bool                 `json:"reachable"`
 	CPUCores                 int                  `json:"cpuCores,omitempty"`

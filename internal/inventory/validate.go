@@ -11,6 +11,12 @@ var (
 	expectedUnitPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9:_.@\\-]*\.(service|timer|socket)$`)
 )
 
+// ValidExpectedUnitName reports whether s is a safe systemd unit name for
+// inventory and for embedding in the read-only collect script.
+func ValidExpectedUnitName(s string) bool {
+	return expectedUnitPattern.MatchString(strings.TrimSpace(s))
+}
+
 func validate(inv *Inventory) error {
 	if inv.Version != 1 {
 		return inventoryErrorf("invalid inventory: version: must be 1")

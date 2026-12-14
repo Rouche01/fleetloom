@@ -83,13 +83,21 @@ func (c *Collector) collectOne(ctx context.Context, server inventory.ResolvedSer
 		runner = &SystemSSH{Timeout: c.Timeout}
 	}
 
-	out, err := runner.Run(ctx, server.SSH, remoteScript)
+	out, err := runner.Run(ctx, server.SSH, BuildRemoteScript(server.ExpectedUnits))
 	if err != nil {
+		expectedUnits := make([]string, 0, len(server.ExpectedUnits))
+		for _, u := range server.ExpectedUnits {
+			if name := strings.TrimSpace(u.Unit); name != "" {
+				expectedUnits = append(expectedUnits, name)
+			}
+		}
 		facts := model.HostFacts{
 			ServerID:         server.ID,
 			Name:             server.Name,
 			Tags:             append([]string(nil), server.Tags...),
 			ExpectedServices: append([]string(nil), server.ExpectedServices...),
+			ExpectedUnits:    expectedUnits,
+			UnitStatuses:      []model.UnitStatusFacts{},
 			StorageMount:     strings.TrimSpace(server.StorageMount),
 			Reachable:        false,
 			CollectedAt:      now,

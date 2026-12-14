@@ -3,13 +3,19 @@ package collect
 import (
 	"strings"
 	"testing"
+
+	"github.com/Rouche01/fleetloom/internal/inventory"
 )
 
 func TestRemoteScriptDockerPSLadder(t *testing.T) {
 	t.Parallel()
 
-	if !strings.Contains(remoteScript, markerDockerPSFmt) {
+	script := BuildRemoteScript(nil)
+	if !strings.Contains(script, markerDockerPSFmt) {
 		t.Fatal("remoteScript missing DOCKER_PS_FMT marker")
+	}
+	if !strings.Contains(script, markerUnitStatuses) {
+		t.Fatal("remoteScript missing UNIT_STATUSES marker")
 	}
 	for _, needle := range []string{
 		markerMemoryPSI,
@@ -22,9 +28,31 @@ func TestRemoteScriptDockerPSLadder(t *testing.T) {
 		`{{.ID}}\t{{.Names}}\t{{.Image}}\t{{.State}}\t{{.Status}}\t{{.Ports}}`,
 		`{{.ID}}\t{{.Names}}\t{{.Image}}\t{{.State}}\t{{.Status}}`,
 	} {
-		if !strings.Contains(remoteScript, needle) {
+		if !strings.Contains(script, needle) {
 			t.Fatalf("remoteScript missing ladder piece %q", needle)
 		}
+	}
+}
+
+func TestBuildRemoteScriptExpectedUnits(t *testing.T) {
+	t.Parallel()
+
+	script := BuildRemoteScript([]inventory.ExpectedUnit{
+		{Unit: "relay-os-scheduler.service"},
+		{Unit: "caddy"}, // invalid — skipped
+		{Unit: "backup.timer"},
+	})
+	if !strings.Contains(script, "systemctl show --no-pager") {
+		t.Fatal("expected systemctl show for declared units")
+	}
+	if !strings.Contains(script, "relay-os-scheduler.service") || !strings.Contains(script, "backup.timer") {
+		t.Fatalf("script missing unit names:\n%s", script)
+	}
+	if strings.Contains(script, "'caddy'") {
+		t.Fatal("invalid unit name should not be embedded")
+	}
+	if !strings.Contains(script, unitShowProperties) {
+		t.Fatal("expected allowlisted systemctl show properties")
 	}
 }
 

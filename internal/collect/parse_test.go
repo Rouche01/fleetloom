@@ -3,6 +3,7 @@ package collect_test
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -567,4 +568,90 @@ __FLEETLOOM_END__
 			}
 		}
 	})
+}
+
+func TestParseRemoteOutputUnitStatuses(t *testing.T) {
+	t.Parallel()
+
+	raw, err := os.ReadFile(filepath.Join("..", "..", "testdata", "sample", "remote_ok.txt"))
+	if err != nil {
+		t.Fatalf("read fixture: %v", err)
+	}
+	unitSection := `
+__FLEETLOOM_UNIT_STATUSES__
+UNIT relay-os-scheduler.service
+Id=relay-os-scheduler.service
+LoadState=loaded
+ActiveState=active
+SubState=running
+MainPID=4242
+NRestarts=3
+ActiveEnterTimestamp=Mon 2026-12-13 10:00:00 CET
+
+UNIT missing.service
+Id=missing.service
+LoadState=not-found
+ActiveState=inactive
+SubState=dead
+MainPID=0
+NRestarts=0
+ActiveEnterTimestamp=
+`
+	// Insert unit section before END marker.
+	text := string(raw)
+	text = strings.Replace(text, "__FLEETLOOM_END__", strings.TrimPrefix(unitSection, "\n")+"__FLEETLOOM_END__", 1)
+
+	server := inventory.ResolvedServer{
+		ID:   "home",
+		Name: "Home",
+		ExpectedUnits: []inventory.ExpectedUnit{
+			{Unit: "relay-os-scheduler.service"},
+			{Unit: "missing.service"},
+		},
+	}
+	now := time.Date(2026, 12, 14, 12, 0, 0, 0, time.UTC)
+	facts := collect.ParseRemoteOutput(server, text, now)
+
+	if len(facts.ExpectedUnits) != 2 {
+		t.Fatalf("expectedUnits = %#v", facts.ExpectedUnits)
+	}
+	if len(facts.UnitStatuses) != 2 {
+		t.Fatalf("unitStatuses = %#v", facts.UnitStatuses)
+	}
+	got := facts.UnitStatuses[0]
+	if got.Unit != "relay-os-scheduler.service" || got.ActiveState != "active" || got.MainPID != 4242 || got.NRestarts != 3 {
+		t.Fatalf("first unit = %#v", got)
+	}
+	if !strings.Contains(got.ActiveEnterTimestamp, "2026-12-13") {
+		t.Fatalf("ActiveEnterTimestamp = %q", got.ActiveEnterTimestamp)
+	}
+	miss := facts.UnitStatuses[1]
+	if miss.LoadState != "not-found" || miss.ActiveState != "inactive" {
+		t.Fatalf("missing unit = %#v", miss)
+	}
+}
+
+func TestParseRemoteOutputUnitStatusesMissingSection(t *testing.T) {
+	t.Parallel()
+
+	raw, err := os.ReadFile(filepath.Join("..", "..", "testdata", "sample", "remote_ok.txt"))
+	if err != nil {
+		t.Fatalf("read fixture: %v", err)
+	}
+	server := inventory.ResolvedServer{
+		ID:            "home",
+		Name:          "Home",
+		ExpectedUnits: []inventory.ExpectedUnit{{Unit: "app.service"}},
+	}
+	facts := collect.ParseRemoteOutput(server, string(raw), time.Now().UTC())
+	found := false
+	for _, issue := range facts.CollectionIssues {
+		if issue.Code == "unit.statuses.missing" {
+			found = true
+			break
+		}
+	}
+	if !found {
+		t.Fatalf("expected unit.statuses.missing, got %#v", facts.CollectionIssues)
+	}
 }
