@@ -199,7 +199,7 @@ function diagnoseHostError(err: unknown) {
   if (/unknown command ["']diagnose["']/i.test(message)) {
     return errorResult(
       new Error(
-        "diagnose_host requires fleetloom CLI ≥ v0.3.0 (brew upgrade --cask fleetloom)",
+        "diagnose_host requires fleetloom CLI ≥ v0.7.0 (brew upgrade --cask fleetloom)",
       ),
     );
   }
@@ -425,7 +425,7 @@ async function main() {
     {
       ...toolIconSpread(icons),
       description:
-        "On-demand log insights for one inventory host: pulls a capped journal/kernel/docker/expected-unit window over SSH, matches deterministic signatures (OOM, disk-full, restart-loop, TLS, conn-reset, auth failures, inventory-log-match, unit-active-silent, …), and returns redacted findings plus advisory restart-unit actions (copy-pasteable `systemctl restart …`) — never raw logs and never remote restarts. Use when the user asks why a host looks broken. Prefer fleet_status / explain_host for live capacity, fleet_maintenance for reboot/kernel/units, and diagnose_review prompt to narrate findings. Empty findings mean no signature matched (not “healthy”); truncated pulls mark counts as lower bounds. Read-only — does not store logs or change the host. Requires fleetloom CLI ≥ v0.3.0.",
+        "On-demand log insights for one inventory host: pulls a capped journal/kernel/docker/expected-unit window over SSH, matches deterministic signatures (OOM, disk-full, restart-loop, TLS, conn-reset, auth failures, inventory-log-match, unit-active-silent, …), and returns redacted findings plus advisory restart-unit actions (copy-pasteable `systemctl restart …`) — never raw logs and never remote restarts. Use when the user asks why a host looks broken. Prefer fleet_status / explain_host for live capacity, fleet_maintenance for reboot/kernel/units, and diagnose_review prompt to narrate findings. Empty findings mean no signature matched (not “healthy”); truncated pulls mark counts as lower bounds. Read-only — does not store logs or change the host. Requires fleetloom CLI ≥ v0.7.0.",
       annotations: readOnlyAnnotations,
       inputSchema: {
         serverId: z
