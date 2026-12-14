@@ -35,10 +35,11 @@ Source of truth for the exact remote script: [`internal/collect/script.go`](../i
 | SSH auth | `journalctl … -u ssh -u sshd -p info` → **counts per hour only** (no password/username samples) |
 | Kernel | `journalctl -k` or `dmesg -T --level=err,warn` fallback (size-capped) |
 | Docker | For unhealthy containers only: `docker inspect` (`RestartCount`) + `docker logs --since … --timestamps` (size-capped) |
+| Expected units | Inventory `expectedUnits` only: `journalctl -u <unit>` (size-capped per unit) |
 
-Caps (order of magnitude): journal ~1 MiB, kernel ~256 KiB, ~64 KiB per container; Go also caps total stdout (~3 MiB). Window default **6h**, max **72h**.
+Caps (order of magnitude): journal ~1 MiB, kernel ~256 KiB, ~64 KiB per container/unit; Go also caps total stdout (~3 MiB). Window default **6h**, max **72h**. Up to **10** containers and **10** units.
 
-**Redaction** is always on before CLI JSON or MCP output leaves Go: tokens, `password=`/`secret=`/API keys, `Authorization`/`Cookie` headers, URL/DSN credentials, JWTs, AWS keys, PEM private keys, emails, IPs, and sshd usernames. The model sees **findings** (titles, counts, hints, redacted samples) — not raw logs.
+**Redaction** is always on before CLI JSON or MCP output leaves Go: tokens, `password=`/`secret=`/API keys, `Authorization`/`Cookie` headers, URL/DSN credentials, JWTs, AWS keys, PEM private keys, emails, IPs, and sshd usernames. The model sees **findings** (titles, counts, hints, redacted samples) and advisory **actions** (e.g. copy-pasteable `systemctl restart …`) — not raw logs. Fleetloom never runs those restarts over SSH.
 
 **Never stored:** diagnose log pulls are not written under `~/.cache/fleetloom` (that cache is for capacity snapshots only).
 

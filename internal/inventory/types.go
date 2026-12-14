@@ -82,11 +82,20 @@ type UnitLiveness struct {
 	Listen *UnitListenProbe `json:"listen,omitempty"`
 }
 
+// UnitDiagnose declares app log prefixes/hints for diagnose (not Go catalog IDs).
+type UnitDiagnose struct {
+	// Prefixes are stable log markers (e.g. "[telegram-adapter]").
+	Prefixes []string `json:"prefixes,omitempty"`
+	// ErrorHints elevate a finding when seen with a prefix (or alone if prefixes empty).
+	ErrorHints []string `json:"errorHints,omitempty"`
+}
+
 // ExpectedUnit is a declared systemd unit for drift / liveness intent.
 // Kept separate from ExpectedServices (Docker) so names like "caddy" stay unambiguous.
 type ExpectedUnit struct {
 	Unit     string        `json:"unit"`
 	Liveness *UnitLiveness `json:"liveness,omitempty"`
+	Diagnose *UnitDiagnose `json:"diagnose,omitempty"`
 }
 
 // KnownLivenessProfiles are built-in journal prefix packs.

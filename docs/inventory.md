@@ -163,7 +163,8 @@ Workload `place` flags (for example `--min-ram-mb`) are combined with these: the
 | `ssh.port` | no | Overrides `defaults.sshPort`. |
 | `ssh.identityFile` | no | Optional key path. Prefer putting this in `~/.ssh/config` instead. |
 | `tags` | no | Role hints for placement scoring. See tag list below. |
-| `expectedServices` | no | Apps you expect on the host. Used for placement penalties/explanations (not a substitute for live `docker ps`). |
+| `expectedServices` | no | Docker apps you expect on the host. Used for placement penalties/explanations (not a substitute for live `docker ps`). |
+| `expectedUnits` | no | Systemd units (`.service` / `.timer` / `.socket`) for drift, optional liveness, and diagnose. Separate from Docker `expectedServices`. |
 | `storageMount` | no | Absolute path of the filesystem used for storage-heavy scoring (e.g. `/mnt/data`). Defaults to `/`. |
 | `deployProfile` | no | Optional pinned deploy conventions when auto-detect is ambiguous (`stacksDir`, `proxy`, `proxyNetwork`, `domainSuffix`, `notes`). |
 | `telemetry` | no | Optional mapping to an external metrics Hub (`provider` + optional `system`). Secrets stay in env. See [telemetry](telemetry.md). |
@@ -249,8 +250,44 @@ Need a tag that isn't listed (for example `arm64`)? Add it under `defaults.custo
 
 ## `expectedServices` vs live Docker
 
-- **`expectedServices`**: your declared intent (“this box runs Nextcloud”). Helps scoring even if naming differs slightly.
+- **`expectedServices`**: your declared Docker intent (“this box runs Nextcloud”). Helps scoring even if naming differs slightly.
 - **Live Docker facts**: collected each poll (`docker ps` / `docker stats`). Drive status summaries and current CPU/mem pressure.
+
+## `expectedUnits` (systemd)
+
+Declare units you care about for **drift**, **liveness**, and **diagnose** — never invents drift for undeclared units. Discover candidates with `fleetloom discover units`, review the draft, then `--apply` into inventory.
+
+```json
+"expectedUnits": [{
+  "unit": "relay-os-scheduler.service",
+  "liveness": {
+    "mustMatchWithin": "15m",
+    "prefixes": ["[ops]", "[telegram-adapter]"],
+    "listen": { "host": "127.0.0.1", "port": 8787 }
+  },
+  "diagnose": {
+    "prefixes": ["[telegram-adapter]"],
+    "errorHints": ["ECONNRESET", "poll error"]
+  }
+}]
+```
+
+| Field | What it does |
+| --- | --- |
+| `unit` | Required. Validated `*.service` / `*.timer` / `*.socket` name. |
+| `liveness` | Optional. Journal freshness (`prefixes` / `patterns` / `profile` + `mustMatchWithin`) and/or listen probe. Stale-active → `unit_liveness_stale`; missing port → `unit_liveness_listen`. |
+| `diagnose` | Optional. Log `prefixes` / `errorHints` for generic `inventory-log-match` findings (no app-named catalog IDs). |
+
+Status polls only probe inventory-declared units (capped). Diagnose pulls unit-scoped journals for the same set. Maintenance/diagnose may emit advisory `restart-unit` actions with `systemctl restart …` — Fleetloom never runs them over SSH.
+
+### ThinkPad dogfood checklist
+
+After shipping expected-units support on a real host (e.g. `home-thinkpad`):
+
+1. Discover or hand-declare `relay-os-scheduler.service` (+ admin if needed) with liveness/diagnose prefixes.
+2. `fleetloom status` / `find_service relay-os` show the unit without ad hoc SSH.
+3. With a wedged/silent process: status flags `unit_liveness_stale` (or listen miss); `diagnose` returns generic/`inventory-log-match` / `unit-active-silent` plus a copy-pasteable restart action.
+4. Confirm no remote `systemctl restart` was performed by Fleetloom.
 - **Memory pressure vs swap**: “under pressure” uses MemAvailable floors and recent `/proc/pressure/memory` PSI (`some`/`full` **avg10** with floors). Swap occupancy alone (cold pages left after reclaim) is informational only.
 - **Disk / load hardening**: high disk used% only counts with scarce free GiB; CPU pressure prefers sustained **load5**/core so brief load1 spikes do not flag the host. Placement rejects on the same sustained value, but ranks on the higher of load1 and load5 per core, so a quiet minute on a busy host or a short spike both lower its score without flipping eligibility. When present, `cpuPsi` (from `/proc/pressure/cpu`) soft-scores true CPU wait and can mark under pressure when sustained; it does not replace `maxCpuLoadPerCore`.
 - **Maintenance vs capacity**: use `fleetloom maintenance` / `fleet_maintenance` for reboot packages, kernel drift, failed units, and needrestart hints. Keep `status`/`headroom` for live fitness — do not treat stale swap as reboot-required.
@@ -317,7 +354,12 @@ The same shape `fleetloom status --demo` uses:
       "name": "Home server",
       "ssh": { "host": "home-box" },
       "tags": ["internal-only", "cpu-heavy"],
-      "expectedServices": ["beszel", "jobsync"],
+      "expectedServices": ["beszel", "jobsync", "directus"],
+      "expectedUnits": [{
+        "unit": "jobsync.service",
+        "liveness": { "mustMatchWithin": "30m", "prefixes": ["[jobsync]"] },
+        "diagnose": { "prefixes": ["[jobsync]"], "errorHints": ["ECONNRESET"] }
+      }],
       "constraints": { "minMemoryFreeMb": 1536 }
     }
   ]

@@ -319,6 +319,54 @@ func TestParseAcceptsExpectedUnitLiveness(t *testing.T) {
 	}
 }
 
+func TestParseAcceptsExpectedUnitDiagnose(t *testing.T) {
+	t.Parallel()
+
+	inv, err := inventory.Parse([]byte(`{
+		"version": 1,
+		"servers": [{
+			"id": "home",
+			"ssh": {"host": "home"},
+			"expectedUnits": [{
+				"unit": "relay-os-scheduler.service",
+				"diagnose": {
+					"prefixes": ["[telegram-adapter]", "[ops]"],
+					"errorHints": ["ECONNRESET", "poll error"]
+				}
+			}]
+		}]
+	}`))
+	if err != nil {
+		t.Fatalf("Parse: %v", err)
+	}
+	d := inv.Servers[0].ExpectedUnits[0].Diagnose
+	if d == nil || len(d.Prefixes) != 2 || len(d.ErrorHints) != 2 {
+		t.Fatalf("diagnose = %#v", d)
+	}
+}
+
+func TestParseRejectsEmptyUnitDiagnose(t *testing.T) {
+	t.Parallel()
+
+	_, err := inventory.Parse([]byte(`{
+		"version": 1,
+		"servers": [{
+			"id": "home",
+			"ssh": {"host": "home"},
+			"expectedUnits": [{
+				"unit": "app.service",
+				"diagnose": {}
+			}]
+		}]
+	}`))
+	if err == nil {
+		t.Fatal("expected error")
+	}
+	if !strings.Contains(err.Error(), "prefixes") {
+		t.Fatalf("err = %v", err)
+	}
+}
+
 func TestParseRejectsLivenessWithoutWindow(t *testing.T) {
 	t.Parallel()
 

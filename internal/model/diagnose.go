@@ -14,6 +14,7 @@ type DiagnoseFinding struct {
 	Sources    []string   `json:"sources,omitempty"`
 	Samples    []string   `json:"samples,omitempty"` // redacted
 	Hint       string     `json:"hint,omitempty"`
+	Unit       string     `json:"unit,omitempty"` // when tied to a systemd unit
 }
 
 // DiagnoseNameCount is a unit or container with an unmatched warning count.
@@ -40,6 +41,7 @@ type DiagnoseContext struct {
 	FailedUnits          []string  `json:"failedUnits,omitempty"`
 	SnapshotAt           time.Time `json:"snapshotAt,omitempty"`
 	ContainersDiagnosed  []string  `json:"containersDiagnosed,omitempty"`
+	UnitsDiagnosed       []string  `json:"unitsDiagnosed,omitempty"`
 }
 
 // DiagnoseReport is the fleetloom diagnose / diagnose_host payload.
@@ -51,5 +53,6 @@ type DiagnoseReport struct {
 	Findings      []DiagnoseFinding     `json:"findings,omitempty"`
 	OtherWarnings DiagnoseOtherWarnings `json:"otherWarnings"`
 	Issues        []CollectionIssue     `json:"issues,omitempty"`
+	Actions       []MaintenanceAction   `json:"actions,omitempty"` // advisory only; never executed over SSH
 	Context       DiagnoseContext       `json:"context"`
 }

@@ -80,7 +80,8 @@ Declared intent never replaces live facts, and live facts never invent your tags
 
 - **Hosts** — id plus SSH target (`~/.ssh/config` alias works best)
 - **Tags** — `public-apps`, `internal-only`, `storage-heavy`, `memory-heavy`, `cpu-heavy`, `gpu` (soft preferences when placing)
-- **`expectedServices`** — what you expect running (`nextcloud`, `vaultwarden`); powers drift hints
+- **`expectedServices`** — Docker apps you expect (`nextcloud`, `vaultwarden`); powers drift hints
+- **`expectedUnits`** — systemd units for drift/liveness/diagnose (optional `liveness` / `diagnose` blocks)
 - **Constraints** — minimum free RAM/disk, max load per core, max disk used %; fleet-wide in `defaults`, overridable per host
 - **Optional** `deployProfile` (proxy, network, stacks dir) and fleet `policies` (e.g. keep `public-apps` workloads off `internal-only` hosts)
 

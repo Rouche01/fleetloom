@@ -53,6 +53,9 @@ func TestMatchSignaturesTable(t *testing.T) {
 		{"tls-error", diagnose.LogLine{Source: diagnose.SourceJournal, Text: `certificate installed successfully`}, false},
 		{"conn-refused", diagnose.LogLine{Source: diagnose.SourceDocker, Text: `dial tcp 127.0.0.1:5432: connection refused`}, true},
 		{"conn-refused", diagnose.LogLine{Source: diagnose.SourceJournal, Text: `connect: ECONNREFUSED`}, true},
+		{"conn-reset", diagnose.LogLine{Source: diagnose.SourceJournal, Text: `read: connection reset by peer`}, true},
+		{"conn-reset", diagnose.LogLine{Source: diagnose.SourceDocker, Text: `fetch failed: ECONNRESET`}, true},
+		{"conn-reset", diagnose.LogLine{Source: diagnose.SourceJournal, Text: `connection established successfully`}, false},
 		{"permission-denied", diagnose.LogLine{Source: diagnose.SourceJournal, Text: `open /etc/shadow: permission denied`}, true},
 		{"permission-denied", diagnose.LogLine{Source: diagnose.SourceDocker, Text: `write: EACCES`}, true},
 		{"permission-denied", diagnose.LogLine{Source: diagnose.SourceJournal, Text: `user granted permission`}, false},
@@ -275,5 +278,91 @@ func TestMatchTitleHintNeverEmbedRawLine(t *testing.T) {
 	}
 	if strings.Contains(f.Title, "hunter2") || strings.Contains(f.Hint, "hunter2") {
 		t.Fatalf("secret in title/hint: %#v", f)
+	}
+}
+
+func TestMatchInventoryLogMatch(t *testing.T) {
+	t.Parallel()
+
+	res := diagnose.Match(diagnose.MatchInput{
+		Lines: []diagnose.LogLine{{
+			Source: diagnose.SourceJournal,
+			Unit:   "relay-os-scheduler.service",
+			Time:   ts("2026-12-13T10:00:00Z"),
+			Text:   `[telegram-adapter] poll error: ECONNRESET`,
+		}},
+		InventoryRules: []diagnose.InventoryLogRule{{
+			Unit:       "relay-os-scheduler.service",
+			Prefixes:   []string{"[telegram-adapter]"},
+			ErrorHints: []string{"ECONNRESET", "poll error"},
+		}},
+	})
+	f, ok := findingByID(res.Findings, "inventory-log-match")
+	if !ok {
+		t.Fatalf("findings=%v", res.Findings)
+	}
+	if !strings.Contains(f.Title, "[telegram-adapter]") {
+		t.Fatalf("title=%q", f.Title)
+	}
+	if f.ID == "telegram-poll-error" {
+		t.Fatal("must not invent app-specific finding ids")
+	}
+}
+
+func TestMatchInventoryRequiresHintWhenDeclared(t *testing.T) {
+	t.Parallel()
+
+	res := diagnose.Match(diagnose.MatchInput{
+		Lines: []diagnose.LogLine{{
+			Source: diagnose.SourceJournal,
+			Unit:   "app.service",
+			Text:   `[ops] heartbeat ok`,
+		}},
+		InventoryRules: []diagnose.InventoryLogRule{{
+			Unit:       "app.service",
+			Prefixes:   []string{"[ops]"},
+			ErrorHints: []string{"ECONNRESET"},
+		}},
+	})
+	if _, ok := findingByID(res.Findings, "inventory-log-match"); ok {
+		t.Fatal("prefix without errorHint must not elevate")
+	}
+}
+
+func TestMatchUnitActiveSilent(t *testing.T) {
+	t.Parallel()
+
+	res := diagnose.Match(diagnose.MatchInput{
+		Lines: []diagnose.LogLine{{
+			Source: diagnose.SourceJournal,
+			Unit:   "relay-os-scheduler.service",
+			Text:   `Started relay-os-scheduler.service`,
+		}},
+		SilentUnits: []diagnose.SilentUnitProbe{{
+			Unit:     "relay-os-scheduler.service",
+			Prefixes: []string{"[ops]", "[telegram-adapter]"},
+		}},
+	})
+	if _, ok := findingByID(res.Findings, "unit-active-silent"); !ok {
+		t.Fatalf("findings=%v", res.Findings)
+	}
+}
+
+func TestMatchUnitActiveSilentWhenPrefixPresent(t *testing.T) {
+	t.Parallel()
+
+	res := diagnose.Match(diagnose.MatchInput{
+		Lines: []diagnose.LogLine{{
+			Source: diagnose.SourceJournal,
+			Unit:   "relay-os-scheduler.service",
+			Text:   `[ops] tick`,
+		}},
+		SilentUnits: []diagnose.SilentUnitProbe{{
+			Unit:     "relay-os-scheduler.service",
+			Prefixes: []string{"[ops]"},
+		}},
+	})
+	if _, ok := findingByID(res.Findings, "unit-active-silent"); ok {
+		t.Fatal("prefix hit must suppress silent finding")
 	}
 }

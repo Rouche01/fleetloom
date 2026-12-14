@@ -29,6 +29,9 @@ func ResolveServer(server ServerConfig, inv *Inventory) ResolvedServer {
 		if u.Liveness != nil {
 			eu.Liveness = cloneUnitLiveness(u.Liveness)
 		}
+		if u.Diagnose != nil {
+			eu.Diagnose = cloneUnitDiagnose(u.Diagnose)
+		}
 		units = append(units, eu)
 	}
 
@@ -97,6 +100,16 @@ func FindServer(inv *Inventory, id string) (ResolvedServer, bool) {
 		}
 	}
 	return ResolvedServer{}, false
+}
+
+func cloneUnitDiagnose(d *UnitDiagnose) *UnitDiagnose {
+	if d == nil {
+		return nil
+	}
+	return &UnitDiagnose{
+		Prefixes:   append([]string(nil), d.Prefixes...),
+		ErrorHints: append([]string(nil), d.ErrorHints...),
+	}
 }
 
 func cloneUnitLiveness(l *UnitLiveness) *UnitLiveness {

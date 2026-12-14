@@ -390,7 +390,7 @@ async function main() {
     {
       ...toolIconSpread(icons),
       description:
-        "Report pending host maintenance: reboot-required packages, kernel running vs newest installed, failed systemd units, and optional needrestart service hints. Read-only — never reboots or restarts. Use when the user asks what maintenance is pending; do not conflate this with capacity/pressure (use fleet_status / fleet_headroom for that).",
+        "Report pending host maintenance: reboot-required packages, kernel running vs newest installed, failed systemd units, optional needrestart hints, and advisory restart-unit actions (copy-pasteable `systemctl restart …`) when expected-unit drift/liveness fires. Read-only — never reboots or restarts over SSH; propose the exact command for the operator. Use when the user asks what maintenance is pending; do not conflate this with capacity/pressure (use fleet_status / fleet_headroom for that).",
       annotations: readOnlyAnnotations,
       inputSchema: {
         serverId: z
@@ -425,7 +425,7 @@ async function main() {
     {
       ...toolIconSpread(icons),
       description:
-        "On-demand log insights for one inventory host: pulls a capped journal/kernel/docker window over SSH, matches deterministic signatures (OOM, disk-full, restart-loop, TLS, auth failures, …), and returns redacted findings with counts/times/hints — never raw logs. Use when the user asks why a host looks broken. Prefer fleet_status / explain_host for live capacity, fleet_maintenance for reboot/kernel/units, and diagnose_review prompt to narrate findings. Empty findings mean no signature matched (not “healthy”); truncated pulls mark counts as lower bounds. Read-only — does not store logs or change the host. Requires fleetloom CLI ≥ v0.3.0.",
+        "On-demand log insights for one inventory host: pulls a capped journal/kernel/docker/expected-unit window over SSH, matches deterministic signatures (OOM, disk-full, restart-loop, TLS, conn-reset, auth failures, inventory-log-match, unit-active-silent, …), and returns redacted findings plus advisory restart-unit actions (copy-pasteable `systemctl restart …`) — never raw logs and never remote restarts. Use when the user asks why a host looks broken. Prefer fleet_status / explain_host for live capacity, fleet_maintenance for reboot/kernel/units, and diagnose_review prompt to narrate findings. Empty findings mean no signature matched (not “healthy”); truncated pulls mark counts as lower bounds. Read-only — does not store logs or change the host. Requires fleetloom CLI ≥ v0.3.0.",
       annotations: readOnlyAnnotations,
       inputSchema: {
         serverId: z
@@ -952,7 +952,8 @@ Summarize:
 1) which hosts need reboot / have kernel update pending
 2) failed systemd units
 3) optional needrestart service restarts
-Do not reboot or restart anything. Do not treat swap occupancy or capacity pressure as maintenance.`,
+4) advisory restart-unit actions (show the exact \`systemctl restart …\` command from actions[].command for the operator)
+Do not reboot or restart anything over SSH. Do not treat swap occupancy or capacity pressure as maintenance.`,
           },
         },
       ],
@@ -982,8 +983,8 @@ Do not reboot or restart anything. Do not treat swap occupancy or capacity press
           content: {
             type: "text",
             text: `Call diagnose_host with serverId=${serverId.trim()}${since?.trim() ? ` and since=${since.trim()}` : ""}.
-Treat the returned findings (id, severity, title, count, first/last seen, hint, redacted samples) as the only log evidence.
-Explain in plain language: timeline, likely cause, and concrete next checks (advisory only — no restarts, no invented SSH/journalctl/docker logs commands).
+Treat the returned findings (id, severity, title, count, first/last seen, hint, redacted samples) and actions (restart-unit with command) as the only log evidence.
+Explain in plain language: timeline, likely cause, and concrete next checks. When actions include restart-unit, propose the exact \`systemctl restart …\` command for the operator — do not run it over SSH and do not invent other remote commands.
 Never invent log lines, ask for raw logs, or disable redaction.
 If findings are empty or thin: say the signature catalog may not have matched; fall back to explain_host, fleet_status, and/or fleet_maintenance for capacity/maintenance context — do not invent a diagnosis.
 If the tool errors because the CLI is too old, surface the minimum-version message and stop.`,

@@ -205,6 +205,25 @@
         }
       }
     },
+    "unitDiagnose": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "App-shaped diagnose matches via log prefixes/hints (generic finding ids only; not per-app Go catalog entries).",
+      "properties": {
+        "prefixes": {
+          "type": "array",
+          "maxItems": 16,
+          "items": { "type": "string", "minLength": 1, "maxLength": 64 },
+          "description": "Stable log prefixes (e.g. [telegram-adapter])."
+        },
+        "errorHints": {
+          "type": "array",
+          "maxItems": 16,
+          "items": { "type": "string", "minLength": 1, "maxLength": 64 },
+          "description": "Error tokens that elevate a finding with a prefix (or alone if prefixes empty)."
+        }
+      }
+    },
     "expectedUnit": {
       "type": "object",
       "additionalProperties": false,
@@ -218,6 +237,9 @@
         },
         "liveness": {
           "$ref": "#/$defs/unitLiveness"
+        },
+        "diagnose": {
+          "$ref": "#/$defs/unitDiagnose"
         }
       }
     },

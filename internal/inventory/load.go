@@ -86,6 +86,9 @@ func Parse(raw []byte) (*Inventory, error) {
 			if u.Liveness != nil {
 				eu.Liveness = cloneUnitLiveness(u.Liveness)
 			}
+			if u.Diagnose != nil {
+				eu.Diagnose = cloneUnitDiagnose(u.Diagnose)
+			}
 			units = append(units, eu)
 		}
 		inv.Servers = append(inv.Servers, ServerConfig{

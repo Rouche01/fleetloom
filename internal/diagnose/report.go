@@ -8,13 +8,14 @@ import (
 
 // ReportInput is everything needed to assemble a DiagnoseReport.
 type ReportInput struct {
-	ServerID string
-	HostName string
-	Since    time.Duration
-	Facts    model.HostFacts
-	Parse    ParseResult
-	Match    MatchResult
-	Selected []string // containers included in the pull
+	ServerID      string
+	HostName      string
+	Since         time.Duration
+	Facts         model.HostFacts
+	Parse         ParseResult
+	Match         MatchResult
+	Selected      []string // containers included in the pull
+	SelectedUnits []string // expected units included in the pull
 }
 
 // BuildReport assembles the JSON-facing diagnose report from parse/match + snapshot facts.
@@ -35,6 +36,7 @@ func BuildReport(in ReportInput) model.DiagnoseReport {
 			Sources:    append([]string(nil), f.Sources...),
 			Samples:    append([]string(nil), f.Samples...),
 			Hint:       f.Hint,
+			Unit:       f.Unit,
 		})
 	}
 
@@ -52,6 +54,7 @@ func BuildReport(in ReportInput) model.DiagnoseReport {
 		FailedUnits:         append([]string(nil), in.Facts.FailedUnits...),
 		SnapshotAt:          in.Facts.CollectedAt,
 		ContainersDiagnosed: append([]string(nil), in.Selected...),
+		UnitsDiagnosed:      append([]string(nil), in.SelectedUnits...),
 	}
 	if in.Facts.CPUCores > 0 || in.Facts.Load1 > 0 || in.Facts.Load5 > 0 {
 		ctx.Load1PerCore = in.Facts.LoadPerCore()
@@ -78,6 +81,7 @@ func BuildReport(in ReportInput) model.DiagnoseReport {
 			Top:   top,
 		},
 		Issues:  issues,
+		Actions: RemediationActions(in.Match.Findings, in.Facts),
 		Context: ctx,
 	}
 }
@@ -86,7 +90,7 @@ func BuildReport(in ReportInput) model.DiagnoseReport {
 func HasTruncation(issues []model.CollectionIssue) bool {
 	for _, iss := range issues {
 		switch iss.Code {
-		case codeTruncatedEnd, codeTruncatedJournal, codeTruncatedKernel, codeTruncatedDocker, codeTruncatedOutput:
+		case codeTruncatedEnd, codeTruncatedJournal, codeTruncatedKernel, codeTruncatedDocker, codeTruncatedUnit, codeTruncatedOutput:
 			return true
 		}
 	}

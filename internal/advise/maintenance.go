@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Rouche01/fleetloom/internal/analyze"
 	"github.com/Rouche01/fleetloom/internal/inventory"
 	"github.com/Rouche01/fleetloom/internal/model"
 )
@@ -63,11 +64,11 @@ func hostMaintenanceRow(server inventory.ResolvedServer, facts model.HostFacts) 
 	if !facts.Reachable {
 		return row
 	}
-	row.Actions = maintenanceActions(row)
+	row.Actions = maintenanceActions(row, facts)
 	return row
 }
 
-func maintenanceActions(row model.HostMaintenanceRow) []model.MaintenanceAction {
+func maintenanceActions(row model.HostMaintenanceRow, facts model.HostFacts) []model.MaintenanceAction {
 	var actions []model.MaintenanceAction
 	if row.RebootRequired || row.KernelUpdatePending {
 		reason := rebootReason(row)
@@ -92,7 +93,40 @@ func maintenanceActions(row model.HostMaintenanceRow) []model.MaintenanceAction 
 				strings.Join(row.ServiceRestartsSuggested, ", ")),
 		})
 	}
+	actions = append(actions, restartUnitActionsFromFacts(facts)...)
 	return actions
+}
+
+func restartUnitActionsFromFacts(facts model.HostFacts) []model.MaintenanceAction {
+	seen := map[string]struct{}{}
+	var out []model.MaintenanceAction
+	host := facts
+	host.Reachable = true
+	for _, d := range analyze.DetectDrift(model.FleetSnapshot{Hosts: []model.HostFacts{host}}) {
+		switch d.Kind {
+		case model.DriftUnitNotActive, model.DriftUnitLivenessStale, model.DriftUnitLivenessListen:
+			unit := strings.TrimSpace(d.Target)
+			if unit == "" {
+				continue
+			}
+			if _, ok := seen[unit]; ok {
+				continue
+			}
+			seen[unit] = struct{}{}
+			out = append(out, model.MaintenanceAction{
+				Kind:     model.MaintenanceActionRestartUnit,
+				Priority: model.MaintenancePriorityRecommended,
+				Unit:     unit,
+				Command:  fmt.Sprintf("systemctl restart %s", unit),
+				Reason: fmt.Sprintf("%s: %s (advisory; Fleetloom will not restart over SSH)",
+					d.Kind, d.Detail),
+			})
+		}
+	}
+	sort.SliceStable(out, func(i, j int) bool {
+		return out[i].Unit < out[j].Unit
+	})
+	return out
 }
 
 func rebootReason(row model.HostMaintenanceRow) string {

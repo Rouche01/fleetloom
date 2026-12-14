@@ -140,6 +140,9 @@ func validateServer(server ServerConfig, index int, allowed map[string]struct{})
 		if err := validateUnitLiveness(eu.Liveness, fmt.Sprintf("%s.expectedUnits.%d.liveness", prefix, ui)); err != nil {
 			return err
 		}
+		if err := validateUnitDiagnose(eu.Diagnose, fmt.Sprintf("%s.expectedUnits.%d.diagnose", prefix, ui)); err != nil {
+			return err
+		}
 	}
 	if mount := strings.TrimSpace(server.StorageMount); mount != "" {
 		if !strings.HasPrefix(mount, "/") {
@@ -237,6 +240,22 @@ func parseLivenessDuration(raw string) (time.Duration, error) {
 // ParseLivenessDuration is the exported helper for collect/analyze.
 func ParseLivenessDuration(raw string) (time.Duration, error) {
 	return parseLivenessDuration(raw)
+}
+
+func validateUnitDiagnose(d *UnitDiagnose, prefix string) error {
+	if d == nil {
+		return nil
+	}
+	if err := validateLivenessTokens(d.Prefixes, prefix+".prefixes", maxLivenessPrefixes); err != nil {
+		return err
+	}
+	if err := validateLivenessTokens(d.ErrorHints, prefix+".errorHints", maxLivenessPatterns); err != nil {
+		return err
+	}
+	if len(d.Prefixes) == 0 && len(d.ErrorHints) == 0 {
+		return inventoryErrorf("invalid inventory: %s: set prefixes and/or errorHints", prefix)
+	}
+	return nil
 }
 
 func validateDeployProfile(p *DeployProfile, prefix string) error {

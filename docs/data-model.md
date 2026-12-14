@@ -14,7 +14,7 @@ The canonical runtime definition lives in Go (`internal/model`, `internal/invent
 
 | Layer | What it is | Where |
 | --- | --- | --- |
-| **Declared** | Operator intent you write ahead of time | Inventory `servers.json` (`ServerConfig`, policies, constraints, tags, `expectedServices`, `deployProfile`, optional `telemetry`) |
+| **Declared** | Operator intent you write ahead of time | Inventory `servers.json` (`ServerConfig`, policies, constraints, tags, `expectedServices`, `expectedUnits` + optional liveness/diagnose, `deployProfile`, optional `telemetry`) |
 | **Observed** | Facts from one live SSH poll (optionally enriched) | `HostFacts` inside a `FleetSnapshot` |
 | **Derived** | Deterministic analysis over declared + observed | Drift, policy findings, placement scores, headroom, maintenance, deploy briefs |
 

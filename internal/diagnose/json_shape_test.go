@@ -47,7 +47,8 @@ func TestDiagnoseReportJSONShape(t *testing.T) {
 			}},
 			OtherWarnings: diagnose.OtherWarnings{Count: 1, Top: []diagnose.NameCount{{Name: "cron.service", Count: 1}}},
 		},
-		Selected: []string{"postgres"},
+		Selected:      []string{"postgres"},
+		SelectedUnits: []string{"caddy.service"},
 	})
 	report.Summary = "test summary."
 
@@ -83,7 +84,7 @@ func TestDiagnoseReportJSONShape(t *testing.T) {
 	}
 	for _, key := range []string{
 		"reachable", "memoryAvailMb", "diskFreeGb", "load1PerCore", "load5PerCore",
-		"sustainedLoadPerCore", "sustainedLoadWindow", "snapshotAt", "containersDiagnosed",
+		"sustainedLoadPerCore", "sustainedLoadWindow", "snapshotAt", "containersDiagnosed", "unitsDiagnosed",
 	} {
 		if _, ok := ctx[key]; !ok {
 			t.Fatalf("context missing %q in %s", key, top["context"])

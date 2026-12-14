@@ -134,6 +134,16 @@ var catalog = []signature{
 		},
 	},
 	{
+		id:        "conn-reset",
+		severity:  SeverityInfo,
+		sourceSet: sources(SourceJournal, SourceDocker),
+		pattern:   regexp.MustCompile(`(?i)connection reset by peer|ECONNRESET|fetch failed.*network|network\s*(?:error|reset)|socket hang up`),
+		hint:      "Outbound connectivity may be flaky or a peer closed the socket; restart if the process looks wedged.",
+		title: func(_ string, count int) string {
+			return fmt.Sprintf("Connection reset / network fetch errors (%d×)", count)
+		},
+	},
+	{
 		id:        "permission-denied",
 		severity:  SeverityInfo,
 		sourceSet: sources(SourceJournal, SourceDocker, SourceKernel),
@@ -330,6 +340,9 @@ func Match(in MatchInput) MatchResult {
 			Hint:       a.sig.hint,
 			Samples:    a.samples,
 		}
+		if a.sig.id == "unit-failed" && name != "" {
+			f.Unit = name
+		}
 		if !a.first.IsZero() {
 			t := a.first
 			f.FirstSeen = &t
@@ -344,6 +357,8 @@ func Match(in MatchInput) MatchResult {
 	if f := authFailureFinding(in.AuthBuckets); f != nil {
 		findings = append(findings, *f)
 	}
+	findings = append(findings, inventoryLogFindings(in, matched)...)
+	findings = append(findings, silentUnitFindings(in)...)
 
 	sort.SliceStable(findings, func(i, j int) bool {
 		fi, fj := findings[i].FirstSeen, findings[j].FirstSeen
@@ -365,6 +380,205 @@ func Match(in MatchInput) MatchResult {
 		Findings:      findings,
 		OtherWarnings: otherWarnings(in.Lines, matched),
 	}
+}
+
+func inventoryLogFindings(in MatchInput, matched []bool) []Finding {
+	if len(in.InventoryRules) == 0 {
+		return nil
+	}
+	type invAgg struct {
+		unit       string
+		prefix     string
+		count      int
+		first, last time.Time
+		approx     bool
+		sources    map[string]struct{}
+		samples    []string
+	}
+	// Aggregate per unit+prefix so titles stay readable.
+	byKey := map[string]*invAgg{}
+
+	for i, line := range in.Lines {
+		if line.Source == SourceSSHD {
+			continue
+		}
+		for _, rule := range in.InventoryRules {
+			prefix, ok := matchInventoryRule(line, rule)
+			if !ok {
+				continue
+			}
+			if i < len(matched) {
+				matched[i] = true
+			}
+			key := rule.Unit + "\x00" + prefix
+			a := byKey[key]
+			if a == nil {
+				a = &invAgg{
+					unit:    rule.Unit,
+					prefix:  prefix,
+					sources: map[string]struct{}{},
+				}
+				byKey[key] = a
+			}
+			a.count++
+			if line.Source != "" {
+				a.sources[line.Source] = struct{}{}
+			}
+			if !line.Time.IsZero() {
+				if a.first.IsZero() || line.Time.Before(a.first) {
+					a.first = line.Time
+				}
+				if a.last.IsZero() || line.Time.After(a.last) {
+					a.last = line.Time
+				}
+				if line.TimeApprox {
+					a.approx = true
+				}
+			}
+			if len(a.samples) < MaxSamplesPerFinding {
+				a.samples = append(a.samples, Redact(line.Text))
+			}
+			break // one inventory rule hit per line
+		}
+	}
+
+	out := make([]Finding, 0, len(byKey))
+	for _, a := range byKey {
+		titlePrefix := a.prefix
+		if titlePrefix == "" {
+			titlePrefix = "inventory pattern"
+		}
+		unitLabel := a.unit
+		if unitLabel == "" {
+			unitLabel = "declared unit"
+		}
+		f := Finding{
+			ID:         "inventory-log-match",
+			Severity:   SeverityWarn,
+			Title:      fmt.Sprintf("%s matched %s (%d×)", unitLabel, titlePrefix, a.count),
+			Count:      a.count,
+			TimeApprox: a.approx,
+			Sources:    sortedKeys(a.sources),
+			Samples:    a.samples,
+			Hint:       "Inventory-declared log prefix/hint hit; inspect the unit journal and consider a restart if the process looks wedged.",
+			Unit:       a.unit,
+		}
+		if !a.first.IsZero() {
+			t := a.first
+			f.FirstSeen = &t
+		}
+		if !a.last.IsZero() {
+			t := a.last
+			f.LastSeen = &t
+		}
+		out = append(out, f)
+	}
+	sort.SliceStable(out, func(i, j int) bool {
+		return out[i].Title < out[j].Title
+	})
+	return out
+}
+
+func matchInventoryRule(line LogLine, rule InventoryLogRule) (matchedPrefix string, ok bool) {
+	if rule.Unit != "" {
+		switch {
+		case line.Unit != "":
+			if !strings.EqualFold(line.Unit, rule.Unit) {
+				return "", false
+			}
+		case !strings.Contains(line.Text, rule.Unit):
+			return "", false
+		}
+	}
+	text := line.Text
+	prefixHit := ""
+	if len(rule.Prefixes) == 0 {
+		prefixHit = ""
+	} else {
+		for _, p := range rule.Prefixes {
+			if p != "" && strings.Contains(text, p) {
+				prefixHit = p
+				break
+			}
+		}
+		if prefixHit == "" {
+			return "", false
+		}
+	}
+
+	if len(rule.ErrorHints) == 0 {
+		// Prefix-only rules still elevate (operator declared them for diagnose).
+		if len(rule.Prefixes) == 0 {
+			return "", false
+		}
+		return prefixHit, true
+	}
+
+	hintHit := false
+	for _, h := range rule.ErrorHints {
+		if h != "" && strings.Contains(strings.ToLower(text), strings.ToLower(h)) {
+			hintHit = true
+			break
+		}
+	}
+	if !hintHit {
+		return "", false
+	}
+	if prefixHit == "" && len(rule.Prefixes) == 0 {
+		return rule.ErrorHints[0], true
+	}
+	return prefixHit, true
+}
+
+func silentUnitFindings(in MatchInput) []Finding {
+	if len(in.SilentUnits) == 0 {
+		return nil
+	}
+	out := make([]Finding, 0)
+	for _, probe := range in.SilentUnits {
+		unit := strings.TrimSpace(probe.Unit)
+		if unit == "" || len(probe.Prefixes) == 0 {
+			continue
+		}
+		hit := false
+		for _, line := range in.Lines {
+			if line.Source == SourceSSHD {
+				continue
+			}
+			if line.Unit != "" && !strings.EqualFold(line.Unit, unit) {
+				continue
+			}
+			// Prefer unit-scoped lines; also accept global journal lines that name the unit.
+			if line.Unit == "" && !strings.Contains(line.Text, unit) {
+				continue
+			}
+			for _, p := range probe.Prefixes {
+				if p != "" && strings.Contains(line.Text, p) {
+					hit = true
+					break
+				}
+			}
+			if hit {
+				break
+			}
+		}
+		if hit {
+			continue
+		}
+		out = append(out, Finding{
+			ID:       "unit-active-silent",
+			Severity: SeverityWarn,
+			Title:    fmt.Sprintf("Unit %s is active but silent in the diagnose window", unit),
+			Count:    1,
+			Sources:  []string{SourceJournal},
+			Hint:     "Treat as a possibly wedged process; prefer systemctl restart after checking journalctl -u.",
+			Unit:     unit,
+		})
+	}
+	sort.SliceStable(out, func(i, j int) bool {
+		return out[i].Title < out[j].Title
+	})
+	return out
 }
 
 func authFailureFinding(buckets []AuthBucket) *Finding {

@@ -51,4 +51,18 @@ __FLEETLOOM_CONTAINER_NETWORKS__
 /directus	bridge
 __FLEETLOOM_TAILSCALE_SERVE__
 no
+__FLEETLOOM_UNIT_STATUSES__
+UNIT jobsync.service
+Id=jobsync.service
+LoadState=loaded
+ActiveState=active
+SubState=running
+MainPID=2201
+NRestarts=0
+ActiveEnterTimestamp=Wed 2026-12-03 08:00:00 UTC
+
+__FLEETLOOM_UNIT_JOURNALS__
+UNIT jobsync.service
+2026-12-03T11:55:00+0000 home-box [jobsync] heartbeat ok
+
 __FLEETLOOM_END__
