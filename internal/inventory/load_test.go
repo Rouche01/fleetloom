@@ -223,6 +223,97 @@ func TestParseRejectsTelemetryWithoutProvider(t *testing.T) {
 	}
 }
 
+func TestParseAcceptsExpectedUnits(t *testing.T) {
+	t.Parallel()
+
+	inv, err := inventory.Parse([]byte(`{
+		"version": 1,
+		"servers": [{
+			"id": "home",
+			"ssh": {"host": "home"},
+			"expectedServices": ["caddy"],
+			"expectedUnits": [
+				{"unit": "relay-os-scheduler.service"},
+				{"unit": "backup.timer"},
+				{"unit": "app@instance.socket"}
+			]
+		}]
+	}`))
+	if err != nil {
+		t.Fatalf("Parse: %v", err)
+	}
+	units := inv.Servers[0].ExpectedUnits
+	if len(units) != 3 {
+		t.Fatalf("expectedUnits len = %d, want 3", len(units))
+	}
+	if units[0].Unit != "relay-os-scheduler.service" {
+		t.Fatalf("unit[0] = %q", units[0].Unit)
+	}
+	resolved := inventory.ResolveServer(inv.Servers[0], inv)
+	if len(resolved.ExpectedUnits) != 3 || resolved.ExpectedUnits[1].Unit != "backup.timer" {
+		t.Fatalf("resolved expectedUnits = %#v", resolved.ExpectedUnits)
+	}
+	if len(resolved.ExpectedServices) != 1 || resolved.ExpectedServices[0] != "caddy" {
+		t.Fatalf("expectedServices should remain Docker-only: %#v", resolved.ExpectedServices)
+	}
+}
+
+func TestParseRejectsInvalidExpectedUnit(t *testing.T) {
+	t.Parallel()
+
+	cases := []struct {
+		name string
+		unit string
+		want string
+	}{
+		{name: "empty", unit: "", want: "must not be empty"},
+		{name: "docker-style", unit: "caddy", want: ".service, .timer, or .socket"},
+		{name: "wrong-suffix", unit: "foo.mount", want: ".service, .timer, or .socket"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			raw := `{
+				"version": 1,
+				"servers": [{
+					"id": "home",
+					"ssh": {"host": "home"},
+					"expectedUnits": [{"unit": "` + tc.unit + `"}]
+				}]
+			}`
+			_, err := inventory.Parse([]byte(raw))
+			if err == nil {
+				t.Fatal("expected error")
+			}
+			if !strings.Contains(err.Error(), tc.want) {
+				t.Fatalf("error = %q, want substring %q", err.Error(), tc.want)
+			}
+		})
+	}
+}
+
+func TestParseRejectsDuplicateExpectedUnit(t *testing.T) {
+	t.Parallel()
+
+	_, err := inventory.Parse([]byte(`{
+		"version": 1,
+		"servers": [{
+			"id": "home",
+			"ssh": {"host": "home"},
+			"expectedUnits": [
+				{"unit": "app.service"},
+				{"unit": "app.service"}
+			]
+		}]
+	}`))
+	if err == nil {
+		t.Fatal("expected error")
+	}
+	if !strings.Contains(err.Error(), "duplicate unit") {
+		t.Fatalf("error = %q, want duplicate unit", err.Error())
+	}
+}
+
 func containsString(items []string, want string) bool {
 	for _, item := range items {
 		if item == want {

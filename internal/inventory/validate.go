@@ -6,7 +6,10 @@ import (
 	"strings"
 )
 
-var serverIDPattern = regexp.MustCompile(`(?i)^[a-z0-9][a-z0-9._-]*$`)
+var (
+	serverIDPattern     = regexp.MustCompile(`(?i)^[a-z0-9][a-z0-9._-]*$`)
+	expectedUnitPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9:_.@\\-]*\.(service|timer|socket)$`)
+)
 
 func validate(inv *Inventory) error {
 	if inv.Version != 1 {
@@ -113,6 +116,20 @@ func validateServer(server ServerConfig, index int, allowed map[string]struct{})
 		if strings.TrimSpace(svc) == "" {
 			return inventoryErrorf("invalid inventory: %s.expectedServices.%d: must not be empty", prefix, si)
 		}
+	}
+	seenUnits := make(map[string]struct{}, len(server.ExpectedUnits))
+	for ui, eu := range server.ExpectedUnits {
+		unit := strings.TrimSpace(eu.Unit)
+		if unit == "" {
+			return inventoryErrorf("invalid inventory: %s.expectedUnits.%d.unit: must not be empty", prefix, ui)
+		}
+		if !expectedUnitPattern.MatchString(unit) {
+			return inventoryErrorf("invalid inventory: %s.expectedUnits.%d.unit: must be a .service, .timer, or .socket unit name", prefix, ui)
+		}
+		if _, ok := seenUnits[unit]; ok {
+			return inventoryErrorf("invalid inventory: %s.expectedUnits.%d.unit: duplicate unit %q", prefix, ui, unit)
+		}
+		seenUnits[unit] = struct{}{}
 	}
 	if mount := strings.TrimSpace(server.StorageMount); mount != "" {
 		if !strings.HasPrefix(mount, "/") {

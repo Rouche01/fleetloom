@@ -60,6 +60,12 @@ type TelemetryConfig struct {
 	System   string `json:"system,omitempty"`
 }
 
+// ExpectedUnit is a declared systemd unit for drift / liveness intent.
+// Kept separate from ExpectedServices (Docker) so names like "caddy" stay unambiguous.
+type ExpectedUnit struct {
+	Unit string `json:"unit"`
+}
+
 // ServerConfig is one inventory entry before defaults are applied.
 type ServerConfig struct {
 	ID               string              `json:"id"`
@@ -67,6 +73,7 @@ type ServerConfig struct {
 	SSH              SSHTarget           `json:"ssh"`
 	Tags             []string            `json:"tags,omitempty"`
 	ExpectedServices []string            `json:"expectedServices,omitempty"`
+	ExpectedUnits    []ExpectedUnit      `json:"expectedUnits,omitempty"`
 	StorageMount     string              `json:"storageMount,omitempty"`
 	DeployProfile    *DeployProfile      `json:"deployProfile,omitempty"`
 	Telemetry        *TelemetryConfig    `json:"telemetry,omitempty"`
@@ -114,6 +121,7 @@ type ResolvedServer struct {
 	SSH              SSHTarget
 	Tags             []string
 	ExpectedServices []string
+	ExpectedUnits    []ExpectedUnit
 	StorageMount     string
 	DeployProfile    *DeployProfile
 	Telemetry        *TelemetryConfig

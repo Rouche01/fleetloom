@@ -23,6 +23,10 @@ func ResolveServer(server ServerConfig, inv *Inventory) ResolvedServer {
 
 	tags := append([]string(nil), server.Tags...)
 	services := append([]string(nil), server.ExpectedServices...)
+	units := make([]ExpectedUnit, 0, len(server.ExpectedUnits))
+	for _, u := range server.ExpectedUnits {
+		units = append(units, ExpectedUnit{Unit: strings.TrimSpace(u.Unit)})
+	}
 
 	var profile *DeployProfile
 	if server.DeployProfile != nil {
@@ -49,6 +53,7 @@ func ResolveServer(server ServerConfig, inv *Inventory) ResolvedServer {
 		SSH:              ssh,
 		Tags:             tags,
 		ExpectedServices: services,
+		ExpectedUnits:    units,
 		StorageMount:     strings.TrimSpace(server.StorageMount),
 		DeployProfile:    profile,
 		Telemetry:        telemetry,

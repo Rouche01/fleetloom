@@ -151,6 +151,19 @@
         }
       }
     },
+    "expectedUnit": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["unit"],
+      "description": "Declared systemd unit intent. Liveness / diagnose fields may be added later; unit alone is enough for presence drift.",
+      "properties": {
+        "unit": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9:_.@\\\\-]*\\.(service|timer|socket)$",
+          "description": "Systemd unit name ending in .service, .timer, or .socket (e.g. caddy.service, backup.timer)."
+        }
+      }
+    },
     "defaults": {
       "type": "object",
       "additionalProperties": false,
@@ -290,7 +303,14 @@
             "type": "string",
             "minLength": 1
           },
-          "description": "Declared apps expected on the host (drift + scoring)."
+          "description": "Declared Docker/apps expected on the host (container drift + scoring). Not systemd units."
+        },
+        "expectedUnits": {
+          "type": "array",
+          "description": "Declared systemd units expected on the host (unit drift / liveness). Separate from expectedServices.",
+          "items": {
+            "$ref": "#/$defs/expectedUnit"
+          }
         },
         "storageMount": {
           "type": "string",

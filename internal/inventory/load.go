@@ -36,6 +36,7 @@ type serverWire struct {
 	SSH              SSHTarget           `json:"ssh"`
 	Tags             []string            `json:"tags,omitempty"`
 	ExpectedServices []string            `json:"expectedServices,omitempty"`
+	ExpectedUnits    []ExpectedUnit      `json:"expectedUnits,omitempty"`
 	StorageMount     string              `json:"storageMount,omitempty"`
 	DeployProfile    *DeployProfile      `json:"deployProfile,omitempty"`
 	Telemetry        *TelemetryConfig    `json:"telemetry,omitempty"`
@@ -79,12 +80,17 @@ func Parse(raw []byte) (*Inventory, error) {
 		if services == nil {
 			services = []string{}
 		}
+		units := make([]ExpectedUnit, 0, len(w.ExpectedUnits))
+		for _, u := range w.ExpectedUnits {
+			units = append(units, ExpectedUnit{Unit: strings.TrimSpace(u.Unit)})
+		}
 		inv.Servers = append(inv.Servers, ServerConfig{
 			ID:               w.ID,
 			Name:             w.Name,
 			SSH:              w.SSH,
 			Tags:             tags,
 			ExpectedServices: services,
+			ExpectedUnits:    units,
 			StorageMount:     w.StorageMount,
 			DeployProfile:    w.DeployProfile,
 			Telemetry:        w.Telemetry,
