@@ -97,6 +97,7 @@ Never silently overwrites servers.json — writing that path requires --force.`,
 	cmd.Flags().BoolVar(&includeSelf, "include-self", false, "include this device")
 	cmd.Flags().BoolVar(&requireSSHKeys, "require-ssh-keys", false, "only include peers advertising Tailscale SSH host keys")
 
+	cmd.AddCommand(newDiscoverUnitsCmd())
 	return cmd
 }
 

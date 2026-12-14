@@ -45,8 +45,8 @@ type PullResult struct {
 // Pull builds the script, runs it, and parses stdout.
 // SSH hard failures return an error. Output truncation still returns a ParseResult
 // with a truncation issue so callers can use partial findings.
-func (p *Puller) Pull(ctx context.Context, target inventory.SSHTarget, since time.Duration, containers []string) (PullResult, error) {
-	script := BuildScript(since, containers)
+func (p *Puller) Pull(ctx context.Context, target inventory.SSHTarget, since time.Duration, containers []string, units []string) (PullResult, error) {
+	script := BuildScript(since, containers, units)
 	runner := p.Runner
 	if runner == nil {
 		runner = &CappedSSH{
@@ -80,6 +80,15 @@ func (p *Puller) Pull(ctx context.Context, target inventory.SSHTarget, since tim
 			fmt.Sprintf("skipped container %q", name),
 			"no docker logs were pulled for this container",
 			"Use a valid Docker name ([A-Za-z0-9][A-Za-z0-9_.-]*) or free a slot under the 10-container cap",
+			"",
+		))
+	}
+	for _, name := range script.SkippedUnits {
+		res.Parse.Issues = append(res.Parse.Issues, model.NewCollectionIssue(
+			"diagnose.unit.skipped", model.CollectionSeverityInfo,
+			fmt.Sprintf("skipped unit %q", name),
+			"no unit-scoped journal was pulled for this unit",
+			"Use a valid systemd unit name (*.service|*.timer|*.socket) or free a slot under the 10-unit cap",
 			"",
 		))
 	}

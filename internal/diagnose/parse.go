@@ -18,10 +18,12 @@ const (
 	codeTruncatedJournal  = "diagnose.truncated.journal"
 	codeTruncatedKernel   = "diagnose.truncated.kernel"
 	codeTruncatedDocker   = "diagnose.truncated.docker"
+	codeTruncatedUnit     = "diagnose.truncated.unit"
 	codeJournalMissing    = "diagnose.journal.missing"
 	codeJournalPermission = "diagnose.journal.permission"
 	codeKernelPermission  = "diagnose.kernel.permission"
 	codeDockerUnavailable = "diagnose.docker.unavailable"
+	codeUnitJournalFailed = "diagnose.unit.journal_failed"
 )
 
 // ParseResult is the structured output of one diagnose pull.
@@ -81,6 +83,9 @@ func Parse(raw string) ParseResult {
 		case strings.HasPrefix(key, MarkerDocker+" "):
 			name := strings.TrimSpace(strings.TrimPrefix(key, MarkerDocker+" "))
 			parseDockerSection(&out, name, body)
+		case strings.HasPrefix(key, MarkerUnit+" "):
+			name := strings.TrimSpace(strings.TrimPrefix(key, MarkerUnit+" "))
+			parseUnitSection(&out, name, body)
 		}
 	}
 
@@ -128,6 +133,17 @@ func splitDiagnoseSections(raw string) (map[string]string, bool, []string) {
 				continue
 			}
 			current = MarkerDocker + " " + name
+			order = append(order, current)
+			continue
+		}
+		if strings.HasPrefix(line, MarkerUnit+" ") {
+			flush()
+			name := strings.TrimSpace(strings.TrimPrefix(line, MarkerUnit+" "))
+			if !ValidUnitName(name) {
+				current = ""
+				continue
+			}
+			current = MarkerUnit + " " + name
 			order = append(order, current)
 			continue
 		}
@@ -235,6 +251,54 @@ func parseKernelSection(out *ParseResult, body string) {
 			out.Lines = append(out.Lines, ll)
 		}
 	}
+}
+
+func parseUnitSection(out *ParseResult, unit, body string) {
+	trim := strings.TrimSpace(body)
+	if trim == "" {
+		return
+	}
+	if looksLikeJournalMissing(trim) || looksLikeUnitJournalFailed(trim) {
+		out.Issues = append(out.Issues, model.NewCollectionIssue(
+			codeUnitJournalFailed, model.CollectionSeverityInfo,
+			fmt.Sprintf("unit journal unavailable for %s", unit),
+			"unit-scoped log lines were not collected",
+			"Ensure journalctl -u works for the SSH user and the unit exists",
+			firstLine(trim),
+		))
+		return
+	}
+	if looksLikeJournalPermission(trim) {
+		out.Issues = append(out.Issues, model.NewCollectionIssue(
+			codeJournalPermission, model.CollectionSeverityWarn,
+			fmt.Sprintf("insufficient journal permissions for %s", unit),
+			"only a partial unit journal may be visible",
+			"Add the SSH user to the systemd-journal or adm group, or run probes as root",
+			firstLine(trim),
+		))
+	}
+	if len(body) >= CapUnitBytes {
+		out.Issues = append(out.Issues, truncatedIssue(codeTruncatedUnit, "unit:"+unit))
+	}
+	for _, line := range strings.Split(body, "\n") {
+		line = strings.TrimRight(line, "\r")
+		if strings.TrimSpace(line) == "" {
+			continue
+		}
+		if isJournalNoise(line) {
+			continue
+		}
+		if ll, ok := parseShortISOLine(line, SourceJournal); ok {
+			ll.Unit = unit
+			out.Lines = append(out.Lines, ll)
+		}
+	}
+}
+
+func looksLikeUnitJournalFailed(s string) bool {
+	l := strings.ToLower(s)
+	return (strings.Contains(l, "unit ") && strings.Contains(l, "could not be found")) ||
+		strings.Contains(l, "failed to get data:")
 }
 
 func parseDockerSection(out *ParseResult, name, body string) {

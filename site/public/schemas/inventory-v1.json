@@ -151,6 +151,76 @@
         }
       }
     },
+    "unitListenProbe": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["port"],
+      "description": "Require a TCP listen on port (optional host bind hint).",
+      "properties": {
+        "host": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Preferred bind address (e.g. 127.0.0.1). Status poll checks port via ss; host is a hint."
+        },
+        "port": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 65535
+        }
+      }
+    },
+    "unitLiveness": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "App responsiveness beyond ActiveState. Journal freshness and/or listen probe.",
+      "properties": {
+        "journalUnit": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9:_.@\\\\-]*\\.(service|timer|socket)$",
+          "description": "Unit whose journal to read; defaults to the expected unit name."
+        },
+        "mustMatchWithin": {
+          "type": "string",
+          "description": "Go duration (e.g. 15m). Required when prefixes/patterns/profile are set. Max 24h."
+        },
+        "prefixes": {
+          "type": "array",
+          "maxItems": 16,
+          "items": { "type": "string", "minLength": 1, "maxLength": 64 },
+          "description": "Stable log prefixes the app emits (e.g. [ops])."
+        },
+        "patterns": {
+          "type": "array",
+          "maxItems": 16,
+          "items": { "type": "string", "minLength": 1, "maxLength": 64 },
+          "description": "Additional substrings for journal freshness."
+        },
+        "profile": {
+          "type": "string",
+          "enum": ["generic-heartbeat"],
+          "description": "Built-in prefix pack."
+        },
+        "listen": {
+          "$ref": "#/$defs/unitListenProbe"
+        }
+      }
+    },
+    "expectedUnit": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["unit"],
+      "description": "Declared systemd unit intent. Optional liveness catches zombie-active failures.",
+      "properties": {
+        "unit": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9:_.@\\\\-]*\\.(service|timer|socket)$",
+          "description": "Systemd unit name ending in .service, .timer, or .socket (e.g. caddy.service, backup.timer)."
+        },
+        "liveness": {
+          "$ref": "#/$defs/unitLiveness"
+        }
+      }
+    },
     "defaults": {
       "type": "object",
       "additionalProperties": false,
@@ -290,7 +360,14 @@
             "type": "string",
             "minLength": 1
           },
-          "description": "Declared apps expected on the host (drift + scoring)."
+          "description": "Declared Docker/apps expected on the host (container drift + scoring). Not systemd units."
+        },
+        "expectedUnits": {
+          "type": "array",
+          "description": "Declared systemd units expected on the host (unit drift / liveness). Separate from expectedServices.",
+          "items": {
+            "$ref": "#/$defs/expectedUnit"
+          }
         },
         "storageMount": {
           "type": "string",

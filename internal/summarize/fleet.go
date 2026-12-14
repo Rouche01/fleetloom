@@ -140,7 +140,7 @@ func summarizeDrift(findings []model.DriftFinding) string {
 	if len(findings) == 0 {
 		return ""
 	}
-	var missing, unhealthy, unexpected []string
+	var missing, unhealthy, unexpected, missingUnits, inactiveUnits, staleUnits, listenUnits []string
 	for _, f := range findings {
 		label := f.Target
 		if f.HostName != "" {
@@ -153,6 +153,14 @@ func summarizeDrift(findings []model.DriftFinding) string {
 			unhealthy = append(unhealthy, label)
 		case model.DriftUnexpectedRunning:
 			unexpected = append(unexpected, label)
+		case model.DriftMissingExpectedUnit:
+			missingUnits = append(missingUnits, label)
+		case model.DriftUnitNotActive:
+			inactiveUnits = append(inactiveUnits, label)
+		case model.DriftUnitLivenessStale:
+			staleUnits = append(staleUnits, label)
+		case model.DriftUnitLivenessListen:
+			listenUnits = append(listenUnits, label)
 		}
 	}
 	var bits []string
@@ -170,6 +178,26 @@ func summarizeDrift(findings []model.DriftFinding) string {
 		bits = append(bits, fmt.Sprintf("unexpected running service %s", unexpected[0]))
 	} else if len(unexpected) > 1 {
 		bits = append(bits, fmt.Sprintf("%d unexpected running services", len(unexpected)))
+	}
+	if len(missingUnits) == 1 {
+		bits = append(bits, fmt.Sprintf("missing expected unit %s", missingUnits[0]))
+	} else if len(missingUnits) > 1 {
+		bits = append(bits, fmt.Sprintf("missing %d expected units (%s)", len(missingUnits), joinNames(missingUnits)))
+	}
+	if len(inactiveUnits) == 1 {
+		bits = append(bits, fmt.Sprintf("expected unit not active: %s", inactiveUnits[0]))
+	} else if len(inactiveUnits) > 1 {
+		bits = append(bits, fmt.Sprintf("%d expected units not active (%s)", len(inactiveUnits), joinNames(inactiveUnits)))
+	}
+	if len(staleUnits) == 1 {
+		bits = append(bits, fmt.Sprintf("stale unit liveness: %s", staleUnits[0]))
+	} else if len(staleUnits) > 1 {
+		bits = append(bits, fmt.Sprintf("%d units with stale liveness (%s)", len(staleUnits), joinNames(staleUnits)))
+	}
+	if len(listenUnits) == 1 {
+		bits = append(bits, fmt.Sprintf("unit listen miss: %s", listenUnits[0]))
+	} else if len(listenUnits) > 1 {
+		bits = append(bits, fmt.Sprintf("%d unit listen misses (%s)", len(listenUnits), joinNames(listenUnits)))
 	}
 	return strings.Join(bits, "; ")
 }

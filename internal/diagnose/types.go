@@ -55,6 +55,7 @@ type Finding struct {
 	Sources    []string   `json:"sources,omitempty"`
 	Samples    []string   `json:"samples,omitempty"` // redacted
 	Hint       string     `json:"hint,omitempty"`
+	Unit       string     `json:"unit,omitempty"`
 }
 
 // NameCount is a unit or container with an unmatched warning count.
@@ -69,11 +70,27 @@ type OtherWarnings struct {
 	Top   []NameCount `json:"top,omitempty"` // up to 5
 }
 
+// InventoryLogRule is an inventory-declared prefix/hint match (generic finding id).
+type InventoryLogRule struct {
+	Unit       string
+	Prefixes   []string
+	ErrorHints []string
+}
+
+// SilentUnitProbe asks Match to emit unit-active-silent when an active unit
+// has no liveness/diagnose prefix hits in the diagnose window.
+type SilentUnitProbe struct {
+	Unit     string
+	Prefixes []string
+}
+
 // MatchInput is everything the signature engine needs from the parser/runner.
 type MatchInput struct {
-	Lines         []LogLine
-	AuthBuckets   []AuthBucket
-	RestartCounts map[string]int // container name → docker RestartCount
+	Lines          []LogLine
+	AuthBuckets    []AuthBucket
+	RestartCounts  map[string]int // container name → docker RestartCount
+	InventoryRules []InventoryLogRule
+	SilentUnits    []SilentUnitProbe
 }
 
 // MatchResult is the deterministic classify output before summarization.

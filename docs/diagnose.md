@@ -22,21 +22,23 @@ A **separate** SSH session from the normal status poll (`internal/diagnose`, not
 | SSH auth counts | `journalctl -u ssh/sshd -p info` → hour buckets only (no samples) |
 | Kernel | `journalctl -k` or `dmesg -T` fallback (capped) |
 | Docker | For unhealthy containers only: `RestartCount` + `docker logs --timestamps` (capped per container) |
+| Expected units | For inventory `expectedUnits` only: `journalctl -u <unit>` (capped per unit) |
 
-Defaults: **6h** window (max **72h**), up to **10** unhealthy containers. Container names are validated before they enter the script. The remote script always ends with `exit 0`.
+Defaults: **6h** window (max **72h**), up to **10** unhealthy containers and **10** declared units. Names are validated before they enter the script. The remote script always ends with `exit 0`.
 
 Exact builder: [`internal/diagnose/script.go`](../internal/diagnose/script.go). Safety notes: [safety](safety.md#diagnose-on-demand-logs).
 
 ## What you get
 
-- **Findings** — id, severity, title, count, first/last seen, sources, up to 3 **redacted** samples, hint
+- **Findings** — id, severity, title, count, first/last seen, sources, up to 3 **redacted** samples, hint (optional `unit`)
+- **Actions** — advisory `restart-unit` rows with copy-pasteable `systemctl restart …` when findings/drift warrant it (never executed remotely)
 - **Other warnings** — unmatched lines as counts (top units/containers), no raw text
 - **Issues** — permissions, missing tools, truncation (counts are then lower bounds)
-- **Context** — snapshot capacity: memory, disk, sustained load + load1/load5 per core, failed units
+- **Context** — snapshot capacity: memory, disk, sustained load + load1/load5 per core, failed units, containers/units diagnosed
 
-Signatures in v1 include: `oom-kill`, `disk-full`, `io-error`, `segfault`, `restart-loop`, `unit-failed`, `tls-error`, `conn-refused`, `permission-denied`, `auth-failure`.
+Signatures in v1 include: `oom-kill`, `disk-full`, `io-error`, `segfault`, `restart-loop`, `unit-failed`, `tls-error`, `conn-refused`, `conn-reset`, `permission-denied`, `auth-failure`, plus inventory-driven `inventory-log-match` / `unit-active-silent` (generic ids only — declare app log prefixes on `expectedUnits[].diagnose`, not app-named catalog entries).
 
-Empty findings mean **no signature matched**, not “the host is healthy.” Use `fleetloom host` / `status` / `maintenance` for capacity and maintenance.
+Empty findings mean **no signature matched**, not “the host is healthy.” Liveness drift may still show on `status`/`host` even when diagnose is empty. Use `fleetloom host` / `status` / `maintenance` for capacity and maintenance.
 
 ## What it never does
 

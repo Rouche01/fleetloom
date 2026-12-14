@@ -26,6 +26,8 @@ const (
 	markerKernelLatest      = "__FLEETLOOM_KERNEL_LATEST__"
 	markerNeedrestart       = "__FLEETLOOM_NEEDRESTART__"
 	markerFailedUnits       = "__FLEETLOOM_FAILED_UNITS__"
+	markerUnitStatuses      = "__FLEETLOOM_UNIT_STATUSES__"
+	markerUnitJournals      = "__FLEETLOOM_UNIT_JOURNALS__"
 	markerPorts             = "__FLEETLOOM_PORTS__"
 	markerGPU               = "__FLEETLOOM_GPU__"
 	markerDockerPS          = "__FLEETLOOM_DOCKER_PS__"
@@ -35,33 +37,39 @@ const (
 	markerComposeDirs       = "__FLEETLOOM_COMPOSE_DIRS__"
 	markerContainerNetworks = "__FLEETLOOM_CONTAINER_NETWORKS__"
 	markerTailscaleServe    = "__FLEETLOOM_TAILSCALE_SERVE__"
-	markerDoctorTools         = "__FLEETLOOM_DOCTOR_TOOLS__"
-	markerDoctorDocker        = "__FLEETLOOM_DOCTOR_DOCKER__"
-	markerDoctorDockerPSFmt   = "__FLEETLOOM_DOCTOR_DOCKER_PS_FMT__"
-	markerDoctorDockerStats   = "__FLEETLOOM_DOCTOR_DOCKER_STATS__"
-	markerEnd                 = "__FLEETLOOM_END__"
+	markerDoctorTools       = "__FLEETLOOM_DOCTOR_TOOLS__"
+	markerDoctorDocker      = "__FLEETLOOM_DOCTOR_DOCKER__"
+	markerDoctorDockerPSFmt = "__FLEETLOOM_DOCTOR_DOCKER_PS_FMT__"
+	markerDoctorDockerStats = "__FLEETLOOM_DOCTOR_DOCKER_STATS__"
+	markerEnd               = "__FLEETLOOM_END__"
 )
 
 // ParseRemoteOutput turns one remote script dump into HostFacts for a server.
 func ParseRemoteOutput(server inventory.ResolvedServer, raw string, collectedAt time.Time) model.HostFacts {
 	sections := splitSections(raw)
+	expectedUnits, intents := expectedUnitIntentFromServer(server)
+
 	facts := model.HostFacts{
-		ServerID:          server.ID,
-		Name:              server.Name,
-		Tags:              append([]string(nil), server.Tags...),
-		ExpectedServices:  append([]string(nil), server.ExpectedServices...),
-		StorageMount:      strings.TrimSpace(server.StorageMount),
-		Reachable:         true,
-		CollectedAt:       collectedAt,
-		Mounts:            []model.MountFacts{},
-		FailedUnits:       []string{},
-		ListeningPorts:    []int{},
-		GPUs:              []model.GPUFacts{},
-		Containers:        []model.ContainerFacts{},
-		DockerNetworks:    []string{},
-		ComposeStackDirs:  []model.ComposeStackDir{},
-		Proxies:           []model.ProxyFacts{},
-		ContainerNetworks: map[string][]string{},
+		ServerID:            server.ID,
+		Name:                server.Name,
+		Tags:                append([]string(nil), server.Tags...),
+		ExpectedServices:    append([]string(nil), server.ExpectedServices...),
+		ExpectedUnits:       expectedUnits,
+		ExpectedUnitIntents: intents,
+		UnitStatuses:        []model.UnitStatusFacts{},
+		UnitJournalSnippets: []model.UnitJournalSnippet{},
+		StorageMount:        strings.TrimSpace(server.StorageMount),
+		Reachable:           true,
+		CollectedAt:         collectedAt,
+		Mounts:              []model.MountFacts{},
+		FailedUnits:         []string{},
+		ListeningPorts:      []int{},
+		GPUs:                []model.GPUFacts{},
+		Containers:          []model.ContainerFacts{},
+		DockerNetworks:      []string{},
+		ComposeStackDirs:    []model.ComposeStackDir{},
+		Proxies:             []model.ProxyFacts{},
+		ContainerNetworks:   map[string][]string{},
 	}
 
 	if v := strings.TrimSpace(sections[markerHostname]); v != "" {
@@ -155,6 +163,16 @@ func ParseRemoteOutput(server inventory.ResolvedServer, raw string, collectedAt 
 
 	if v := strings.TrimSpace(sections[markerFailedUnits]); v != "" {
 		facts.FailedUnits = parseFailedUnits(v)
+	}
+
+	if _, ok := sections[markerUnitStatuses]; ok {
+		facts.UnitStatuses = parseUnitStatuses(sections[markerUnitStatuses])
+	} else if len(expectedUnits) > 0 {
+		issueUnitStatusesMissing(&facts)
+	}
+
+	if _, ok := sections[markerUnitJournals]; ok {
+		facts.UnitJournalSnippets = parseUnitJournals(sections[markerUnitJournals])
 	}
 
 	if v := strings.TrimSpace(sections[markerPorts]); v != "" {
@@ -258,6 +276,8 @@ func splitSections(raw string) map[string]string {
 		markerKernelLatest,
 		markerNeedrestart,
 		markerFailedUnits,
+		markerUnitStatuses,
+		markerUnitJournals,
 		markerPorts,
 		markerGPU,
 		markerDockerPS,
@@ -554,6 +574,132 @@ func parseUptimeSeconds(raw string) (float64, error) {
 		return 0, err
 	}
 	return sec, nil
+}
+
+func expectedUnitIntentFromServer(server inventory.ResolvedServer) ([]string, []model.ExpectedUnitIntent) {
+	names := make([]string, 0, len(server.ExpectedUnits))
+	intents := make([]model.ExpectedUnitIntent, 0, len(server.ExpectedUnits))
+	for _, u := range server.ExpectedUnits {
+		name := strings.TrimSpace(u.Unit)
+		if name == "" {
+			continue
+		}
+		names = append(names, name)
+		intent := model.ExpectedUnitIntent{Unit: name}
+		if u.Liveness != nil {
+			intent.Liveness = &model.UnitLivenessIntent{
+				JournalUnit:     strings.TrimSpace(u.Liveness.JournalUnit),
+				MustMatchWithin: strings.TrimSpace(u.Liveness.MustMatchWithin),
+				Prefixes:        append([]string(nil), u.Liveness.Prefixes...),
+				Patterns:        append([]string(nil), u.Liveness.Patterns...),
+				Profile:         strings.TrimSpace(u.Liveness.Profile),
+			}
+			if u.Liveness.Listen != nil {
+				intent.Liveness.Listen = &model.UnitListenIntent{
+					Host: strings.TrimSpace(u.Liveness.Listen.Host),
+					Port: u.Liveness.Listen.Port,
+				}
+			}
+		}
+		intents = append(intents, intent)
+	}
+	return names, intents
+}
+
+func parseUnitJournals(raw string) []model.UnitJournalSnippet {
+	out := []model.UnitJournalSnippet{}
+	var cur *model.UnitJournalSnippet
+	flush := func() {
+		if cur == nil {
+			return
+		}
+		out = append(out, *cur)
+		cur = nil
+	}
+	scanner := bufio.NewScanner(strings.NewReader(raw))
+	scanner.Buffer(make([]byte, 0, 64*1024), 256*1024)
+	for scanner.Scan() {
+		line := scanner.Text()
+		trimmed := strings.TrimSpace(line)
+		if trimmed == "" {
+			flush()
+			continue
+		}
+		if strings.HasPrefix(trimmed, "UNIT ") {
+			flush()
+			name := strings.TrimSpace(strings.TrimPrefix(trimmed, "UNIT "))
+			cur = &model.UnitJournalSnippet{Unit: name, Lines: []string{}}
+			continue
+		}
+		if cur == nil {
+			continue
+		}
+		if len(cur.Lines) >= maxUnitJournalLines {
+			continue
+		}
+		// Cap line length so status JSON stays bounded.
+		if len(line) > 240 {
+			line = line[:240]
+		}
+		cur.Lines = append(cur.Lines, line)
+	}
+	flush()
+	return out
+}
+
+func parseUnitStatuses(raw string) []model.UnitStatusFacts {
+	out := []model.UnitStatusFacts{}
+	var cur *model.UnitStatusFacts
+	flush := func() {
+		if cur == nil {
+			return
+		}
+		out = append(out, *cur)
+		cur = nil
+	}
+	scanner := bufio.NewScanner(strings.NewReader(raw))
+	for scanner.Scan() {
+		line := strings.TrimSpace(scanner.Text())
+		if line == "" {
+			flush()
+			continue
+		}
+		if strings.HasPrefix(line, "UNIT ") {
+			flush()
+			name := strings.TrimSpace(strings.TrimPrefix(line, "UNIT "))
+			cur = &model.UnitStatusFacts{Unit: name}
+			continue
+		}
+		if cur == nil {
+			continue
+		}
+		key, val, ok := strings.Cut(line, "=")
+		if !ok {
+			continue
+		}
+		switch key {
+		case "Id":
+			cur.ID = val
+		case "LoadState":
+			cur.LoadState = val
+		case "ActiveState":
+			cur.ActiveState = val
+		case "SubState":
+			cur.SubState = val
+		case "MainPID":
+			if n, err := strconv.Atoi(val); err == nil {
+				cur.MainPID = n
+			}
+		case "NRestarts":
+			if n, err := strconv.Atoi(val); err == nil {
+				cur.NRestarts = n
+			}
+		case "ActiveEnterTimestamp":
+			cur.ActiveEnterTimestamp = val
+		}
+	}
+	flush()
+	return out
 }
 
 func parseFailedUnits(raw string) []string {

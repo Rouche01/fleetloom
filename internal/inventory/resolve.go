@@ -23,6 +23,17 @@ func ResolveServer(server ServerConfig, inv *Inventory) ResolvedServer {
 
 	tags := append([]string(nil), server.Tags...)
 	services := append([]string(nil), server.ExpectedServices...)
+	units := make([]ExpectedUnit, 0, len(server.ExpectedUnits))
+	for _, u := range server.ExpectedUnits {
+		eu := ExpectedUnit{Unit: strings.TrimSpace(u.Unit)}
+		if u.Liveness != nil {
+			eu.Liveness = cloneUnitLiveness(u.Liveness)
+		}
+		if u.Diagnose != nil {
+			eu.Diagnose = cloneUnitDiagnose(u.Diagnose)
+		}
+		units = append(units, eu)
+	}
 
 	var profile *DeployProfile
 	if server.DeployProfile != nil {
@@ -49,6 +60,7 @@ func ResolveServer(server ServerConfig, inv *Inventory) ResolvedServer {
 		SSH:              ssh,
 		Tags:             tags,
 		ExpectedServices: services,
+		ExpectedUnits:    units,
 		StorageMount:     strings.TrimSpace(server.StorageMount),
 		DeployProfile:    profile,
 		Telemetry:        telemetry,
@@ -88,6 +100,36 @@ func FindServer(inv *Inventory, id string) (ResolvedServer, bool) {
 		}
 	}
 	return ResolvedServer{}, false
+}
+
+func cloneUnitDiagnose(d *UnitDiagnose) *UnitDiagnose {
+	if d == nil {
+		return nil
+	}
+	return &UnitDiagnose{
+		Prefixes:   append([]string(nil), d.Prefixes...),
+		ErrorHints: append([]string(nil), d.ErrorHints...),
+	}
+}
+
+func cloneUnitLiveness(l *UnitLiveness) *UnitLiveness {
+	if l == nil {
+		return nil
+	}
+	out := &UnitLiveness{
+		JournalUnit:     strings.TrimSpace(l.JournalUnit),
+		MustMatchWithin: strings.TrimSpace(l.MustMatchWithin),
+		Prefixes:        append([]string(nil), l.Prefixes...),
+		Patterns:        append([]string(nil), l.Patterns...),
+		Profile:         strings.TrimSpace(l.Profile),
+	}
+	if l.Listen != nil {
+		out.Listen = &UnitListenProbe{
+			Host: strings.TrimSpace(l.Listen.Host),
+			Port: l.Listen.Port,
+		}
+	}
+	return out
 }
 
 func mergeConstraints(defaults, overrides ResourceConstraints) ResourceConstraints {

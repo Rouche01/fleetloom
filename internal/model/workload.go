@@ -316,16 +316,21 @@ const (
 	MaintenanceActionReboot          = "reboot"
 	MaintenanceActionRestartServices = "restart-services"
 	MaintenanceActionFixUnits        = "fix-units"
+	MaintenanceActionRestartUnit     = "restart-unit"
 
 	MaintenancePriorityRecommended = "recommended"
 	MaintenancePriorityOptional    = "optional"
 )
 
 // MaintenanceAction is one advisory maintenance step for a host.
+// For restart-unit, Unit and Command are set to a copy-pasteable systemctl line;
+// Fleetloom never runs the restart over SSH.
 type MaintenanceAction struct {
 	Kind     string `json:"kind"`
 	Priority string `json:"priority"`
 	Reason   string `json:"reason"`
+	Unit     string `json:"unit,omitempty"`
+	Command  string `json:"command,omitempty"`
 }
 
 // HostMaintenanceRow is per-host maintenance state for fleetloom maintenance.

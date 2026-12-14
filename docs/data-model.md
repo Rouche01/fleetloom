@@ -14,7 +14,7 @@ The canonical runtime definition lives in Go (`internal/model`, `internal/invent
 
 | Layer | What it is | Where |
 | --- | --- | --- |
-| **Declared** | Operator intent you write ahead of time | Inventory `servers.json` (`ServerConfig`, policies, constraints, tags, `expectedServices`, `deployProfile`, optional `telemetry`) |
+| **Declared** | Operator intent you write ahead of time | Inventory `servers.json` (`ServerConfig`, policies, constraints, tags, `expectedServices`, `expectedUnits` + optional liveness/diagnose, `deployProfile`, optional `telemetry`) |
 | **Observed** | Facts from one live SSH poll (optionally enriched) | `HostFacts` inside a `FleetSnapshot` |
 | **Derived** | Deterministic analysis over declared + observed | Drift, policy findings, placement scores, headroom, maintenance, deploy briefs |
 
@@ -47,7 +47,7 @@ place / analyze / advise ──► summaries + JSON
 | Compose stack dir | `compose-stack` | `model.ComposeStackDir` | Compose project working directory inferred from container labels. |
 | Workload | `workload` | `model.WorkloadRequest` | **Only** input the placement scorer accepts. NL must reduce to these fields first (including optional `expectedCpuCores` for demand projection). |
 | Placement decision | `placement` | `model.PlacementDecision` | Ranked hosts, eligibility, score breakdown, optional `needsNewServer`. |
-| Drift finding | `drift` | `model.DriftFinding` | Expected-services / container health mismatch on a host. |
+| Drift finding | `drift` | `model.DriftFinding` | Expected-services / expected-units mismatch vs live containers or unitStatuses on a host. |
 | Policy finding | `policy-finding` | `model.PolicyFinding` | Deterministic fleet policy audit issue (tag conflict, anti-affinity). |
 | Collection issue | `collection-issue` | `model.CollectionIssue` | Structured poll/parse gap (`code`, severity, impact, hint). |
 | Headroom | `headroom` | `model.HostHeadroom` / `HeadroomReport` | Usable capacity above configured constraints; may include next-server advice. |
@@ -134,6 +134,10 @@ Inventory may allow extra tags via `defaults.customTags`. Unknown tags are rejec
 | `missing_expected` | Declared expected service not found among running containers. |
 | `unhealthy_container` | Container present but not healthy/running as expected. |
 | `unexpected_running` | Running container outside expected set (when that check applies). |
+| `missing_expected_unit` | Declared expected systemd unit missing or `LoadState=not-found`. |
+| `unit_not_active` | Declared unit present but `ActiveState` is not `active`/`activating`. |
+| `unit_liveness_stale` | Unit is active but journal lacks declared prefixes/patterns within `mustMatchWithin`. |
+| `unit_liveness_listen` | Declared listen port is not present in `ss` listening ports. |
 
 ### Policy rule types / finding kinds
 
@@ -169,7 +173,7 @@ Stable IDs used by `fleetloom … --teach` and MCP `teach: true`. `TeachNote.top
 | `anti-affinity` | Keep named services apart |
 | `trust-boundary` | `public-apps` vs `internal-only` |
 | `proxy-ports` | Reverse-proxy networks vs binding 80/443 on the host |
-| `drift` | Expected services vs live containers |
+| `drift` | Expected services/units vs live containers and unitStatuses |
 | `collection-degraded` | Partial poll facts; trust impact + hints |
 | `needs-new-server` | Fleet too tight for the request |
 

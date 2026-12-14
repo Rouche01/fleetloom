@@ -105,18 +105,20 @@ func (a *App) Diagnose(ctx context.Context, serverID string, since time.Duration
 	}
 
 	containers := diagnose.UnhealthyContainerNames(facts)
+	units, invRules, silentProbes := diagnoseInputsFromServer(server, facts)
 	puller := a.DiagnosePuller
 	if puller == nil {
 		puller = &diagnose.Puller{}
 	}
-	pull, err := puller.Pull(ctx, server.SSH, since, containers)
+	pull, err := puller.Pull(ctx, server.SSH, since, containers, units)
 	if err != nil {
 		report := diagnose.BuildReport(diagnose.ReportInput{
-			ServerID: server.ID,
-			HostName: server.Name,
-			Since:    since,
-			Facts:    facts,
-			Selected: pull.Script.Selected,
+			ServerID:      server.ID,
+			HostName:      server.Name,
+			Since:         since,
+			Facts:         facts,
+			Selected:      pull.Script.Selected,
+			SelectedUnits: pull.Script.SelectedUnits,
 			Parse: diagnose.ParseResult{
 				Issues: []model.CollectionIssue{
 					model.NewCollectionIssue(
@@ -133,18 +135,76 @@ func (a *App) Diagnose(ctx context.Context, serverID string, since time.Duration
 		return &report, nil
 	}
 
-	match := diagnose.Match(pull.Parse.MatchInput())
+	in := pull.Parse.MatchInput()
+	in.InventoryRules = invRules
+	in.SilentUnits = silentProbes
+	match := diagnose.Match(in)
 	report := diagnose.BuildReport(diagnose.ReportInput{
-		ServerID: server.ID,
-		HostName: server.Name,
-		Since:    since,
-		Facts:    facts,
-		Parse:    pull.Parse,
-		Match:    match,
-		Selected: pull.Script.Selected,
+		ServerID:      server.ID,
+		HostName:      server.Name,
+		Since:         since,
+		Facts:         facts,
+		Parse:         pull.Parse,
+		Match:         match,
+		Selected:      pull.Script.Selected,
+		SelectedUnits: pull.Script.SelectedUnits,
 	})
 	report.Summary = summarize.Diagnose(report)
 	return &report, nil
+}
+
+func diagnoseInputsFromServer(server inventory.ResolvedServer, facts model.HostFacts) (units []string, rules []diagnose.InventoryLogRule, silent []diagnose.SilentUnitProbe) {
+	active := map[string]bool{}
+	for _, st := range facts.UnitStatuses {
+		if strings.EqualFold(strings.TrimSpace(st.ActiveState), "active") {
+			active[strings.TrimSpace(st.Unit)] = true
+		}
+	}
+	for _, eu := range server.ExpectedUnits {
+		unit := strings.TrimSpace(eu.Unit)
+		if unit == "" {
+			continue
+		}
+		units = append(units, unit)
+
+		var prefixes []string
+		if eu.Diagnose != nil {
+			prefixes = append(prefixes, eu.Diagnose.Prefixes...)
+			rules = append(rules, diagnose.InventoryLogRule{
+				Unit:       unit,
+				Prefixes:   append([]string(nil), eu.Diagnose.Prefixes...),
+				ErrorHints: append([]string(nil), eu.Diagnose.ErrorHints...),
+			})
+		}
+		if eu.Liveness != nil {
+			prefixes = append(prefixes, eu.Liveness.Prefixes...)
+			if pack, ok := inventory.KnownLivenessProfiles[strings.TrimSpace(eu.Liveness.Profile)]; ok {
+				prefixes = append(prefixes, pack...)
+			}
+		}
+		prefixes = uniqueNonEmpty(prefixes)
+		if active[unit] && len(prefixes) > 0 {
+			silent = append(silent, diagnose.SilentUnitProbe{Unit: unit, Prefixes: prefixes})
+		}
+	}
+	return units, rules, silent
+}
+
+func uniqueNonEmpty(in []string) []string {
+	seen := map[string]struct{}{}
+	out := make([]string, 0, len(in))
+	for _, s := range in {
+		s = strings.TrimSpace(s)
+		if s == "" {
+			continue
+		}
+		if _, ok := seen[s]; ok {
+			continue
+		}
+		seen[s] = struct{}{}
+		out = append(out, s)
+	}
+	return out
 }
 
 // AdviseDeploy polls the fleet and returns a host-grounded deployment brief.

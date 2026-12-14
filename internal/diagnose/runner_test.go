@@ -64,7 +64,7 @@ func TestPullParsesFixture(t *testing.T) {
 
 	runner := &fakeRunner{out: raw}
 	p := &diagnose.Puller{Runner: runner}
-	res, err := p.Pull(context.Background(), inventory.SSHTarget{Host: "demo"}, 6*time.Hour, []string{"postgres"})
+	res, err := p.Pull(context.Background(), inventory.SSHTarget{Host: "demo"}, 6*time.Hour, []string{"postgres"}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -87,7 +87,7 @@ func TestPullSSHHardFailure(t *testing.T) {
 	t.Parallel()
 
 	p := &diagnose.Puller{Runner: &fakeRunner{err: errors.New("connection refused")}}
-	_, err := p.Pull(context.Background(), inventory.SSHTarget{Host: "down"}, time.Hour, nil)
+	_, err := p.Pull(context.Background(), inventory.SSHTarget{Host: "down"}, time.Hour, nil, nil)
 	if err == nil {
 		t.Fatal("expected error")
 	}
@@ -105,7 +105,7 @@ func TestPullOutputTruncatedStillParses(t *testing.T) {
 	}, "\n")
 
 	p := &diagnose.Puller{Runner: &fakeRunner{out: raw, err: diagnose.ErrOutputTruncated}}
-	res, err := p.Pull(context.Background(), inventory.SSHTarget{Host: "demo"}, time.Hour, nil)
+	res, err := p.Pull(context.Background(), inventory.SSHTarget{Host: "demo"}, time.Hour, nil, nil)
 	if err != nil {
 		t.Fatalf("truncation must not hard-fail Pull: %v", err)
 	}
@@ -131,7 +131,7 @@ func TestPullReportsSkippedContainers(t *testing.T) {
 	}, "\n")
 
 	p := &diagnose.Puller{Runner: &fakeRunner{out: raw}}
-	res, err := p.Pull(context.Background(), inventory.SSHTarget{Host: "demo"}, time.Hour, []string{"ok", "bad;rm"})
+	res, err := p.Pull(context.Background(), inventory.SSHTarget{Host: "demo"}, time.Hour, []string{"ok", "bad;rm"}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

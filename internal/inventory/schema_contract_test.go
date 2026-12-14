@@ -43,6 +43,33 @@ func TestInventorySchemaContract(t *testing.T) {
 	if _, ok := serverProps["telemetry"]; !ok {
 		t.Fatal("schema missing servers[].telemetry")
 	}
+	if _, ok := serverProps["expectedUnits"]; !ok {
+		t.Fatal("schema missing servers[].expectedUnits")
+	}
+	eu, _ := defs["expectedUnit"].(map[string]any)
+	if eu == nil {
+		t.Fatal("missing $defs.expectedUnit")
+	}
+	assertContainsAll(t, stringSlice(t, eu["required"]), "unit")
+	euProps, _ := eu["properties"].(map[string]any)
+	if euProps == nil {
+		t.Fatal("missing $defs.expectedUnit.properties")
+	}
+	if _, ok := euProps["unit"]; !ok {
+		t.Fatal("schema missing expectedUnit.unit")
+	}
+	if _, ok := euProps["liveness"]; !ok {
+		t.Fatal("schema missing expectedUnit.liveness")
+	}
+	if _, ok := euProps["diagnose"]; !ok {
+		t.Fatal("schema missing expectedUnit.diagnose")
+	}
+	if _, ok := defs["unitLiveness"]; !ok {
+		t.Fatal("missing $defs.unitLiveness")
+	}
+	if _, ok := defs["unitDiagnose"]; !ok {
+		t.Fatal("missing $defs.unitDiagnose")
+	}
 	telem, _ := defs["telemetry"].(map[string]any)
 	if telem == nil {
 		t.Fatal("missing $defs.telemetry")

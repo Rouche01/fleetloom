@@ -285,6 +285,33 @@ func TestParseToMatchInput(t *testing.T) {
 	}
 }
 
+func TestParseUnitSection(t *testing.T) {
+	t.Parallel()
+
+	raw := strings.Join([]string{
+		diagnose.MarkerJournal,
+		diagnose.MarkerSSHD,
+		diagnose.MarkerKernel,
+		diagnose.MarkerUnit + " relay-os-scheduler.service",
+		`2026-12-13T10:00:00+0000 host [telegram-adapter] poll error: ECONNRESET`,
+		`2026-12-13T10:01:00+0000 host [ops] tick`,
+		diagnose.MarkerEnd,
+	}, "\n")
+
+	got := diagnose.Parse(raw)
+	if len(got.Lines) != 2 {
+		t.Fatalf("lines=%d %#v", len(got.Lines), got.Lines)
+	}
+	for _, line := range got.Lines {
+		if line.Unit != "relay-os-scheduler.service" {
+			t.Fatalf("unit=%q line=%#v", line.Unit, line)
+		}
+		if line.Source != diagnose.SourceJournal {
+			t.Fatalf("source=%s", line.Source)
+		}
+	}
+}
+
 func hasIssueCode(got diagnose.ParseResult, code string) bool {
 	for _, iss := range got.Issues {
 		if iss.Code == code {

@@ -65,7 +65,7 @@ func TestValidContainerName(t *testing.T) {
 func TestBuildScriptMarkersAndExit(t *testing.T) {
 	t.Parallel()
 
-	res := diagnose.BuildScript(6*time.Hour, []string{"postgres", "caddy"})
+	res := diagnose.BuildScript(6*time.Hour, []string{"postgres", "caddy"}, nil)
 	script := res.Script
 
 	for _, marker := range []string{
@@ -101,7 +101,7 @@ func TestBuildScriptMarkersAndExit(t *testing.T) {
 func TestBuildScriptUsesRelativeSince(t *testing.T) {
 	t.Parallel()
 
-	res := diagnose.BuildScript(12*time.Hour, nil)
+	res := diagnose.BuildScript(12*time.Hour, nil, nil)
 	if strings.Contains(res.Script, "2026-") || strings.Contains(res.Script, "T00:") {
 		t.Fatalf("absolute timestamps must not appear:\n%s", res.Script)
 	}
@@ -122,7 +122,7 @@ func TestBuildScriptRejectsUnsafeNames(t *testing.T) {
 		"ok_app",
 		"bad$(reboot)",
 		"name'quote",
-	})
+	}, nil)
 	if len(res.Selected) != 2 || res.Selected[0] != "postgres" || res.Selected[1] != "ok_app" {
 		t.Fatalf("selected=%v", res.Selected)
 	}
@@ -144,7 +144,7 @@ func TestBuildScriptCapsContainers(t *testing.T) {
 	for i := range names {
 		names[i] = fmt.Sprintf("c%d", i)
 	}
-	res := diagnose.BuildScript(time.Hour, names)
+	res := diagnose.BuildScript(time.Hour, names, nil)
 	if len(res.Selected) != diagnose.MaxContainers {
 		t.Fatalf("selected=%d, want %d", len(res.Selected), diagnose.MaxContainers)
 	}
@@ -169,7 +169,7 @@ func TestBuildScriptCapsContainers(t *testing.T) {
 func TestBuildScriptDedupesContainers(t *testing.T) {
 	t.Parallel()
 
-	res := diagnose.BuildScript(time.Hour, []string{"api", "api", "api"})
+	res := diagnose.BuildScript(time.Hour, []string{"api", "api", "api"}, nil)
 	if len(res.Selected) != 1 || res.Selected[0] != "api" {
 		t.Fatalf("selected=%v", res.Selected)
 	}
@@ -181,7 +181,7 @@ func TestBuildScriptDedupesContainers(t *testing.T) {
 func TestBuildScriptQuotesContainerNames(t *testing.T) {
 	t.Parallel()
 
-	res := diagnose.BuildScript(time.Hour, []string{"my-app.web"})
+	res := diagnose.BuildScript(time.Hour, []string{"my-app.web"}, nil)
 	if !strings.Contains(res.Script, "docker inspect -f 'restartCount={{.RestartCount}}' 'my-app.web'") {
 		t.Fatalf("expected single-quoted name:\n%s", res.Script)
 	}
@@ -193,7 +193,7 @@ func TestBuildScriptQuotesContainerNames(t *testing.T) {
 func TestBuildScriptSectionCaps(t *testing.T) {
 	t.Parallel()
 
-	res := diagnose.BuildScript(time.Hour, []string{"x"})
+	res := diagnose.BuildScript(time.Hour, []string{"x"}, nil)
 	if !strings.Contains(res.Script, fmt.Sprintf("head -c %d", diagnose.CapJournalBytes)) {
 		t.Fatal("missing journal cap")
 	}
@@ -202,5 +202,35 @@ func TestBuildScriptSectionCaps(t *testing.T) {
 	}
 	if !strings.Contains(res.Script, fmt.Sprintf("head -c %d", diagnose.CapDockerBytes)) {
 		t.Fatal("missing docker cap")
+	}
+}
+
+func TestBuildScriptUnitSections(t *testing.T) {
+	t.Parallel()
+
+	res := diagnose.BuildScript(time.Hour, nil, []string{
+		"relay-os-scheduler.service",
+		"evil;rm",
+		"relay-os-admin.service",
+		"relay-os-scheduler.service",
+	})
+	if len(res.SelectedUnits) != 2 {
+		t.Fatalf("selectedUnits=%v", res.SelectedUnits)
+	}
+	if len(res.SkippedUnits) != 1 || res.SkippedUnits[0] != "evil;rm" {
+		t.Fatalf("skippedUnits=%v", res.SkippedUnits)
+	}
+	want := diagnose.MarkerUnit + " relay-os-scheduler.service"
+	if !strings.Contains(res.Script, want) {
+		t.Fatalf("missing unit marker:\n%s", res.Script)
+	}
+	if !strings.Contains(res.Script, "journalctl --no-pager -q -o short-iso -u 'relay-os-scheduler.service'") {
+		t.Fatalf("expected unit journalctl:\n%s", res.Script)
+	}
+	if strings.Contains(res.Script, "evil") {
+		t.Fatal("unsafe unit leaked")
+	}
+	if !strings.Contains(res.Script, fmt.Sprintf("head -c %d", diagnose.CapUnitBytes)) {
+		t.Fatal("missing unit cap")
 	}
 }

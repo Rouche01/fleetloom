@@ -57,8 +57,9 @@ var explanations = map[string]string{
 		"Policies can forbid public workloads on internal-only hosts — keep trust boundaries explicit in tags.",
 	TopicProxyPorts: "If a reverse proxy already owns 80/443, attach new apps to its Docker network " +
 		"instead of publishing those ports again on the host.",
-	TopicDrift: "expectedServices is declared intent; live containers are observed. " +
-		"Drift means they disagree — missing, unhealthy, or unexpected workloads.",
+	TopicDrift: "expectedServices (Docker) and expectedUnits (systemd) are declared intent; " +
+		"live containers and unitStatuses are observed. Drift means they disagree — " +
+		"missing, unhealthy, inactive, or unexpected workloads.",
 	TopicCollectionDegraded: "Warn/error collectionIssues mean some facts are missing or partial. " +
 		"Read impact + hint (and fleetloom doctor) before trusting placement on that host.",
 	TopicNeedsNewServer: "When every eligible host fails capacity or policy checks, Fleetloom sets needsNewServer. " +

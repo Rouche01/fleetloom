@@ -56,18 +56,62 @@ type ComposeStackDir struct {
 
 // Drift finding kinds reported by analyze.DetectDrift.
 const (
-	DriftMissingExpected    = "missing_expected"
-	DriftUnhealthyContainer = "unhealthy_container"
-	DriftUnexpectedRunning  = "unexpected_running"
+	DriftMissingExpected     = "missing_expected"
+	DriftUnhealthyContainer  = "unhealthy_container"
+	DriftUnexpectedRunning   = "unexpected_running"
+	DriftMissingExpectedUnit = "missing_expected_unit"
+	DriftUnitNotActive       = "unit_not_active"
+	DriftUnitLivenessStale   = "unit_liveness_stale"
+	DriftUnitLivenessListen  = "unit_liveness_listen"
 )
 
-// DriftFinding is one deterministic expectedServices / container health mismatch.
+// DriftFinding is one deterministic expectedServices / expectedUnits mismatch.
 type DriftFinding struct {
 	ServerID string `json:"serverId"`
 	HostName string `json:"hostName,omitempty"`
 	Kind     string `json:"kind"`
 	Target   string `json:"target"`
 	Detail   string `json:"detail,omitempty"`
+}
+
+// UnitStatusFacts is observed state for one inventory-declared systemd unit.
+type UnitStatusFacts struct {
+	Unit                 string `json:"unit"`
+	ID                   string `json:"id,omitempty"`
+	LoadState            string `json:"loadState,omitempty"`
+	ActiveState          string `json:"activeState,omitempty"`
+	SubState             string `json:"subState,omitempty"`
+	MainPID              int    `json:"mainPid,omitempty"`
+	NRestarts            int    `json:"nRestarts,omitempty"`
+	ActiveEnterTimestamp string `json:"activeEnterTimestamp,omitempty"`
+}
+
+// UnitListenIntent is a declared listen probe copied onto HostFacts for drift.
+type UnitListenIntent struct {
+	Host string `json:"host,omitempty"`
+	Port int    `json:"port"`
+}
+
+// UnitLivenessIntent is declared liveness copied from inventory onto HostFacts.
+type UnitLivenessIntent struct {
+	JournalUnit     string            `json:"journalUnit,omitempty"`
+	MustMatchWithin string            `json:"mustMatchWithin,omitempty"`
+	Prefixes        []string          `json:"prefixes,omitempty"`
+	Patterns        []string          `json:"patterns,omitempty"`
+	Profile         string            `json:"profile,omitempty"`
+	Listen          *UnitListenIntent `json:"listen,omitempty"`
+}
+
+// ExpectedUnitIntent is declared unit + optional liveness for drift/liveness checks.
+type ExpectedUnitIntent struct {
+	Unit     string              `json:"unit"`
+	Liveness *UnitLivenessIntent `json:"liveness,omitempty"`
+}
+
+// UnitJournalSnippet is a capped journalctl -u slice for one declared unit.
+type UnitJournalSnippet struct {
+	Unit  string   `json:"unit"`
+	Lines []string `json:"lines,omitempty"`
 }
 
 // TelemetryProvenance records optional external metric enrichment on HostFacts.
@@ -87,6 +131,10 @@ type HostFacts struct {
 	Hostname                 string               `json:"hostname,omitempty"`
 	Tags                     []string             `json:"tags,omitempty"`
 	ExpectedServices         []string             `json:"expectedServices,omitempty"`
+	ExpectedUnits            []string             `json:"expectedUnits,omitempty"`       // declared systemd unit names (intent)
+	ExpectedUnitIntents      []ExpectedUnitIntent `json:"expectedUnitIntents,omitempty"` // unit + liveness for drift
+	UnitStatuses             []UnitStatusFacts    `json:"unitStatuses,omitempty"`        // observed systemctl show
+	UnitJournalSnippets      []UnitJournalSnippet `json:"unitJournalSnippets,omitempty"` // capped journals for liveness
 	StorageMount             string               `json:"storageMount,omitempty"`
 	Reachable                bool                 `json:"reachable"`
 	CPUCores                 int                  `json:"cpuCores,omitempty"`

@@ -51,6 +51,19 @@
         "jobsync",
         "directus"
       ],
+      "expectedUnits": [
+        {
+          "unit": "jobsync.service",
+          "liveness": {
+            "mustMatchWithin": "30m",
+            "prefixes": ["[jobsync]"]
+          },
+          "diagnose": {
+            "prefixes": ["[jobsync]"],
+            "errorHints": ["ECONNRESET", "poll error"]
+          }
+        }
+      ],
       "constraints": {
         "minMemoryFreeMb": 1536
       },

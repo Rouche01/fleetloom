@@ -57,6 +57,9 @@ func writeDiagnose(out io.Writer, report *model.DiagnoseReport) error {
 		if len(report.Context.ContainersDiagnosed) > 0 {
 			fmt.Fprintf(w, "%s %s\n", s.Dim("containers:"), strings.Join(report.Context.ContainersDiagnosed, ", "))
 		}
+		if len(report.Context.UnitsDiagnosed) > 0 {
+			fmt.Fprintf(w, "%s %s\n", s.Dim("units:"), strings.Join(report.Context.UnitsDiagnosed, ", "))
+		}
 		for _, f := range report.Findings {
 			fmt.Fprintf(w, "- [%s/%s] %s\n", colorStatus(s, f.Severity), f.ID, s.Bold(f.Title))
 			if f.Hint != "" {
@@ -64,6 +67,12 @@ func writeDiagnose(out io.Writer, report *model.DiagnoseReport) error {
 			}
 			for _, sample := range f.Samples {
 				fmt.Fprintf(w, "    %s\n", s.Dim("sample: "+sample))
+			}
+		}
+		for _, a := range report.Actions {
+			fmt.Fprintf(w, "- [%s/%s] %s\n", colorStatus(s, a.Priority), a.Kind, s.Bold(a.Reason))
+			if a.Command != "" {
+				fmt.Fprintf(w, "    %s\n", s.Dim("run: "+a.Command))
 			}
 		}
 		if report.OtherWarnings.Count > 0 {

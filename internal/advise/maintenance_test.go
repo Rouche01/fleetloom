@@ -75,3 +75,39 @@ func TestBuildMaintenanceReportActions(t *testing.T) {
 		}
 	}
 }
+
+func TestBuildMaintenanceReportRestartUnit(t *testing.T) {
+	t.Parallel()
+
+	servers := []inventory.ResolvedServer{{ID: "home", Name: "Home"}}
+	snap := &model.FleetSnapshot{Hosts: []model.HostFacts{{
+		ServerID:      "home",
+		Name:          "Home",
+		Reachable:     true,
+		ExpectedUnits: []string{"app.service"},
+		UnitStatuses: []model.UnitStatusFacts{{
+			Unit:        "app.service",
+			LoadState:   "loaded",
+			ActiveState: "inactive",
+		}},
+	}}}
+
+	report := advise.BuildMaintenanceReport(servers, snap)
+	if len(report.Hosts) != 1 {
+		t.Fatalf("hosts=%d", len(report.Hosts))
+	}
+	var restart *model.MaintenanceAction
+	for i := range report.Hosts[0].Actions {
+		a := &report.Hosts[0].Actions[i]
+		if a.Kind == model.MaintenanceActionRestartUnit {
+			restart = a
+			break
+		}
+	}
+	if restart == nil {
+		t.Fatalf("actions=%#v", report.Hosts[0].Actions)
+	}
+	if restart.Unit != "app.service" || restart.Command != "systemctl restart app.service" {
+		t.Fatalf("restart=%#v", restart)
+	}
+}

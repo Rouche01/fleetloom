@@ -8,33 +8,35 @@ import (
 
 // Stable collection issue codes (component.topic). Keep in sync with doctor where applicable.
 const (
-	codeUptimeMissing   = "uptime.missing"
-	codeUptimeParse     = "uptime.parse"
-	codeNprocMissing    = "nproc.missing"
-	codeNprocParse      = "nproc.parse"
-	codeFreeMissing     = "free.missing"
-	codeFreeParse       = "free.parse"
-	codeMemoryPSIParse  = "memory.psi.parse"
-	codeCPUPSIParse     = "cpu.psi.parse"
-	codeUptimeSecParse  = "uptime.sec.parse"
-	codeDFMissing       = "disk.df.missing"
-	codeDFParse         = "disk.df.parse"
-	codeStorageMount    = "storageMount.not_found"
-	codeDockerUnavailable = "docker.unavailable"
-	codeDockerEmpty     = "docker.empty"
-	codeDockerPS        = "docker.ps"
-	codeDockerStats     = "docker.stats"
-	codeDockerPSFormat  = "docker.ps.format"
-	codeSSHUnreachable = "ssh.unreachable"
+	codeUptimeMissing       = "uptime.missing"
+	codeUptimeParse         = "uptime.parse"
+	codeNprocMissing        = "nproc.missing"
+	codeNprocParse          = "nproc.parse"
+	codeFreeMissing         = "free.missing"
+	codeFreeParse           = "free.parse"
+	codeMemoryPSIParse      = "memory.psi.parse"
+	codeCPUPSIParse         = "cpu.psi.parse"
+	codeUptimeSecParse      = "uptime.sec.parse"
+	codeDFMissing           = "disk.df.missing"
+	codeDFParse             = "disk.df.parse"
+	codeStorageMount        = "storageMount.not_found"
+	codeDockerUnavailable   = "docker.unavailable"
+	codeDockerEmpty         = "docker.empty"
+	codeDockerPS            = "docker.ps"
+	codeDockerStats         = "docker.stats"
+	codeDockerPSFormat      = "docker.ps.format"
+	codeSSHUnreachable      = "ssh.unreachable"
+	codeUnitStatusesMissing = "unit.statuses.missing"
 )
 
 // Shared remediation hints (collection issues + doctor checks).
 const (
-	hintDockerUnavailable = "Install Docker (or ensure the SSH user can run docker info / docker ps). Start dockerd or add the user to the docker group, then re-login."
-	hintDockerPS          = "Check that docker ps -a --format works for the SSH user (try without Go template Labels if needed)"
-	hintDockerStats       = "Check that docker stats --no-stream --format works for the SSH user"
-	hintDockerPSFormat    = "Upgrade the Docker CLI if you need compose labels from docker ps; Fleetloom falls back to simpler formats automatically"
-	hintSSHUnreachable    = "Check Tailscale/SSH alias, user, IdentityFile, and that BatchMode SSH works without a password prompt; run fleetloom doctor"
+	hintDockerUnavailable   = "Install Docker (or ensure the SSH user can run docker info / docker ps). Start dockerd or add the user to the docker group, then re-login."
+	hintDockerPS            = "Check that docker ps -a --format works for the SSH user (try without Go template Labels if needed)"
+	hintDockerStats         = "Check that docker stats --no-stream --format works for the SSH user"
+	hintDockerPSFormat      = "Upgrade the Docker CLI if you need compose labels from docker ps; Fleetloom falls back to simpler formats automatically"
+	hintSSHUnreachable      = "Check Tailscale/SSH alias, user, IdentityFile, and that BatchMode SSH works without a password prompt; run fleetloom doctor"
+	hintUnitStatusesMissing = "upgrade CLI or re-run status; unit section is appended for expectedUnits"
 )
 
 func appendIssue(facts *model.HostFacts, code string, severity model.CollectionIssueSeverity, message, impact, hint, detail string) {
@@ -175,6 +177,14 @@ func issueDockerPSFormatDegraded(facts *model.HostFacts) {
 		"Compose project labels may be missing; container identity and stats still collected",
 		hintDockerPSFormat,
 		facts.DockerPSFormat)
+}
+
+func issueUnitStatusesMissing(facts *model.HostFacts) {
+	appendIssue(facts, codeUnitStatusesMissing, model.CollectionSeverityInfo,
+		"expected unit status section missing from remote output",
+		"declared systemd units were not probed",
+		hintUnitStatusesMissing,
+		"")
 }
 
 func issueSSHUnreachable(facts *model.HostFacts, detail string) {
