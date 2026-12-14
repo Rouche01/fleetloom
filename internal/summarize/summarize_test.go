@@ -275,6 +275,44 @@ func TestFleetSummaryIncludesDrift(t *testing.T) {
 	}
 }
 
+func TestFleetSummaryIncludesUnitDrift(t *testing.T) {
+	t.Parallel()
+
+	summary := summarize.Fleet(model.FleetSnapshot{
+		Hosts: []model.HostFacts{
+			{
+				ServerID:      "home",
+				Name:          "Home",
+				Reachable:     true,
+				CPUCores:      4,
+				Load1:         0.1,
+				MemoryAvailMB: 8000,
+				DiskUsedPercent: 20,
+			},
+		},
+		Drift: []model.DriftFinding{
+			{
+				ServerID: "home",
+				HostName: "Home",
+				Kind:     model.DriftMissingExpectedUnit,
+				Target:   "relay-os-scheduler.service",
+			},
+			{
+				ServerID: "home",
+				HostName: "Home",
+				Kind:     model.DriftUnitNotActive,
+				Target:   "relay-os-admin.service",
+			},
+		},
+	})
+	if !strings.Contains(summary, "missing expected unit relay-os-scheduler.service on Home") {
+		t.Fatalf("summary = %q", summary)
+	}
+	if !strings.Contains(summary, "expected unit not active: relay-os-admin.service on Home") {
+		t.Fatalf("summary = %q", summary)
+	}
+}
+
 func TestPlacementSummaryRecommend(t *testing.T) {
 	t.Parallel()
 

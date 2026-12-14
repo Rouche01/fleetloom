@@ -56,12 +56,14 @@ type ComposeStackDir struct {
 
 // Drift finding kinds reported by analyze.DetectDrift.
 const (
-	DriftMissingExpected    = "missing_expected"
-	DriftUnhealthyContainer = "unhealthy_container"
-	DriftUnexpectedRunning  = "unexpected_running"
+	DriftMissingExpected     = "missing_expected"
+	DriftUnhealthyContainer  = "unhealthy_container"
+	DriftUnexpectedRunning   = "unexpected_running"
+	DriftMissingExpectedUnit = "missing_expected_unit"
+	DriftUnitNotActive       = "unit_not_active"
 )
 
-// DriftFinding is one deterministic expectedServices / container health mismatch.
+// DriftFinding is one deterministic expectedServices / expectedUnits mismatch.
 type DriftFinding struct {
 	ServerID string `json:"serverId"`
 	HostName string `json:"hostName,omitempty"`

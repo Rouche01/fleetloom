@@ -86,10 +86,91 @@ func TestDetectDriftSkipsUnreachable(t *testing.T) {
 				ServerID:         "down",
 				Reachable:        false,
 				ExpectedServices: []string{"anything"},
+				ExpectedUnits:    []string{"app.service"},
 			},
 		},
 	}
 	if findings := analyze.DetectDrift(snap); len(findings) != 0 {
 		t.Fatalf("expected no findings, got %#v", findings)
+	}
+}
+
+func TestDetectDriftExpectedUnits(t *testing.T) {
+	t.Parallel()
+
+	snap := model.FleetSnapshot{
+		Hosts: []model.HostFacts{
+			{
+				ServerID:      "home",
+				Name:          "Home",
+				Reachable:     true,
+				ExpectedUnits: []string{"relay-os-scheduler.service", "relay-os-admin.service", "gone.service"},
+				UnitStatuses: []model.UnitStatusFacts{
+					{
+						Unit:        "relay-os-scheduler.service",
+						LoadState:   "loaded",
+						ActiveState: "active",
+						SubState:    "running",
+						MainPID:     100,
+					},
+					{
+						Unit:        "relay-os-admin.service",
+						LoadState:   "loaded",
+						ActiveState: "failed",
+						SubState:    "failed",
+					},
+					{
+						Unit:        "gone.service",
+						LoadState:   "not-found",
+						ActiveState: "inactive",
+					},
+				},
+			},
+		},
+	}
+
+	findings := analyze.DetectDrift(snap)
+	kinds := map[string]int{}
+	targets := map[string]string{}
+	for _, f := range findings {
+		kinds[f.Kind]++
+		targets[f.Kind+"|"+f.Target] = f.Detail
+	}
+	if kinds[model.DriftMissingExpectedUnit] != 1 {
+		t.Fatalf("missing_expected_unit = %d, want 1; findings=%#v", kinds[model.DriftMissingExpectedUnit], findings)
+	}
+	if _, ok := targets[model.DriftMissingExpectedUnit+"|gone.service"]; !ok {
+		t.Fatalf("expected gone.service missing; findings=%#v", findings)
+	}
+	if kinds[model.DriftUnitNotActive] != 1 {
+		t.Fatalf("unit_not_active = %d, want 1; findings=%#v", kinds[model.DriftUnitNotActive], findings)
+	}
+	if _, ok := targets[model.DriftUnitNotActive+"|relay-os-admin.service"]; !ok {
+		t.Fatalf("expected admin unit_not_active; findings=%#v", findings)
+	}
+	for _, f := range findings {
+		if f.Target == "relay-os-scheduler.service" {
+			t.Fatalf("active scheduler should not drift; findings=%#v", findings)
+		}
+	}
+}
+
+func TestDetectDriftUnitActivatingOK(t *testing.T) {
+	t.Parallel()
+
+	snap := model.FleetSnapshot{
+		Hosts: []model.HostFacts{
+			{
+				ServerID:      "home",
+				Reachable:     true,
+				ExpectedUnits: []string{"boot.service"},
+				UnitStatuses: []model.UnitStatusFacts{
+					{Unit: "boot.service", LoadState: "loaded", ActiveState: "activating", SubState: "start"},
+				},
+			},
+		},
+	}
+	if findings := analyze.DetectDrift(snap); len(findings) != 0 {
+		t.Fatalf("activating should not drift, got %#v", findings)
 	}
 }

@@ -91,7 +91,7 @@ Each concept shows at most **once per run**, however many hosts trigger it. Unre
 | `anti-affinity` | A workload asks for it, or a policy or rejection involves it | Keep named services apart so they don't share fate or memory pressure. |
 | `trust-boundary` | `public-apps` or `internal-only` tags are involved, or a tag policy fires | Tags encode exposure intent. Policies can keep public apps off internal-only hosts. |
 | `proxy-ports` | A reverse proxy is detected, ports 80/443 are in use, or a deploy plan involves a proxy | If a proxy owns 80/443, attach new apps to its Docker network rather than publishing the ports again. |
-| `drift` | Any expected service is missing, unhealthy or unexpected | `expectedServices` is what you intended; containers are what is running. Drift is the gap. |
+| `drift` | Any expected service/unit is missing, unhealthy, inactive, or unexpected | `expectedServices` / `expectedUnits` are intent; containers and unitStatuses are observed. Drift is the gap. |
 | `collection-degraded` | A host has warn or error collection issues | Some facts are missing. Read the hint (and run `fleetloom doctor`) before trusting placement there. |
 | `needs-new-server` | Every eligible host fails capacity or policy checks | A sizing signal that the fleet is full, not a scorer failure. |
 

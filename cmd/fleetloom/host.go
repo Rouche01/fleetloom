@@ -81,6 +81,51 @@ func writeHost(out io.Writer, detail *model.HostDetail) error {
 				fmt.Fprintf(w, "  - %s: %.1fGiB free (%s)\n", m.MountPoint, m.FreeGB, used)
 			}
 		}
+		if len(detail.Facts.UnitStatuses) > 0 || len(detail.Facts.ExpectedUnits) > 0 {
+			fmt.Fprintln(w, s.Accent("Expected units:"))
+			byUnit := make(map[string]model.UnitStatusFacts, len(detail.Facts.UnitStatuses))
+			for _, st := range detail.Facts.UnitStatuses {
+				byUnit[st.Unit] = st
+			}
+			seen := map[string]struct{}{}
+			for _, name := range detail.Facts.ExpectedUnits {
+				seen[name] = struct{}{}
+				st, ok := byUnit[name]
+				if !ok {
+					fmt.Fprintf(w, "  - %s %s\n", name, s.Error("missing"))
+					continue
+				}
+				state := st.ActiveState
+				switch strings.ToLower(st.ActiveState) {
+				case "active", "activating":
+					state = s.Success(st.ActiveState)
+				case "failed", "inactive", "deactivating":
+					state = s.Error(st.ActiveState)
+				default:
+					if st.ActiveState != "" {
+						state = s.Warn(st.ActiveState)
+					} else {
+						state = s.Warn("unknown")
+					}
+				}
+				extra := st.SubState
+				if strings.EqualFold(st.LoadState, "not-found") {
+					extra = "not-found"
+					state = s.Error("missing")
+				}
+				if extra != "" {
+					fmt.Fprintf(w, "  - %s state=%s %s\n", name, state, s.Dim(extra))
+				} else {
+					fmt.Fprintf(w, "  - %s state=%s\n", name, state)
+				}
+			}
+			for _, st := range detail.Facts.UnitStatuses {
+				if _, ok := seen[st.Unit]; ok {
+					continue
+				}
+				fmt.Fprintf(w, "  - %s state=%s %s\n", st.Unit, st.ActiveState, s.Dim("(observed)"))
+			}
+		}
 		if len(detail.ComposeGroups) > 0 {
 			fmt.Fprintln(w, s.Accent("Containers by Compose project:"))
 			for _, g := range detail.ComposeGroups {

@@ -41,11 +41,18 @@ func (a *App) Host(ctx context.Context, serverID string) (*model.HostDetail, err
 		}
 	}
 	if !found {
+		expectedUnits := make([]string, 0, len(server.ExpectedUnits))
+		for _, u := range server.ExpectedUnits {
+			if name := strings.TrimSpace(u.Unit); name != "" {
+				expectedUnits = append(expectedUnits, name)
+			}
+		}
 		facts = model.HostFacts{
 			ServerID:         server.ID,
 			Name:             server.Name,
 			Tags:             append([]string(nil), server.Tags...),
 			ExpectedServices: append([]string(nil), server.ExpectedServices...),
+			ExpectedUnits:    expectedUnits,
 			Reachable:        false,
 		}
 		facts.AppendCollectionIssue(model.NewCollectionIssue(
@@ -104,6 +111,31 @@ func (a *App) Find(ctx context.Context, query string) (*model.FindResult, error)
 					HostName:  hostName,
 					MatchType: "expected_service",
 					Match:     svc,
+				})
+			}
+		}
+		for _, unit := range h.ExpectedUnits {
+			if strings.Contains(strings.ToLower(unit), needle) {
+				matches = append(matches, model.FindMatch{
+					ServerID:  h.ServerID,
+					HostName:  hostName,
+					MatchType: "expected_unit",
+					Match:     unit,
+				})
+			}
+		}
+		for _, st := range h.UnitStatuses {
+			if strings.Contains(strings.ToLower(st.Unit), needle) ||
+				(st.ID != "" && strings.Contains(strings.ToLower(st.ID), needle)) {
+				match := st.Unit
+				if st.ActiveState != "" {
+					match = fmt.Sprintf("%s (%s)", st.Unit, st.ActiveState)
+				}
+				matches = append(matches, model.FindMatch{
+					ServerID:  h.ServerID,
+					HostName:  hostName,
+					MatchType: "unit_status",
+					Match:     match,
 				})
 			}
 		}
