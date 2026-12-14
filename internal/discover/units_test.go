@@ -1,0 +1,174 @@
+package discover_test
+
+import (
+	"context"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/Rouche01/fleetloom/internal/collect"
+	"github.com/Rouche01/fleetloom/internal/discover"
+	"github.com/Rouche01/fleetloom/internal/inventory"
+)
+
+type unitsRunner struct {
+	out map[string]string
+	err map[string]error
+}
+
+func (u *unitsRunner) Run(_ context.Context, target inventory.SSHTarget, _ string) (string, error) {
+	if err, ok := u.err[target.Host]; ok {
+		return "", err
+	}
+	raw, ok := u.out[target.Host]
+	if !ok {
+		return "", context.Canceled
+	}
+	return raw, nil
+}
+
+func TestDiscoverUnitsSuggestsAppUnits(t *testing.T) {
+	t.Parallel()
+
+	raw := strings.Join([]string{
+		"__FL_UNIT_FILES__",
+		"snap.lxd.daemon.service          enabled enabled",
+		"relay-os-scheduler.service       enabled enabled",
+		"ssh.service                      enabled enabled",
+		"backup.timer                     enabled enabled",
+		"__FL_UNIT_ACTIVE__",
+		"relay-os-scheduler.service loaded active running Relay scheduler",
+		"ssh.service            loaded active running OpenSSH",
+		"__FL_END__",
+	}, "\n")
+
+	runner := &unitsRunner{out: map[string]string{"home": raw}}
+	servers := []inventory.ResolvedServer{{
+		ID:      "home",
+		Name:    "Home",
+		SSH:     inventory.SSHTarget{Host: "home"},
+		Enabled: true,
+		ExpectedUnits: []inventory.ExpectedUnit{
+			{Unit: "backup.timer"},
+		},
+	}}
+
+	result, err := discover.DiscoverUnits(context.Background(), runner, servers, discover.UnitsOptions{}, time.Date(2026, 12, 14, 12, 0, 0, 0, time.UTC))
+	if err != nil {
+		t.Fatalf("DiscoverUnits: %v", err)
+	}
+	if len(result.Hosts) != 1 {
+		t.Fatalf("hosts = %d", len(result.Hosts))
+	}
+	h := result.Hosts[0]
+	if !h.Reachable || h.SuggestedN != 1 {
+		t.Fatalf("report = %#v", h)
+	}
+	var suggested, declared, snapSkipped bool
+	for _, c := range h.Candidates {
+		if c.Unit == "relay-os-scheduler.service" && c.Suggested && c.ActiveState == "active" {
+			suggested = true
+		}
+		if c.Unit == "backup.timer" && c.AlreadyDeclared && !c.Suggested {
+			declared = true
+		}
+	}
+	for _, s := range h.Skipped {
+		if strings.HasPrefix(s.Unit, "snap.") || s.Unit == "ssh.service" {
+			snapSkipped = true
+		}
+	}
+	if !suggested || !declared || !snapSkipped {
+		t.Fatalf("suggested=%v declared=%v snapSkipped=%v candidates=%#v skipped=%#v",
+			suggested, declared, snapSkipped, h.Candidates, h.Skipped)
+	}
+	if result.Draft == nil || len(result.Draft.Hosts) != 1 {
+		t.Fatalf("draft = %#v", result.Draft)
+	}
+	if len(result.Draft.Hosts[0].ExpectedUnits) != 1 || result.Draft.Hosts[0].ExpectedUnits[0].Unit != "relay-os-scheduler.service" {
+		t.Fatalf("draft units = %#v", result.Draft.Hosts[0].ExpectedUnits)
+	}
+}
+
+func TestApplyUnitsSuggestions(t *testing.T) {
+	t.Parallel()
+
+	inv := &inventory.Inventory{
+		Version: 1,
+		Servers: []inventory.ServerConfig{
+			{
+				ID:            "home",
+				SSH:           inventory.SSHTarget{Host: "home"},
+				Enabled:       true,
+				ExpectedUnits: []inventory.ExpectedUnit{{Unit: "keep.service"}},
+			},
+		},
+	}
+	result := &discover.UnitsResult{
+		Hosts: []discover.UnitHostReport{{
+			ServerID: "home",
+			Candidates: []discover.UnitCandidate{
+				{Unit: "keep.service", AlreadyDeclared: true, Suggested: false},
+				{Unit: "new.service", Suggested: true},
+				{Unit: "also.service", Suggested: true},
+			},
+		}},
+	}
+	applied, err := discover.ApplyUnitsSuggestions(inv, result)
+	if err != nil {
+		t.Fatalf("Apply: %v", err)
+	}
+	if len(applied) != 2 {
+		t.Fatalf("applied = %#v", applied)
+	}
+	units := inv.Servers[0].ExpectedUnits
+	if len(units) != 3 {
+		t.Fatalf("expectedUnits = %#v", units)
+	}
+	got := map[string]bool{}
+	for _, u := range units {
+		got[u.Unit] = true
+	}
+	if !got["keep.service"] || !got["new.service"] || !got["also.service"] {
+		t.Fatalf("units = %#v", units)
+	}
+}
+
+func TestDiscoverUnitsPatternAndIncludeAll(t *testing.T) {
+	t.Parallel()
+
+	raw := strings.Join([]string{
+		"__FL_UNIT_FILES__",
+		"ssh.service                enabled enabled",
+		"relay-os-admin.service     enabled enabled",
+		"other.service              enabled enabled",
+		"__FL_UNIT_ACTIVE__",
+		"__FL_END__",
+	}, "\n")
+	runner := &unitsRunner{out: map[string]string{"box": raw}}
+	servers := []inventory.ResolvedServer{{
+		ID: "box", Name: "Box", SSH: inventory.SSHTarget{Host: "box"}, Enabled: true,
+	}}
+
+	result, err := discover.DiscoverUnits(context.Background(), runner, servers, discover.UnitsOptions{
+		Pattern: "relay-os",
+	}, time.Now().UTC())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result.Hosts[0].SuggestedN != 1 || result.Hosts[0].Candidates[0].Unit != "relay-os-admin.service" {
+		t.Fatalf("pattern filter: %#v", result.Hosts[0])
+	}
+
+	all, err := discover.DiscoverUnits(context.Background(), runner, servers, discover.UnitsOptions{
+		IncludeAll: true,
+	}, time.Now().UTC())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if all.Hosts[0].SuggestedN < 3 {
+		t.Fatalf("include-all suggested=%d candidates=%#v", all.Hosts[0].SuggestedN, all.Hosts[0].Candidates)
+	}
+}
+
+var _ collect.Runner = (*unitsRunner)(nil)
