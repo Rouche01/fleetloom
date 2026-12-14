@@ -32,13 +32,14 @@ func TestDiscoverUnitsSuggestsAppUnits(t *testing.T) {
 
 	raw := strings.Join([]string{
 		"__FL_UNIT_FILES__",
-		"snap.lxd.daemon.service          enabled enabled",
-		"relay-os-scheduler.service       enabled enabled",
-		"ssh.service                      enabled enabled",
-		"backup.timer                     enabled enabled",
+		"snap.lxd.daemon.service enabled /etc/systemd/system/snap.lxd.daemon.service",
+		"relay-os-scheduler.service enabled /etc/systemd/system/relay-os-scheduler.service",
+		"ssh.service enabled /usr/lib/systemd/system/ssh.service",
+		"cron.service enabled /usr/lib/systemd/system/cron.service",
+		"backup.timer enabled /etc/systemd/system/backup.timer",
 		"__FL_UNIT_ACTIVE__",
-		"relay-os-scheduler.service loaded active running Relay scheduler",
-		"ssh.service            loaded active running OpenSSH",
+		"relay-os-scheduler.service active /etc/systemd/system/relay-os-scheduler.service",
+		"ssh.service active /usr/lib/systemd/system/ssh.service",
 		"__FL_END__",
 	}, "\n")
 
@@ -73,10 +74,17 @@ func TestDiscoverUnitsSuggestsAppUnits(t *testing.T) {
 			declared = true
 		}
 	}
+	var distroSkipped bool
 	for _, s := range h.Skipped {
 		if strings.HasPrefix(s.Unit, "snap.") || s.Unit == "ssh.service" {
 			snapSkipped = true
 		}
+		if s.Unit == "cron.service" && strings.Contains(s.Reason, "distro") {
+			distroSkipped = true
+		}
+	}
+	if !distroSkipped {
+		t.Fatalf("expected cron skipped as distro path; skipped=%#v", h.Skipped)
 	}
 	if !suggested || !declared || !snapSkipped {
 		t.Fatalf("suggested=%v declared=%v snapSkipped=%v candidates=%#v skipped=%#v",
@@ -139,9 +147,9 @@ func TestDiscoverUnitsPatternAndIncludeAll(t *testing.T) {
 
 	raw := strings.Join([]string{
 		"__FL_UNIT_FILES__",
-		"ssh.service                enabled enabled",
-		"relay-os-admin.service     enabled enabled",
-		"other.service              enabled enabled",
+		"ssh.service enabled /usr/lib/systemd/system/ssh.service",
+		"relay-os-admin.service enabled /etc/systemd/system/relay-os-admin.service",
+		"other.service enabled /etc/systemd/system/other.service",
 		"__FL_UNIT_ACTIVE__",
 		"__FL_END__",
 	}, "\n")
@@ -160,6 +168,16 @@ func TestDiscoverUnitsPatternAndIncludeAll(t *testing.T) {
 		t.Fatalf("pattern filter: %#v", result.Hosts[0])
 	}
 
+	// Default: distro path ssh skipped; /etc units kept.
+	def, err := discover.DiscoverUnits(context.Background(), runner, servers, discover.UnitsOptions{}, time.Now().UTC())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if def.Hosts[0].SuggestedN != 2 {
+		t.Fatalf("default suggested=%d candidates=%#v skipped=%#v",
+			def.Hosts[0].SuggestedN, def.Hosts[0].Candidates, def.Hosts[0].Skipped)
+	}
+
 	all, err := discover.DiscoverUnits(context.Background(), runner, servers, discover.UnitsOptions{
 		IncludeAll: true,
 	}, time.Now().UTC())
@@ -170,5 +188,6 @@ func TestDiscoverUnitsPatternAndIncludeAll(t *testing.T) {
 		t.Fatalf("include-all suggested=%d candidates=%#v", all.Hosts[0].SuggestedN, all.Hosts[0].Candidates)
 	}
 }
+
 
 var _ collect.Runner = (*unitsRunner)(nil)

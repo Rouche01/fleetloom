@@ -23,7 +23,7 @@ const (
 type UnitsOptions struct {
 	// ServerID, when set, limits discovery to one inventory host (case-insensitive).
 	ServerID string
-	// IncludeAll disables the default noise denylist (snap/systemd getty/…).
+	// IncludeAll disables FragmentPath + name noise filters (distro/snap/getty/…).
 	IncludeAll bool
 	// Pattern, when set, keeps only unit names containing this substring (case-insensitive).
 	Pattern string
@@ -34,6 +34,7 @@ type UnitCandidate struct {
 	Unit            string `json:"unit"`
 	UnitFileState   string `json:"unitFileState,omitempty"`
 	ActiveState     string `json:"activeState,omitempty"`
+	FragmentPath    string `json:"fragmentPath,omitempty"` // systemctl show FragmentPath
 	AlreadyDeclared bool   `json:"alreadyDeclared"`
 	Suggested       bool   `json:"suggested"` // new + passed filters → eligible for --apply
 	SkipReason      string `json:"skipReason,omitempty"`
@@ -110,11 +111,27 @@ var unitsNoisePrefixes = []string{
 	"quotaon.",
 }
 
+// unitsDiscoverScript lists enabled/running units and appends FragmentPath so
+// Go can prefer operator units (/etc, /opt, …) over distro packages (/usr/lib).
 const unitsDiscoverScript = `set +e
 printf '%s\n' '__FL_UNIT_FILES__'
-systemctl list-unit-files --type=service --type=timer --type=socket --state=enabled --no-legend --no-pager 2>/dev/null | head -n 500
+systemctl list-unit-files --type=service --type=timer --type=socket --state=enabled --no-legend --no-pager 2>/dev/null \
+  | awk 'NF>=1 {print $1" "$2}' \
+  | head -n 400 \
+  | while read -r unit state; do
+      [ -n "$unit" ] || continue
+      path=$(systemctl show -p FragmentPath --value -- "$unit" 2>/dev/null | tr -d '\r')
+      printf '%s %s %s\n' "$unit" "$state" "$path"
+    done
 printf '%s\n' '__FL_UNIT_ACTIVE__'
-systemctl list-units --type=service --type=timer --type=socket --state=running --no-legend --no-pager 2>/dev/null | head -n 500
+systemctl list-units --type=service --type=timer --type=socket --state=running --no-legend --no-pager 2>/dev/null \
+  | awk 'NF>=3 {print $1" "$3}' \
+  | head -n 400 \
+  | while read -r unit active; do
+      [ -n "$unit" ] || continue
+      path=$(systemctl show -p FragmentPath --value -- "$unit" 2>/dev/null | tr -d '\r')
+      printf '%s %s %s\n' "$unit" "$active" "$path"
+    done
 printf '%s\n' '__FL_END__'
 exit 0
 `
@@ -207,7 +224,7 @@ func discoverUnitsOne(ctx context.Context, runner collect.Runner, server invento
 	seen := make(map[string]*UnitCandidate)
 	pattern := strings.ToLower(strings.TrimSpace(opts.Pattern))
 
-	consider := func(unit, fileState, activeState, source string) {
+	consider := func(unit, fileState, activeState, fragmentPath, source string) {
 		unit = strings.TrimSpace(unit)
 		if unit == "" {
 			return
@@ -216,7 +233,7 @@ func discoverUnitsOne(ctx context.Context, runner collect.Runner, server invento
 			report.Skipped = append(report.Skipped, UnitSkip{Unit: unit, Reason: "invalid unit name"})
 			return
 		}
-		if reason := noiseReason(unit, opts.IncludeAll); reason != "" {
+		if reason := noiseReason(unit, fragmentPath, opts.IncludeAll); reason != "" {
 			report.Skipped = append(report.Skipped, UnitSkip{Unit: unit, Reason: reason})
 			return
 		}
@@ -239,14 +256,17 @@ func discoverUnitsOne(ctx context.Context, runner collect.Runner, server invento
 		if activeState != "" {
 			cur.ActiveState = activeState
 		}
+		if fragmentPath != "" {
+			cur.FragmentPath = fragmentPath
+		}
 		_ = source
 	}
 
-	for unit, state := range enabled {
-		consider(unit, state, "", "enabled")
+	for unit, meta := range enabled {
+		consider(unit, meta.State, "", meta.Path, "enabled")
 	}
-	for unit, state := range active {
-		consider(unit, "", state, "running")
+	for unit, meta := range active {
+		consider(unit, "", meta.State, meta.Path, "running")
 	}
 
 	for _, c := range seen {
@@ -265,9 +285,17 @@ func discoverUnitsOne(ctx context.Context, runner collect.Runner, server invento
 	return report
 }
 
-func noiseReason(unit string, includeAll bool) string {
+type unitMeta struct {
+	State string
+	Path  string
+}
+
+func noiseReason(unit, fragmentPath string, includeAll bool) string {
 	if includeAll {
 		return ""
+	}
+	if isDistroUnitPath(fragmentPath) {
+		return "distro unit path (not /etc or custom)"
 	}
 	lower := strings.ToLower(unit)
 	for _, p := range unitsNoisePrefixes {
@@ -275,36 +303,77 @@ func noiseReason(unit string, includeAll bool) string {
 			return "system/noise filter"
 		}
 	}
-	// Bare well-known units.
+	// Bare well-known units (when FragmentPath is empty or unusual).
 	switch lower {
 	case "dbus.service", "dbus.socket", "sshd.service", "ssh.service",
 		"cron.service", "crond.service", "rsyslog.service", "syslog.service",
 		"networkmanager.service", "systemd-resolved.service", "systemd-timesyncd.service",
-		"polkit.service", "udisks2.service", "accounts-daemon.service":
+		"polkit.service", "udisks2.service", "accounts-daemon.service",
+		"bluetooth.service", "cups.service", "cupsd.service", "modemmanager.service",
+		"avahi-daemon.service", "wpa_supplicant.service", "apparmor.service",
+		"ufw.service", "firewalld.service", "containerd.service", "docker.service":
 		return "system/noise filter"
 	}
 	return ""
 }
 
-func parseUnitsDiscoverOutput(raw string) (enabled map[string]string, active map[string]string) {
-	enabled = map[string]string{}
-	active = map[string]string{}
+// isDistroUnitPath reports packaged/generator unit files we should not suggest
+// as app expectedUnits. Operator units typically live under /etc/systemd/system
+// or a custom path (/opt, /home, …).
+func isDistroUnitPath(path string) bool {
+	path = strings.TrimSpace(path)
+	if path == "" {
+		return false
+	}
+	lower := strings.ToLower(path)
+	prefixes := []string{
+		"/usr/lib/systemd/",
+		"/lib/systemd/",
+		"/run/systemd/generator",
+		"/run/systemd/transient/",
+		"/run/systemd/system.control/",
+	}
+	for _, p := range prefixes {
+		if strings.HasPrefix(lower, p) {
+			return true
+		}
+	}
+	return false
+}
+
+func parseUnitsDiscoverOutput(raw string) (enabled map[string]unitMeta, active map[string]unitMeta) {
+	enabled = map[string]unitMeta{}
+	active = map[string]unitMeta{}
 	sections := splitUnitDiscoverSections(raw)
 	for _, line := range strings.Split(sections[markerUnitFiles], "\n") {
-		unit, state := parseUnitFileLine(line)
+		unit, state, path := parseUnitMetaLine(line)
 		if unit == "" {
 			continue
 		}
-		enabled[unit] = state
+		enabled[unit] = unitMeta{State: state, Path: path}
 	}
 	for _, line := range strings.Split(sections[markerUnitActive], "\n") {
-		unit, state := parseUnitActiveLine(line)
+		unit, state, path := parseUnitMetaLine(line)
 		if unit == "" {
 			continue
 		}
-		active[unit] = state
+		active[unit] = unitMeta{State: state, Path: path}
 	}
 	return enabled, active
+}
+
+// parseUnitMetaLine accepts "unit state [fragmentPath…]" (path may be empty).
+func parseUnitMetaLine(line string) (unit, state, path string) {
+	fields := strings.Fields(line)
+	if len(fields) < 2 {
+		return "", "", ""
+	}
+	unit = fields[0]
+	state = fields[1]
+	if len(fields) >= 3 {
+		path = strings.Join(fields[2:], " ")
+	}
+	return unit, state, path
 }
 
 func splitUnitDiscoverSections(raw string) map[string]string {
@@ -338,27 +407,6 @@ func splitUnitDiscoverSections(raw string) map[string]string {
 		out[current] = strings.TrimSuffix(b.String(), "\n")
 	}
 	return out
-}
-
-func parseUnitFileLine(line string) (unit, state string) {
-	fields := strings.Fields(line)
-	if len(fields) < 2 {
-		return "", ""
-	}
-	unit = fields[0]
-	state = fields[1]
-	return unit, state
-}
-
-func parseUnitActiveLine(line string) (unit, activeState string) {
-	fields := strings.Fields(line)
-	if len(fields) < 3 {
-		return "", ""
-	}
-	// UNIT LOAD ACTIVE SUB DESCRIPTION…
-	unit = fields[0]
-	activeState = fields[2]
-	return unit, activeState
 }
 
 func buildUnitsDraft(reports []UnitHostReport, now time.Time) *UnitsDraft {
