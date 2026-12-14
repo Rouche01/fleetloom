@@ -33,9 +33,12 @@ func newDiscoverUnitsCmd() *cobra.Command {
 		Short: "Discover systemd units for inventory expectedUnits",
 		Long: `Probe inventory hosts over SSH for enabled/running systemd units and propose expectedUnits.
 
-By default prints a human summary (noise filtered). Use --write for a reviewable draft JSON
-(does not touch servers.json). Pass --apply to merge only suggested new units into the
-inventory file (merge; other fields preserved). Use --apply --dry-run to preview.
+By default keeps operator/custom units (FragmentPath under /etc, /opt, …) and drops
+distro packages (/usr/lib/systemd, /lib/systemd) plus a small name denylist. Use
+--pattern to narrow further (e.g. --pattern relay-os) or --include-all to see everything.
+
+Use --write for a reviewable draft JSON (does not touch servers.json). Pass --apply to
+merge only suggested new units into the inventory file. Use --apply --dry-run to preview.
 
 Discovery never invents drift by itself — only inventory expectedUnits drive status probes.
 MCP has no apply surface; agents should show candidates and point operators at this CLI.`,
@@ -130,8 +133,8 @@ MCP has no apply surface; agents should show candidates and point operators at t
 	cmd.Flags().BoolVar(&force, "force", false, "allow overwriting an existing draft file")
 	cmd.Flags().BoolVar(&apply, "apply", false, "merge suggested units into inventory expectedUnits")
 	cmd.Flags().BoolVar(&dryRun, "dry-run", false, "with --apply, show what would be written without saving")
-	cmd.Flags().BoolVar(&includeAll, "include-all", false, "include system/snap noise units normally filtered out")
-	cmd.Flags().StringVar(&pattern, "pattern", "", "only keep unit names containing this substring")
+	cmd.Flags().BoolVar(&includeAll, "include-all", false, "include distro/system units normally filtered out")
+	cmd.Flags().StringVar(&pattern, "pattern", "", "only keep unit names containing this substring (e.g. relay-os)")
 	return cmd
 }
 
