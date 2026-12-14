@@ -3,7 +3,9 @@ package analyze
 import (
 	"fmt"
 	"strings"
+	"time"
 
+	"github.com/Rouche01/fleetloom/internal/inventory"
 	"github.com/Rouche01/fleetloom/internal/model"
 )
 
@@ -76,6 +78,7 @@ func detectHostDrift(h model.HostFacts) []model.DriftFinding {
 	}
 
 	out = append(out, detectUnitDrift(h, hostName)...)
+	out = append(out, detectUnitLivenessDrift(h, hostName)...)
 	return out
 }
 
@@ -135,7 +138,6 @@ func unitMissing(st model.UnitStatusFacts) bool {
 }
 
 // unitActiveEnough treats active and activating as healthy enough for presence drift.
-// Liveness (zombie-active) is a later phase.
 func unitActiveEnough(activeState string) bool {
 	switch strings.ToLower(strings.TrimSpace(activeState)) {
 	case "active", "activating":
@@ -143,6 +145,171 @@ func unitActiveEnough(activeState string) bool {
 	default:
 		return false
 	}
+}
+
+func detectUnitLivenessDrift(h model.HostFacts, hostName string) []model.DriftFinding {
+	intents := h.ExpectedUnitIntents
+	if len(intents) == 0 {
+		return nil
+	}
+	byStatus := make(map[string]model.UnitStatusFacts, len(h.UnitStatuses))
+	for _, st := range h.UnitStatuses {
+		byStatus[strings.TrimSpace(st.Unit)] = st
+	}
+	byJournal := make(map[string]model.UnitJournalSnippet, len(h.UnitJournalSnippets))
+	for _, sn := range h.UnitJournalSnippets {
+		byJournal[strings.TrimSpace(sn.Unit)] = sn
+	}
+	ports := make(map[int]struct{}, len(h.ListeningPorts))
+	for _, p := range h.ListeningPorts {
+		ports[p] = struct{}{}
+	}
+
+	var out []model.DriftFinding
+	for _, intent := range intents {
+		l := intent.Liveness
+		if l == nil {
+			continue
+		}
+		unit := strings.TrimSpace(intent.Unit)
+		st, hasStatus := byStatus[unit]
+
+		if l.Listen != nil && l.Listen.Port > 0 {
+			if _, ok := ports[l.Listen.Port]; !ok {
+				detail := fmt.Sprintf("port %d not listening", l.Listen.Port)
+				if host := strings.TrimSpace(l.Listen.Host); host != "" {
+					detail = fmt.Sprintf("%s:%d not listening (port absent in ss)", host, l.Listen.Port)
+				}
+				out = append(out, model.DriftFinding{
+					ServerID: h.ServerID,
+					HostName: hostName,
+					Kind:     model.DriftUnitLivenessListen,
+					Target:   unit,
+					Detail:   detail,
+				})
+			}
+		}
+
+		needles := livenessNeedles(l)
+		if len(needles) == 0 {
+			continue
+		}
+		// Journal freshness only applies when the unit looks active (zombie-active case).
+		if hasStatus && !unitActiveEnough(st.ActiveState) {
+			continue
+		}
+		if hasStatus && unitMissing(st) {
+			continue
+		}
+		journalUnit := unit
+		if ju := strings.TrimSpace(l.JournalUnit); ju != "" {
+			journalUnit = ju
+		}
+		snippet := byJournal[journalUnit]
+		within, err := inventory.ParseLivenessDuration(l.MustMatchWithin)
+		if err != nil || within <= 0 {
+			within = 15 * time.Minute
+		}
+		fresh, detail := journalFreshness(snippet.Lines, needles, h.CollectedAt, within)
+		if fresh {
+			continue
+		}
+		out = append(out, model.DriftFinding{
+			ServerID: h.ServerID,
+			HostName: hostName,
+			Kind:     model.DriftUnitLivenessStale,
+			Target:   unit,
+			Detail:   detail,
+		})
+	}
+	return out
+}
+
+func livenessNeedles(l *model.UnitLivenessIntent) []string {
+	if l == nil {
+		return nil
+	}
+	var out []string
+	for _, p := range l.Prefixes {
+		if s := strings.TrimSpace(p); s != "" {
+			out = append(out, s)
+		}
+	}
+	for _, p := range l.Patterns {
+		if s := strings.TrimSpace(p); s != "" {
+			out = append(out, s)
+		}
+	}
+	if pack, ok := inventory.KnownLivenessProfiles[strings.TrimSpace(l.Profile)]; ok {
+		out = append(out, pack...)
+	}
+	return out
+}
+
+func journalFreshness(lines []string, needles []string, collectedAt time.Time, within time.Duration) (fresh bool, detail string) {
+	if collectedAt.IsZero() {
+		collectedAt = time.Now().UTC()
+	}
+	var lastMatch time.Time
+	matched := false
+	for _, line := range lines {
+		if !lineMatchesNeedles(line, needles) {
+			continue
+		}
+		matched = true
+		if ts, ok := parseJournalShortISO(line); ok {
+			if ts.After(lastMatch) {
+				lastMatch = ts
+			}
+		}
+	}
+	if !matched {
+		return false, "no recent journal line matched declared liveness prefixes/patterns"
+	}
+	if lastMatch.IsZero() {
+		// Matched in the capped window but could not parse timestamps — treat as fresh.
+		return true, ""
+	}
+	age := collectedAt.Sub(lastMatch)
+	if age <= within {
+		return true, ""
+	}
+	return false, fmt.Sprintf("last matching journal line age %s exceeds mustMatchWithin %s", age.Round(time.Second), within)
+}
+
+func lineMatchesNeedles(line string, needles []string) bool {
+	for _, n := range needles {
+		if n != "" && strings.Contains(line, n) {
+			return true
+		}
+	}
+	return false
+}
+
+// parseJournalShortISO parses the leading timestamp from journalctl -o short-iso.
+// Examples: 2026-12-13T10:00:00+0100 or 2026-12-13T10:00:00Z
+func parseJournalShortISO(line string) (time.Time, bool) {
+	line = strings.TrimSpace(line)
+	if line == "" {
+		return time.Time{}, false
+	}
+	fields := strings.Fields(line)
+	if len(fields) == 0 {
+		return time.Time{}, false
+	}
+	raw := fields[0]
+	layouts := []string{
+		"2006-01-02T15:04:05-0700",
+		"2006-01-02T15:04:05Z07:00",
+		time.RFC3339,
+		"2006-01-02T15:04:05Z",
+	}
+	for _, layout := range layouts {
+		if ts, err := time.Parse(layout, raw); err == nil {
+			return ts, true
+		}
+	}
+	return time.Time{}, false
 }
 
 func containerMatchesExpected(expected string, containers []model.ContainerFacts) bool {

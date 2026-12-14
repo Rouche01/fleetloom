@@ -2,6 +2,7 @@ package analyze_test
 
 import (
 	"testing"
+	"time"
 
 	"github.com/Rouche01/fleetloom/internal/analyze"
 	"github.com/Rouche01/fleetloom/internal/model"
@@ -152,6 +153,99 @@ func TestDetectDriftExpectedUnits(t *testing.T) {
 		if f.Target == "relay-os-scheduler.service" {
 			t.Fatalf("active scheduler should not drift; findings=%#v", findings)
 		}
+	}
+}
+
+func TestDetectDriftUnitLivenessStaleAndListen(t *testing.T) {
+	t.Parallel()
+
+	collected := time.Date(2026, 12, 14, 12, 0, 0, 0, time.UTC)
+	snap := model.FleetSnapshot{
+		Hosts: []model.HostFacts{
+			{
+				ServerID:      "home",
+				Name:          "Home",
+				Reachable:     true,
+				CollectedAt:   collected,
+				ExpectedUnits: []string{"relay-os-scheduler.service", "relay-os-admin.service"},
+				ExpectedUnitIntents: []model.ExpectedUnitIntent{
+					{
+						Unit: "relay-os-scheduler.service",
+						Liveness: &model.UnitLivenessIntent{
+							MustMatchWithin: "15m",
+							Prefixes:        []string{"[ops]"},
+						},
+					},
+					{
+						Unit: "relay-os-admin.service",
+						Liveness: &model.UnitLivenessIntent{
+							Listen: &model.UnitListenIntent{Host: "127.0.0.1", Port: 8787},
+						},
+					},
+				},
+				UnitStatuses: []model.UnitStatusFacts{
+					{Unit: "relay-os-scheduler.service", LoadState: "loaded", ActiveState: "active"},
+					{Unit: "relay-os-admin.service", LoadState: "loaded", ActiveState: "active"},
+				},
+				UnitJournalSnippets: []model.UnitJournalSnippet{
+					{
+						Unit: "relay-os-scheduler.service",
+						Lines: []string{
+							"2026-12-14T10:00:00+0000 host [telegram-adapter] poll error",
+							"2026-12-14T10:05:00+0000 host something else",
+						},
+					},
+				},
+				ListeningPorts: []int{22, 443},
+			},
+		},
+	}
+
+	findings := analyze.DetectDrift(snap)
+	kinds := map[string]int{}
+	for _, f := range findings {
+		kinds[f.Kind]++
+	}
+	if kinds[model.DriftUnitLivenessStale] != 1 {
+		t.Fatalf("stale = %d, want 1; findings=%#v", kinds[model.DriftUnitLivenessStale], findings)
+	}
+	if kinds[model.DriftUnitLivenessListen] != 1 {
+		t.Fatalf("listen = %d, want 1; findings=%#v", kinds[model.DriftUnitLivenessListen], findings)
+	}
+}
+
+func TestDetectDriftUnitLivenessFresh(t *testing.T) {
+	t.Parallel()
+
+	collected := time.Date(2026, 12, 14, 12, 0, 0, 0, time.UTC)
+	snap := model.FleetSnapshot{
+		Hosts: []model.HostFacts{
+			{
+				ServerID:      "home",
+				Reachable:     true,
+				CollectedAt:   collected,
+				ExpectedUnits: []string{"app.service"},
+				ExpectedUnitIntents: []model.ExpectedUnitIntent{{
+					Unit: "app.service",
+					Liveness: &model.UnitLivenessIntent{
+						MustMatchWithin: "15m",
+						Prefixes:        []string{"[ops]"},
+						Listen:          &model.UnitListenIntent{Port: 8787},
+					},
+				}},
+				UnitStatuses: []model.UnitStatusFacts{
+					{Unit: "app.service", LoadState: "loaded", ActiveState: "active"},
+				},
+				UnitJournalSnippets: []model.UnitJournalSnippet{{
+					Unit:  "app.service",
+					Lines: []string{"2026-12-14T11:55:00Z host [ops] idle ok"},
+				}},
+				ListeningPorts: []int{8787},
+			},
+		},
+	}
+	if findings := analyze.DetectDrift(snap); len(findings) != 0 {
+		t.Fatalf("expected fresh liveness, got %#v", findings)
 	}
 }
 

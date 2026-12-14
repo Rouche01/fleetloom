@@ -61,6 +61,8 @@ const (
 	DriftUnexpectedRunning   = "unexpected_running"
 	DriftMissingExpectedUnit = "missing_expected_unit"
 	DriftUnitNotActive       = "unit_not_active"
+	DriftUnitLivenessStale   = "unit_liveness_stale"
+	DriftUnitLivenessListen  = "unit_liveness_listen"
 )
 
 // DriftFinding is one deterministic expectedServices / expectedUnits mismatch.
@@ -84,6 +86,34 @@ type UnitStatusFacts struct {
 	ActiveEnterTimestamp string `json:"activeEnterTimestamp,omitempty"`
 }
 
+// UnitListenIntent is a declared listen probe copied onto HostFacts for drift.
+type UnitListenIntent struct {
+	Host string `json:"host,omitempty"`
+	Port int    `json:"port"`
+}
+
+// UnitLivenessIntent is declared liveness copied from inventory onto HostFacts.
+type UnitLivenessIntent struct {
+	JournalUnit     string            `json:"journalUnit,omitempty"`
+	MustMatchWithin string            `json:"mustMatchWithin,omitempty"`
+	Prefixes        []string          `json:"prefixes,omitempty"`
+	Patterns        []string          `json:"patterns,omitempty"`
+	Profile         string            `json:"profile,omitempty"`
+	Listen          *UnitListenIntent `json:"listen,omitempty"`
+}
+
+// ExpectedUnitIntent is declared unit + optional liveness for drift/liveness checks.
+type ExpectedUnitIntent struct {
+	Unit     string              `json:"unit"`
+	Liveness *UnitLivenessIntent `json:"liveness,omitempty"`
+}
+
+// UnitJournalSnippet is a capped journalctl -u slice for one declared unit.
+type UnitJournalSnippet struct {
+	Unit  string   `json:"unit"`
+	Lines []string `json:"lines,omitempty"`
+}
+
 // TelemetryProvenance records optional external metric enrichment on HostFacts.
 // Provider is a plain string (e.g. "beszel") so new providers need no model change.
 // Secrets never appear here — only non-secret ids and window metadata.
@@ -101,8 +131,10 @@ type HostFacts struct {
 	Hostname                 string               `json:"hostname,omitempty"`
 	Tags                     []string             `json:"tags,omitempty"`
 	ExpectedServices         []string             `json:"expectedServices,omitempty"`
-	ExpectedUnits            []string             `json:"expectedUnits,omitempty"` // declared systemd unit names (intent)
-	UnitStatuses              []UnitStatusFacts    `json:"unitStatuses,omitempty"`   // observed systemctl show for declared units
+	ExpectedUnits            []string             `json:"expectedUnits,omitempty"`       // declared systemd unit names (intent)
+	ExpectedUnitIntents      []ExpectedUnitIntent `json:"expectedUnitIntents,omitempty"` // unit + liveness for drift
+	UnitStatuses             []UnitStatusFacts    `json:"unitStatuses,omitempty"`        // observed systemctl show
+	UnitJournalSnippets      []UnitJournalSnippet `json:"unitJournalSnippets,omitempty"` // capped journals for liveness
 	StorageMount             string               `json:"storageMount,omitempty"`
 	Reachable                bool                 `json:"reachable"`
 	CPUCores                 int                  `json:"cpuCores,omitempty"`

@@ -292,6 +292,55 @@ func TestParseRejectsInvalidExpectedUnit(t *testing.T) {
 	}
 }
 
+func TestParseAcceptsExpectedUnitLiveness(t *testing.T) {
+	t.Parallel()
+
+	inv, err := inventory.Parse([]byte(`{
+		"version": 1,
+		"servers": [{
+			"id": "home",
+			"ssh": {"host": "home"},
+			"expectedUnits": [{
+				"unit": "relay-os-scheduler.service",
+				"liveness": {
+					"mustMatchWithin": "15m",
+					"prefixes": ["[ops]"],
+					"listen": {"host": "127.0.0.1", "port": 8787}
+				}
+			}]
+		}]
+	}`))
+	if err != nil {
+		t.Fatalf("Parse: %v", err)
+	}
+	l := inv.Servers[0].ExpectedUnits[0].Liveness
+	if l == nil || l.MustMatchWithin != "15m" || len(l.Prefixes) != 1 || l.Listen == nil || l.Listen.Port != 8787 {
+		t.Fatalf("liveness = %#v", l)
+	}
+}
+
+func TestParseRejectsLivenessWithoutWindow(t *testing.T) {
+	t.Parallel()
+
+	_, err := inventory.Parse([]byte(`{
+		"version": 1,
+		"servers": [{
+			"id": "home",
+			"ssh": {"host": "home"},
+			"expectedUnits": [{
+				"unit": "app.service",
+				"liveness": {"prefixes": ["[ops]"]}
+			}]
+		}]
+	}`))
+	if err == nil {
+		t.Fatal("expected error")
+	}
+	if !strings.Contains(err.Error(), "mustMatchWithin") {
+		t.Fatalf("error = %q", err.Error())
+	}
+}
+
 func TestParseRejectsDuplicateExpectedUnit(t *testing.T) {
 	t.Parallel()
 

@@ -82,7 +82,11 @@ func Parse(raw []byte) (*Inventory, error) {
 		}
 		units := make([]ExpectedUnit, 0, len(w.ExpectedUnits))
 		for _, u := range w.ExpectedUnits {
-			units = append(units, ExpectedUnit{Unit: strings.TrimSpace(u.Unit)})
+			eu := ExpectedUnit{Unit: strings.TrimSpace(u.Unit)}
+			if u.Liveness != nil {
+				eu.Liveness = cloneUnitLiveness(u.Liveness)
+			}
+			units = append(units, eu)
 		}
 		inv.Servers = append(inv.Servers, ServerConfig{
 			ID:               w.ID,

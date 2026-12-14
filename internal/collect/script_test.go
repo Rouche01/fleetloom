@@ -56,6 +56,35 @@ func TestBuildRemoteScriptExpectedUnits(t *testing.T) {
 	}
 }
 
+func TestBuildRemoteScriptJournalLiveness(t *testing.T) {
+	t.Parallel()
+
+	script := BuildRemoteScript([]inventory.ExpectedUnit{
+		{
+			Unit: "relay-os-scheduler.service",
+			Liveness: &inventory.UnitLiveness{
+				MustMatchWithin: "15m",
+				Prefixes:        []string{"[ops]"},
+			},
+		},
+		{
+			Unit: "relay-os-admin.service",
+			Liveness: &inventory.UnitLiveness{
+				Listen: &inventory.UnitListenProbe{Port: 8787},
+			},
+		},
+	})
+	if !strings.Contains(script, markerUnitJournals) {
+		t.Fatal("missing unit journals marker")
+	}
+	if !strings.Contains(script, "journalctl --no-pager -q -o short-iso -u 'relay-os-scheduler.service'") {
+		t.Fatalf("expected journalctl for scheduler:\n%s", script)
+	}
+	if strings.Contains(script, "journalctl --no-pager -q -o short-iso -u 'relay-os-admin.service'") {
+		t.Fatal("listen-only unit should not pull journal")
+	}
+}
+
 func TestDoctorScriptDockerFormatProbes(t *testing.T) {
 	t.Parallel()
 

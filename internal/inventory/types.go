@@ -60,10 +60,38 @@ type TelemetryConfig struct {
 	System   string `json:"system,omitempty"`
 }
 
+// UnitListenProbe checks that host:port is listening (status poll uses ss ports).
+type UnitListenProbe struct {
+	Host string `json:"host,omitempty"`
+	Port int    `json:"port"`
+}
+
+// UnitLiveness is optional app-responsiveness intent for an expected unit.
+type UnitLiveness struct {
+	// JournalUnit overrides which unit's journal to read (defaults to ExpectedUnit.Unit).
+	JournalUnit string `json:"journalUnit,omitempty"`
+	// MustMatchWithin is a Go duration string (e.g. "15m") for journal freshness.
+	MustMatchWithin string `json:"mustMatchWithin,omitempty"`
+	// Prefixes are stable log markers the app emits (e.g. "[ops]").
+	Prefixes []string `json:"prefixes,omitempty"`
+	// Patterns are additional substrings (kept small; prefer prefixes).
+	Patterns []string `json:"patterns,omitempty"`
+	// Profile selects a built-in prefix pack (e.g. "generic-heartbeat").
+	Profile string `json:"profile,omitempty"`
+	// Listen requires a TCP listen on host:port (host optional; port checked via ss).
+	Listen *UnitListenProbe `json:"listen,omitempty"`
+}
+
 // ExpectedUnit is a declared systemd unit for drift / liveness intent.
 // Kept separate from ExpectedServices (Docker) so names like "caddy" stay unambiguous.
 type ExpectedUnit struct {
-	Unit string `json:"unit"`
+	Unit     string        `json:"unit"`
+	Liveness *UnitLiveness `json:"liveness,omitempty"`
+}
+
+// KnownLivenessProfiles are built-in journal prefix packs.
+var KnownLivenessProfiles = map[string][]string{
+	"generic-heartbeat": {"heartbeat", "alive", "health ok", "ready"},
 }
 
 // ServerConfig is one inventory entry before defaults are applied.

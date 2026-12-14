@@ -25,7 +25,11 @@ func ResolveServer(server ServerConfig, inv *Inventory) ResolvedServer {
 	services := append([]string(nil), server.ExpectedServices...)
 	units := make([]ExpectedUnit, 0, len(server.ExpectedUnits))
 	for _, u := range server.ExpectedUnits {
-		units = append(units, ExpectedUnit{Unit: strings.TrimSpace(u.Unit)})
+		eu := ExpectedUnit{Unit: strings.TrimSpace(u.Unit)}
+		if u.Liveness != nil {
+			eu.Liveness = cloneUnitLiveness(u.Liveness)
+		}
+		units = append(units, eu)
 	}
 
 	var profile *DeployProfile
@@ -93,6 +97,26 @@ func FindServer(inv *Inventory, id string) (ResolvedServer, bool) {
 		}
 	}
 	return ResolvedServer{}, false
+}
+
+func cloneUnitLiveness(l *UnitLiveness) *UnitLiveness {
+	if l == nil {
+		return nil
+	}
+	out := &UnitLiveness{
+		JournalUnit:     strings.TrimSpace(l.JournalUnit),
+		MustMatchWithin: strings.TrimSpace(l.MustMatchWithin),
+		Prefixes:        append([]string(nil), l.Prefixes...),
+		Patterns:        append([]string(nil), l.Patterns...),
+		Profile:         strings.TrimSpace(l.Profile),
+	}
+	if l.Listen != nil {
+		out.Listen = &UnitListenProbe{
+			Host: strings.TrimSpace(l.Listen.Host),
+			Port: l.Listen.Port,
+		}
+	}
+	return out
 }
 
 func mergeConstraints(defaults, overrides ResourceConstraints) ResourceConstraints {

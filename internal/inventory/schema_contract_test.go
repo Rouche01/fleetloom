@@ -58,6 +58,12 @@ func TestInventorySchemaContract(t *testing.T) {
 	if _, ok := euProps["unit"]; !ok {
 		t.Fatal("schema missing expectedUnit.unit")
 	}
+	if _, ok := euProps["liveness"]; !ok {
+		t.Fatal("schema missing expectedUnit.liveness")
+	}
+	if _, ok := defs["unitLiveness"]; !ok {
+		t.Fatal("missing $defs.unitLiveness")
+	}
 	telem, _ := defs["telemetry"].(map[string]any)
 	if telem == nil {
 		t.Fatal("missing $defs.telemetry")

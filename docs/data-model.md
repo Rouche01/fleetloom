@@ -136,6 +136,8 @@ Inventory may allow extra tags via `defaults.customTags`. Unknown tags are rejec
 | `unexpected_running` | Running container outside expected set (when that check applies). |
 | `missing_expected_unit` | Declared expected systemd unit missing or `LoadState=not-found`. |
 | `unit_not_active` | Declared unit present but `ActiveState` is not `active`/`activating`. |
+| `unit_liveness_stale` | Unit is active but journal lacks declared prefixes/patterns within `mustMatchWithin`. |
+| `unit_liveness_listen` | Declared listen port is not present in `ss` listening ports. |
 
 ### Policy rule types / finding kinds
 

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"regexp"
 	"strings"
+	"time"
 )
 
 var (
@@ -136,6 +137,9 @@ func validateServer(server ServerConfig, index int, allowed map[string]struct{})
 			return inventoryErrorf("invalid inventory: %s.expectedUnits.%d.unit: duplicate unit %q", prefix, ui, unit)
 		}
 		seenUnits[unit] = struct{}{}
+		if err := validateUnitLiveness(eu.Liveness, fmt.Sprintf("%s.expectedUnits.%d.liveness", prefix, ui)); err != nil {
+			return err
+		}
 	}
 	if mount := strings.TrimSpace(server.StorageMount); mount != "" {
 		if !strings.HasPrefix(mount, "/") {
@@ -150,6 +154,89 @@ func validateServer(server ServerConfig, index int, allowed map[string]struct{})
 	}
 
 	return validateConstraints(server.Constraints, prefix+".constraints")
+}
+
+const (
+	maxLivenessPrefixes = 16
+	maxLivenessPatterns = 16
+	maxLivenessTokenLen = 64
+)
+
+func validateUnitLiveness(l *UnitLiveness, prefix string) error {
+	if l == nil {
+		return nil
+	}
+	if ju := strings.TrimSpace(l.JournalUnit); ju != "" && !expectedUnitPattern.MatchString(ju) {
+		return inventoryErrorf("invalid inventory: %s.journalUnit: must be a .service, .timer, or .socket unit name", prefix)
+	}
+	if d := strings.TrimSpace(l.MustMatchWithin); d != "" {
+		if _, err := parseLivenessDuration(d); err != nil {
+			return inventoryErrorf("invalid inventory: %s.mustMatchWithin: %v", prefix, err)
+		}
+	}
+	if err := validateLivenessTokens(l.Prefixes, prefix+".prefixes", maxLivenessPrefixes); err != nil {
+		return err
+	}
+	if err := validateLivenessTokens(l.Patterns, prefix+".patterns", maxLivenessPatterns); err != nil {
+		return err
+	}
+	if p := strings.TrimSpace(l.Profile); p != "" {
+		if _, ok := KnownLivenessProfiles[p]; !ok {
+			return inventoryErrorf("invalid inventory: %s.profile: unknown liveness profile %q", prefix, p)
+		}
+	}
+	hasJournal := len(l.Prefixes) > 0 || len(l.Patterns) > 0 || strings.TrimSpace(l.Profile) != ""
+	if hasJournal && strings.TrimSpace(l.MustMatchWithin) == "" {
+		return inventoryErrorf("invalid inventory: %s.mustMatchWithin: required when prefixes, patterns, or profile are set", prefix)
+	}
+	if l.Listen != nil {
+		if l.Listen.Port < 1 || l.Listen.Port > 65535 {
+			return inventoryErrorf("invalid inventory: %s.listen.port: must be between 1 and 65535", prefix)
+		}
+		if l.Listen.Host != "" && strings.TrimSpace(l.Listen.Host) == "" {
+			return inventoryErrorf("invalid inventory: %s.listen.host: must not be empty when set", prefix)
+		}
+	}
+	if !hasJournal && l.Listen == nil {
+		return inventoryErrorf("invalid inventory: %s: set listen and/or journal prefixes/patterns/profile", prefix)
+	}
+	return nil
+}
+
+func validateLivenessTokens(items []string, prefix string, max int) error {
+	if len(items) > max {
+		return inventoryErrorf("invalid inventory: %s: at most %d entries", prefix, max)
+	}
+	for i, raw := range items {
+		s := strings.TrimSpace(raw)
+		if s == "" {
+			return inventoryErrorf("invalid inventory: %s.%d: must not be empty", prefix, i)
+		}
+		if len(s) > maxLivenessTokenLen {
+			return inventoryErrorf("invalid inventory: %s.%d: must be at most %d characters", prefix, i, maxLivenessTokenLen)
+		}
+	}
+	return nil
+}
+
+// parseLivenessDuration accepts Go durations (e.g. 15m, 1h) capped at 24h.
+func parseLivenessDuration(raw string) (time.Duration, error) {
+	d, err := time.ParseDuration(strings.TrimSpace(raw))
+	if err != nil {
+		return 0, fmt.Errorf("must be a duration like 15m or 1h")
+	}
+	if d <= 0 {
+		return 0, fmt.Errorf("must be > 0")
+	}
+	if d > 24*time.Hour {
+		return 0, fmt.Errorf("must be at most 24h")
+	}
+	return d, nil
+}
+
+// ParseLivenessDuration is the exported helper for collect/analyze.
+func ParseLivenessDuration(raw string) (time.Duration, error) {
+	return parseLivenessDuration(raw)
 }
 
 func validateDeployProfile(p *DeployProfile, prefix string) error {
