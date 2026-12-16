@@ -18,13 +18,14 @@ import (
 
 func newPlaceCmd() *cobra.Command {
 	var (
-		name           string
-		tags           []string
-		requiredTags   []string
-		forbiddenTags  []string
-		antiAffinity   []string
-		minRAMMB       int64
-		minDiskGB      float64
+		name             string
+		runtime          string
+		tags             []string
+		requiredTags     []string
+		forbiddenTags    []string
+		antiAffinity     []string
+		minRAMMB         int64
+		minDiskGB        float64
 		maxLoadPerCore   float64
 		minCPUCores      int
 		expectedCpuCores float64
@@ -68,6 +69,11 @@ Natural-language intent should be reduced to these fields first (for example by 
 				if err != nil {
 					return err
 				}
+				for i := range reqs {
+					if err := model.ValidateWorkloadRequest(&reqs[i], model.WorkloadSourceOpts{}); err != nil {
+						return fmt.Errorf("plan workload[%d]: %w", i, err)
+					}
+				}
 				result, err := a.PlaceBatch(context.Background(), reqs)
 				if err != nil {
 					return err
@@ -86,6 +92,7 @@ Natural-language intent should be reduced to these fields first (for example by 
 
 			in := placeBuildInput{
 				Name:             name,
+				Runtime:          runtime,
 				Tags:             tags,
 				RequiredTags:     requiredTags,
 				ForbiddenTags:    forbiddenTags,
@@ -148,6 +155,7 @@ Natural-language intent should be reduced to these fields first (for example by 
 	}
 
 	cmd.Flags().StringVar(&name, "name", "", "workload name (required unless --request-file/--from-compose/--preset sets it)")
+	cmd.Flags().StringVar(&runtime, "runtime", "", "placement runtime: docker (default) or systemd (opt-in; not with --from-compose/preset)")
 	cmd.Flags().StringSliceVar(&tags, "tag", nil, "workload tag (repeatable), e.g. storage-heavy")
 	cmd.Flags().StringSliceVar(&requiredTags, "required-tag", nil, "hard-required host tag (repeatable)")
 	cmd.Flags().StringSliceVar(&forbiddenTags, "forbidden-tag", nil, "hard-forbidden host tag (repeatable)")
@@ -205,6 +213,7 @@ func printCandidates(out io.Writer, decision model.PlacementDecision, explain bo
 
 type placeBuildInput struct {
 	Name             string
+	Runtime          string
 	Tags             []string
 	RequiredTags     []string
 	ForbiddenTags    []string
@@ -259,6 +268,7 @@ func buildWorkloadRequest(in placeBuildInput) (model.WorkloadRequest, error) {
 
 	overlay := model.WorkloadRequest{
 		Name:                 in.Name,
+		Runtime:              in.Runtime,
 		Tags:                 in.Tags,
 		RequiredTags:         in.RequiredTags,
 		ForbiddenTags:        in.ForbiddenTags,
@@ -278,6 +288,9 @@ func buildWorkloadRequest(in placeBuildInput) (model.WorkloadRequest, error) {
 
 	if strings.TrimSpace(req.Name) == "" {
 		return req, fmt.Errorf("--name is required (or set name via --request-file/--from-compose/--preset)")
+	}
+	if err := model.ValidateWorkloadRequest(&req, model.WorkloadSourceOpts{FromCompose: in.FromCompose != ""}); err != nil {
+		return req, err
 	}
 	return req, nil
 }

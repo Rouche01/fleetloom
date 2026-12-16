@@ -76,6 +76,9 @@ func ApplyPreset(req model.WorkloadRequest, name string) (model.WorkloadRequest,
 	if strings.TrimSpace(req.Name) != "" {
 		out.Name = req.Name
 	}
+	if strings.TrimSpace(req.Runtime) != "" {
+		out.Runtime = req.Runtime
+	}
 	if len(req.Tags) > 0 {
 		out.Tags = append([]string(nil), req.Tags...)
 	}

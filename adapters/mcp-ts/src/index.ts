@@ -89,6 +89,12 @@ const workloadFields = {
     .min(1)
     .optional()
     .describe("Workload / service name, e.g. nextcloud or batch-worker"),
+  runtime: z
+    .enum(["docker", "systemd"])
+    .optional()
+    .describe(
+      "Placement runtime. Omit or docker = container/Compose path (default). systemd = opt-in host unit placement (advisory). Do not combine systemd with composePath or Docker presets.",
+    ),
   tags: z
     .array(z.enum(TAGS))
     .optional()
@@ -540,6 +546,20 @@ async function main() {
             new Error("name, composePath, or preset is required"),
           );
         }
+        if (args.runtime === "systemd" && args.composePath?.trim()) {
+          return errorResult(
+            new Error(
+              'runtime "systemd" cannot be combined with composePath (Compose is Docker-only)',
+            ),
+          );
+        }
+        if (args.runtime === "systemd" && args.preset?.trim()) {
+          return errorResult(
+            new Error(
+              'runtime "systemd" cannot be combined with preset (presets are Docker-only)',
+            ),
+          );
+        }
         const cfg = {
           ...config,
           inventory: resolveInventory(config.inventory, args.inventory),
@@ -549,6 +569,7 @@ async function main() {
           {
             // Keep name empty when inferring from compose/preset so those sources can name the workload.
             name: args.name?.trim() || undefined,
+            runtime: args.runtime,
             tags: args.tags,
             requiredTags: args.requiredTags,
             forbiddenTags: args.forbiddenTags,
@@ -604,24 +625,37 @@ async function main() {
         };
         const payload = await placeWorkloads(
           cfg,
-          workloads.map((w, i) => ({
-            name: w.name?.trim() || w.preset?.trim() || `workload-${i + 1}`,
-            tags: w.tags,
-            requiredTags: w.requiredTags,
-            forbiddenTags: w.forbiddenTags,
-            antiAffinityServices: w.antiAffinityServices,
-            minMemoryFreeMb: w.minMemoryFreeMb,
-            minDiskFreeGb: w.minDiskFreeGb,
-            maxLoadPerCore: w.maxLoadPerCore,
-            minCpuCores: w.minCpuCores,
-            expectedCpuCores: w.expectedCpuCores,
-            requiredPorts: w.requiredPorts,
-            needsGpu: w.needsGpu,
-            minVramMb: w.minVramMb,
-            stateful: w.stateful,
-            notes: w.notes,
-            preset: w.preset,
-          })),
+          workloads.map((w, i) => {
+            if (w.runtime === "systemd" && w.composePath?.trim()) {
+              throw new Error(
+                `workload[${i}]: runtime "systemd" cannot be combined with composePath (Compose is Docker-only)`,
+              );
+            }
+            if (w.runtime === "systemd" && w.preset?.trim()) {
+              throw new Error(
+                `workload[${i}]: runtime "systemd" cannot be combined with preset (presets are Docker-only)`,
+              );
+            }
+            return {
+              name: w.name?.trim() || w.preset?.trim() || `workload-${i + 1}`,
+              runtime: w.runtime,
+              tags: w.tags,
+              requiredTags: w.requiredTags,
+              forbiddenTags: w.forbiddenTags,
+              antiAffinityServices: w.antiAffinityServices,
+              minMemoryFreeMb: w.minMemoryFreeMb,
+              minDiskFreeGb: w.minDiskFreeGb,
+              maxLoadPerCore: w.maxLoadPerCore,
+              minCpuCores: w.minCpuCores,
+              expectedCpuCores: w.expectedCpuCores,
+              requiredPorts: w.requiredPorts,
+              needsGpu: w.needsGpu,
+              minVramMb: w.minVramMb,
+              stateful: w.stateful,
+              notes: w.notes,
+              preset: w.preset,
+            };
+          }),
         );
         return textResult(payload);
       } catch (err) {
@@ -721,6 +755,20 @@ async function main() {
             new Error("name, composePath, or preset is required"),
           );
         }
+        if (args.runtime === "systemd" && args.composePath?.trim()) {
+          return errorResult(
+            new Error(
+              'runtime "systemd" cannot be combined with composePath (Compose is Docker-only)',
+            ),
+          );
+        }
+        if (args.runtime === "systemd" && args.preset?.trim()) {
+          return errorResult(
+            new Error(
+              'runtime "systemd" cannot be combined with preset (presets are Docker-only)',
+            ),
+          );
+        }
         const cfg = {
           ...config,
           inventory: resolveInventory(config.inventory, args.inventory),
@@ -729,6 +777,7 @@ async function main() {
           cfg,
           {
             name: args.name?.trim() || undefined,
+            runtime: args.runtime,
             tags: args.tags,
             requiredTags: args.requiredTags,
             forbiddenTags: args.forbiddenTags,

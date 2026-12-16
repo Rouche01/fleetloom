@@ -250,12 +250,14 @@ Ask your MCP client things like:
 
 Expected model behavior:
 
-1. Infer a `WorkloadRequest` per [`schemas/workload-request-v1.json`](../schemas/workload-request-v1.json) (`name`, `tags`, `requiredTags` / `forbiddenTags`, `antiAffinityServices`, `minMemoryFreeMb`, `minDiskFreeGb`, `expectedCpuCores` when CPU demand is known, `stateful`, ports/GPU as needed)
+1. Infer a `WorkloadRequest` per [`schemas/workload-request-v1.json`](../schemas/workload-request-v1.json) (`name`, optional `runtime` `docker`|`systemd`, `tags`, `requiredTags` / `forbiddenTags`, `antiAffinityServices`, `minMemoryFreeMb`, `minDiskFreeGb`, `expectedCpuCores` when CPU demand is known, `stateful`, ports/GPU as needed)
 2. Call `place_service` (or `place_workloads` for several services)
 3. Optionally call `advise_deploy` (same workload, optional `serverId`) for networking/stack/memory checklist grounded in that host
 4. **Never invent `recommendedServerId` or host topology** — Fleetloom decides placement and reports live proxy/Compose conventions
 
 `expectedCpuCores` is optional demand (steady-state cores kept busy). Agents may infer it from the user’s wording, a preset, or Compose CPU reservations. It requires **CLI ≥ v0.6.0**; if the field is sent and the CLI does not echo it, the adapter returns an upgrade error. Distinct from `minCpuCores` (host size floor). Details: [data model](data-model.md#workload-cpu-floor-vs-demand).
+
+`runtime` defaults to Docker when omitted. Set `runtime: "systemd"` only for host-unit placement (opt-in). Do not combine `systemd` with `composePath` / `--from-compose` or Docker presets. Explicit `runtime` requires **CLI ≥ v0.9.0** (echo check); older CLIs drop the field.
 
 Example structured args after NL inference (WorkloadRequest fields only):
 

@@ -89,6 +89,7 @@
       "@id": "fl:expectedCpuCores",
       "@type": "xsd:double"
     },
+    "runtime": "fl:runtime",
     "maxLoadPerCore": {
       "@id": "fl:maxLoadPerCore",
       "@type": "xsd:double"

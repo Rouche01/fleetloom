@@ -212,6 +212,9 @@ func (a *App) AdviseDeploy(ctx context.Context, req model.WorkloadRequest, hostI
 	if strings.TrimSpace(req.Name) == "" {
 		return nil, fmt.Errorf("workload name is required")
 	}
+	if err := model.ValidateWorkloadRequest(&req, model.WorkloadSourceOpts{}); err != nil {
+		return nil, err
+	}
 	inv, err := a.loadInventory()
 	if err != nil {
 		return nil, err

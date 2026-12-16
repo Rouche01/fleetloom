@@ -1,9 +1,16 @@
 package model
 
+// Workload runtime kinds for placement. Empty Runtime on WorkloadRequest means docker.
+const (
+	RuntimeDocker  = "docker"
+	RuntimeSystemd = "systemd"
+)
+
 // WorkloadRequest is the only input the placement scorer accepts.
 // Natural-language intent must be reduced to these fields first.
 type WorkloadRequest struct {
 	Name                 string   `json:"name"`
+	Runtime              string   `json:"runtime,omitempty"` // docker (default) | systemd
 	Tags                 []string `json:"tags,omitempty"`
 	RequiredTags         []string `json:"requiredTags,omitempty"`
 	ForbiddenTags        []string `json:"forbiddenTags,omitempty"`

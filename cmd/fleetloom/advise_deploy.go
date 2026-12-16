@@ -16,13 +16,14 @@ import (
 
 func newAdviseDeployCmd() *cobra.Command {
 	var (
-		name           string
-		tags           []string
-		requiredTags   []string
-		forbiddenTags  []string
-		antiAffinity   []string
-		minRAMMB       int64
-		minDiskGB      float64
+		name             string
+		runtime          string
+		tags             []string
+		requiredTags     []string
+		forbiddenTags    []string
+		antiAffinity     []string
+		minRAMMB         int64
+		minDiskGB        float64
 		maxLoadPerCore   float64
 		minCPUCores      int
 		expectedCpuCores float64
@@ -47,6 +48,7 @@ Never executes deploys — use the brief to write Compose / proxy config accurat
 		RunE: func(cmd *cobra.Command, args []string) error {
 			req, err := buildWorkloadRequest(placeBuildInput{
 				Name:             name,
+				Runtime:          runtime,
 				Tags:             tags,
 				RequiredTags:     requiredTags,
 				ForbiddenTags:    forbiddenTags,
@@ -82,6 +84,7 @@ Never executes deploys — use the brief to write Compose / proxy config accurat
 	}
 
 	cmd.Flags().StringVar(&name, "name", "", "workload name (required unless --request-file/--from-compose/--preset sets it)")
+	cmd.Flags().StringVar(&runtime, "runtime", "", "placement runtime: docker (default) or systemd (opt-in; not with --from-compose/preset)")
 	cmd.Flags().StringSliceVar(&tags, "tag", nil, "workload tag (repeatable)")
 	cmd.Flags().StringSliceVar(&requiredTags, "required-tag", nil, "hard-required host tag (repeatable)")
 	cmd.Flags().StringSliceVar(&forbiddenTags, "forbidden-tag", nil, "hard-forbidden host tag (repeatable)")
