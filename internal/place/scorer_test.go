@@ -466,3 +466,73 @@ func TestScoreSystemdReusesCapacityHardRules(t *testing.T) {
 		t.Fatal("systemd place must still enforce memory floor")
 	}
 }
+
+func TestScoreBatchSystemdReservesUnitsNotContainers(t *testing.T) {
+	t.Parallel()
+
+	servers := []inventory.ResolvedServer{
+		{ID: "a", Name: "A"},
+		{ID: "b", Name: "B"},
+	}
+	snap := &model.FleetSnapshot{Hosts: []model.HostFacts{
+		{ServerID: "a", Name: "A", Reachable: true, MemoryAvailMB: 8000, DiskFreeGB: 100, CPUCores: 4},
+		{ServerID: "b", Name: "B", Reachable: true, MemoryAvailMB: 8000, DiskFreeGB: 100, CPUCores: 4},
+	}}
+	reqs := []model.WorkloadRequest{
+		{
+			Name:                 "relay-os-scheduler",
+			Runtime:              model.RuntimeSystemd,
+			MinMemoryFreeMB:      512,
+			AntiAffinityServices: []string{"relay-os-scheduler"},
+		},
+		{
+			Name:                 "relay-os-worker",
+			Runtime:              model.RuntimeSystemd,
+			MinMemoryFreeMB:      512,
+			AntiAffinityServices: []string{"relay-os-scheduler"},
+		},
+	}
+	plan := place.ScoreBatch(reqs, servers, snap, place.Options{})
+	if plan.Steps[0].RecommendedServerID == "" {
+		t.Fatalf("step0 needs a host: %#v", plan.Steps[0])
+	}
+	if plan.Steps[1].RecommendedServerID == "" {
+		t.Fatalf("step1 needs a host: %#v", plan.Steps[1])
+	}
+	if plan.Steps[0].RecommendedServerID == plan.Steps[1].RecommendedServerID {
+		t.Fatalf("systemd anti-affinity should spread scheduler/worker across hosts; both on %q (%s)",
+			plan.Steps[0].RecommendedServerID, plan.Summary)
+	}
+
+	// Original snapshot must be unchanged (no fake containers leaked).
+	for _, h := range snap.Hosts {
+		if len(h.Containers) != 0 {
+			t.Fatalf("batch must not mutate caller's containers: %#v", h.Containers)
+		}
+		if len(h.ExpectedUnits) != 0 {
+			t.Fatalf("batch must not mutate caller's expectedUnits: %#v", h.ExpectedUnits)
+		}
+	}
+}
+
+func TestScoreBatchSystemdSubtractsCapacity(t *testing.T) {
+	t.Parallel()
+
+	servers := []inventory.ResolvedServer{
+		{ID: "only", Name: "Only", Constraints: inventory.ResourceConstraints{MinMemoryFreeMb: ptrFloat(256)}},
+	}
+	snap := &model.FleetSnapshot{Hosts: []model.HostFacts{
+		{ServerID: "only", Name: "Only", Reachable: true, MemoryAvailMB: 3000, DiskFreeGB: 40, CPUCores: 4},
+	}}
+	reqs := []model.WorkloadRequest{
+		{Name: "a", Runtime: model.RuntimeSystemd, MinMemoryFreeMB: 2000},
+		{Name: "b", Runtime: model.RuntimeSystemd, MinMemoryFreeMB: 2000},
+	}
+	plan := place.ScoreBatch(reqs, servers, snap, place.Options{})
+	if plan.Steps[0].RecommendedServerID != "only" {
+		t.Fatalf("step0 = %q", plan.Steps[0].RecommendedServerID)
+	}
+	if !plan.Steps[1].NeedsNewServer {
+		t.Fatal("expected second systemd workload to need a new server after virtual mem subtraction")
+	}
+}

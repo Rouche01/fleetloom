@@ -95,7 +95,7 @@ func BuildDeploymentBrief(servers []inventory.ResolvedServer, snap *model.FleetS
 	headroom := HostHeadroom(facts, server.Constraints)
 
 	if model.IsSystemdRuntime(req) {
-		unit := suggestUnitName(req.Name)
+		unit := inventory.SuggestUnitName(req.Name)
 		networking := networkingAdviceSystemd(server, facts, req)
 		storageTarget := suggestStorageTarget(server, facts, req)
 		checklist := buildSystemdChecklist(server, facts, networking, req, unit, storageTarget)
@@ -397,29 +397,6 @@ func suggestMemoryLimit(req model.WorkloadRequest, headroom model.HostHeadroom) 
 		return (budget / 256) * 256
 	}
 	return budget
-}
-
-func suggestUnitName(workloadName string) string {
-	name := strings.TrimSpace(workloadName)
-	if inventory.ValidExpectedUnitName(name) {
-		return name
-	}
-	base := sanitizePathSegment(name)
-	if base == "" {
-		base = "app"
-	}
-	// Strip a mistaken non-unit suffix before adding .service.
-	for _, suf := range []string{".service", ".timer", ".socket"} {
-		if strings.HasSuffix(base, suf) {
-			base = strings.TrimSuffix(base, suf)
-			break
-		}
-	}
-	candidate := base + ".service"
-	if inventory.ValidExpectedUnitName(candidate) {
-		return candidate
-	}
-	return candidate
 }
 
 func buildSystemdChecklist(server inventory.ResolvedServer, facts model.HostFacts, net model.NetworkingAdvice, req model.WorkloadRequest, unit, storageTarget string) []string {
