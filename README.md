@@ -1,119 +1,145 @@
 # Fleetloom
 
-Your AI assistant knows your code. Now it knows your servers.
+**Ask your AI assistant where a service should run, or why a server is broken. Fleetloom checks your real hosts over SSH and answers with facts, not guesses.**
 
-**Website:** [fleetloom.theemate.com](https://fleetloom.theemate.com) · **Docs:** [how it works](https://fleetloom.theemate.com/docs/how-it-works/) · [all docs](https://fleetloom.theemate.com/docs/) · **Feedback:** [Discussions](https://github.com/Rouche01/fleetloom/discussions/1)
+<p align="center">
+  <img src="site/public/assets/demo/hero.gif" alt="Asking Cursor where to deploy a project; Fleetloom answers with a named host and the reasons" width="720">
+</p>
 
-Fleetloom is an MCP server and CLI. Ask Cursor, Claude, or any MCP client where a service should run, and Fleetloom checks your real hosts over SSH and answers with a named host and the reasons — or tells you that you need another machine. It also works on its own from the terminal. **AI explains. Fleetloom calculates:** the model never picks the host; recommendations come from deterministic checks, and the model only puts them into words.
+<p align="center">
+  <a href="site/public/assets/demo/demo.mp4">Watch the 46s demo</a> ·
+  <a href="https://fleetloom.theemate.com">Website</a> ·
+  <a href="https://fleetloom.theemate.com/docs/">Docs</a> ·
+  <a href="https://github.com/Rouche01/fleetloom/discussions/1">Feedback</a>
+</p>
 
-**Requirements:** hosts you can reach with local `ssh`, ideally running Docker (**preferred** for placement and container stats). Opt-in **`runtime=systemd`** placement ranks hosts for host units (advisory checklist only — no remote `systemctl`). **Systemd `expectedUnits`** cover observe (drift, liveness, diagnose) after you install. **Tailscale is optional** — great for access + `discover`, but not required for `status` / `place`.
+**AI explains. Fleetloom calculates.** The model never picks the host or reads your raw logs. Fleetloom polls your servers read-only, runs deterministic checks in Go, and hands the model the result to put into words. If nothing fits, it tells you that you need another machine.
 
-**Safety:** remote access is **read-only** (probe commands over `ssh`; nothing installed or uploaded). Details: [safety](https://fleetloom.theemate.com/docs/safety/).
-
-### Demo
-
-`fleetloom status` → ask Cursor where to deploy a real project (TokenLedger) → deterministic placement on the fleet:
-
-<video src="site/public/assets/demo/demo.mp4" controls poster="site/public/assets/demo/demo-poster.jpg" width="720"></video>
-
-[Watch the demo](site/public/assets/demo/demo.mp4) · [stills](site/public/assets/demo/)
-
-## Stack
-
-- **Core / CLI:** Go (`cmd/fleetloom`, `internal/…`)
-- **MCP server:** thin TypeScript wrapper (`@fleetloom/mcp`) around the Go CLI’s `--json` output — works in Cursor, Claude Desktop/Code, VS Code, Windsurf, and other MCP clients
-- Placement stays **deterministic**; natural-language intent may later fill a structured `WorkloadRequest`, but never picks the host
-
-## Status
-
-Go core + CLI + MCP adapter (`@fleetloom/mcp` on npm) are in place. Packaging: GitHub Releases, Homebrew, and npx. Site: [fleetloom.theemate.com](https://fleetloom.theemate.com). See [install](https://fleetloom.theemate.com/docs/install/) and [MCP](https://fleetloom.theemate.com/docs/mcp/). Maintainer release checklist: [docs/release.md](docs/release.md).
-
-## Install
-
-Full options (Homebrew, Release binary, `go install`): [install docs](https://fleetloom.theemate.com/docs/install/).
+## Try it in 30 seconds (no servers, no SSH)
 
 ```bash
 brew install --cask Rouche01/fleetloom/fleetloom
-fleetloom status --demo   # bundled sample fleet, no SSH
-fleetloom init            # ~/.config/fleetloom/servers.json — edit your hosts
-fleetloom status          # needs working SSH to inventory hosts
+
+fleetloom status --demo            # a sample 2-host fleet
+fleetloom place --demo             # where should a sample workload run?
+fleetloom diagnose vps-1 --demo    # why is the sample VPS unhappy?
 ```
 
-### MCP server
+## What it answers
 
-Works with any MCP client. Fastest path in Cursor:
+You have a handful of boxes (a homelab, a few VPSes, some machines on Tailscale) and you keep asking:
 
-1. Install the CLI (above) and ensure `fleetloom` is on your `PATH`
-2. Click **Add to Cursor**:
+| Question | Command | What you get |
+| --- | --- | --- |
+| *Where should this new service run?* | `fleetloom place` | A ranked host with reasons, rejected hosts with why, or "you need another server" |
+| *Do I have room for one more Postgres?* | `fleetloom headroom` | Capacity above your floors, per host and per tag, plus next-server sizing when tight |
+| *Why does this host look broken?* | `fleetloom diagnose <host>` | Redacted findings from recent logs: OOM kills, full disks, restart loops, expired TLS, and more |
+| *What's actually running where?* | `fleetloom status` | Pressure, drift from what you declared, and policy violations across the fleet |
+
+All of these work from the terminal or from your AI assistant over MCP.
+
+## Diagnose: "why is this host broken?"
+
+When a service falls over, you usually SSH in and work through `journalctl`, `dmesg` and `docker logs` by hand. `fleetloom diagnose` does that pass for you:
+
+```bash
+fleetloom diagnose vps-1               # last 6h
+fleetloom diagnose vps-1 --since 12h   # up to 72h
+```
+
+- **Pulls a capped, time-boxed slice** of the journal, kernel log, unhealthy containers' logs and your declared systemd units
+- **Matches a fixed signature catalog** in Go: `oom-kill`, `disk-full`, `restart-loop`, `tls-error`, `conn-refused`, `segfault`, `auth-failure`, and others
+- **Redacts secrets** before anything leaves the command. There is no flag to turn redaction off.
+- **Suggests fixes** like a copy-pasteable `systemctl restart …`, but never runs them
+
+In the demo, a single run on `vps-1` shows that Postgres was OOM-killed, Docker ran out of disk, the Postgres container restarted 9 times, and Caddy's TLS certificate had expired. Ask *"why is vps-1 unhealthy?"* in Cursor and the assistant explains those findings without ever seeing a raw log line.
+
+Empty findings mean no known signature matched. They don't mean the host is healthy. [Diagnose docs](https://fleetloom.theemate.com/docs/diagnose/)
+
+## Why you can trust the answers
+
+- **Deterministic:** the same fleet and the same request give the same answer. No LLM picks anything.
+- **Read-only:** probe commands run over your existing `ssh`. Nothing is installed, uploaded, restarted or changed. [Exactly what runs](https://fleetloom.theemate.com/docs/safety/)
+- **No agents:** one CLI on your machine plus your SSH config. Tailscale is optional.
+- **Honest about gaps:** if a probe fails (no Docker access, a bad mount), the host shows as *degraded* with a fix hint instead of looking healthy.
+
+## Use it from your AI assistant
+
+Works with Cursor, Claude Desktop, Claude Code, VS Code, Windsurf and any other MCP client.
+
+1. Install the CLI (above) and make sure `fleetloom` is on your `PATH`
+2. In Cursor, click:
 
 [![Add to Cursor](https://cursor.com/deeplink/mcp-install-dark.svg)](cursor://anysphere.cursor-deeplink/mcp/install?name=fleetloom&config=eyJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsIkBmbGVldGxvb20vbWNwQDAuOS4wIl0sImVudiI6eyJGTEVFVExPT01fQklOIjoiZmxlZXRsb29tIiwiRkxFRVRMT09NX0lOVkVOVE9SWSI6In4vLmNvbmZpZy9mbGVldGxvb20vc2VydmVycy5qc29uIn19)
 
-Claude Desktop, Claude Code, VS Code, Windsurf, and troubleshooting (`spawn npx ENOENT`): [MCP docs](https://fleetloom.theemate.com/docs/mcp/).
+Or add it manually:
 
-### Listings
+```bash
+npx -y @fleetloom/mcp@0.9.0
+```
+
+Then ask things like *"Where should I deploy this project?"*, *"Do I have headroom for another Postgres?"* or *"Why is vps-1 unhealthy?"*
+
+Other clients and troubleshooting (`spawn npx ENOENT`): [MCP docs](https://fleetloom.theemate.com/docs/mcp/)
+
+## Use your own servers
+
+```bash
+fleetloom init       # creates ~/.config/fleetloom/servers.json
+                     # add each host's SSH alias, a few tags, expected services
+fleetloom doctor     # checks SSH, tools and Docker permissions
+fleetloom status     # live inventory
+```
+
+On Tailscale? `fleetloom discover --write discovered.servers.json` drafts the inventory for you to review.
+
+Then place a workload:
+
+```bash
+fleetloom place --name batch-worker --min-ram-mb 2048 --min-disk-gb 20 --tag internal-only
+fleetloom place --preset nextcloud
+```
+
+Field-by-field guide: [inventory](https://fleetloom.theemate.com/docs/inventory/) · Other install options (release binary, `go install`): [install](https://fleetloom.theemate.com/docs/install/)
+
+## More commands
+
+| You want to… | Run |
+| --- | --- |
+| Deep-dive one host | `fleetloom host <id>` |
+| Find a service by name, image, Compose project or port | `fleetloom find <query>` |
+| Compare hosts side by side | `fleetloom compare a b …` |
+| Plan several workloads at once | `fleetloom place --plan file.json` |
+| Get a deploy checklist (proxy, stack, memory) | `fleetloom advise-deploy …` |
+| Relieve a stressed host (advisory only) | `fleetloom rebalance` |
+| Pending reboots, kernel updates, failed units | `fleetloom maintenance` |
+| Enrich polls with Beszel history (optional) | `fleetloom telemetry login` |
+
+Docker is the default runtime. systemd placement is opt-in with `--runtime systemd`. Full table: [how it works](https://fleetloom.theemate.com/docs/how-it-works/)
+
+## Listings
 
 [![Rouche01/fleetloom MCP server](https://glama.ai/mcp/servers/Rouche01/fleetloom/badges/score.svg)](https://glama.ai/mcp/servers/Rouche01/fleetloom)
 [![Fleetloom MCP on mcprush](https://mcprush.com/badge/fleetloom-mcp/score.svg)](https://mcprush.com/to/fleetloom-mcp?ref=badge)
 [![Fleetloom — listed on Serverdex](https://serverdex.io/brand/badge.svg)](https://serverdex.io/server/io-github-rouche01-fleetloom?utm_source=badge)
 
-Browse tools and scores on [Glama](https://glama.ai/mcp/servers/Rouche01/fleetloom), [mcprush](https://mcprush.com/to/fleetloom-mcp), and [Serverdex](https://serverdex.io/server/io-github-rouche01-fleetloom), or try the server online with [MCP Inspector](https://glama.ai/mcp/inspector).
+## Design principles
 
-## Quick start
+- Central CLI over SSH first, with no agent on every host; Tailscale optional
+- Read-only remote probes ([safety](https://fleetloom.theemate.com/docs/safety/))
+- Deterministic rules first; natural language only at the edges
+- Thin product: doesn't reinvent Beszel or Netdata, and can optionally enrich from a Beszel Hub ([telemetry](https://fleetloom.theemate.com/docs/telemetry/))
+- Shared vocabulary for hosts, workloads and drift in the [data model](https://fleetloom.theemate.com/docs/data-model/); JSON Schema and JSON-LD in [`schemas/`](schemas/)
 
-```bash
-fleetloom init
-# edit ~/.config/fleetloom/servers.json
+## Contributing
 
-fleetloom status
-fleetloom status --json
-
-fleetloom place \
-  --name batch-worker \
-  --tag cpu-heavy --tag internal-only \
-  --min-ram-mb 2048 --min-disk-gb 20
-
-# Opt-in systemd placement (demo fleet; no SSH / no remote enable)
-# home-box has jobsync.service → anti-affinity + required internal-only may need a new host
-fleetloom place --demo \
-  --runtime systemd \
-  --name relay-os-worker \
-  --required-tag internal-only \
-  --min-ram-mb 512 \
-  --anti-affinity jobsync \
-  --advise
-
-fleetloom list-servers
-fleetloom list-servers --live --json
-
-# Optional: draft inventory from Tailscale (review before adopting)
-fleetloom discover
-fleetloom discover --write discovered.servers.json
-```
-
-From a repo checkout (dev):
+Go core (`cmd/fleetloom`, `internal/…`) with a thin TypeScript MCP wrapper (`adapters/mcp-ts`) around the CLI's `--json` output.
 
 ```bash
 go test ./...
-go run ./cmd/fleetloom version
-go run ./cmd/fleetloom init
-go run ./cmd/fleetloom status -i servers.json
+go run ./cmd/fleetloom status --demo
 ```
 
-## Server inventory
+Ideas, bugs and "it didn't work on my setup" reports are all welcome in [Discussions](https://github.com/Rouche01/fleetloom/discussions/1). Maintainer release checklist: [docs/release.md](docs/release.md)
 
-Fleetloom reads a typed JSON inventory of SSH hosts (`servers.json`).
-
-Full field-by-field guide: [inventory](https://fleetloom.theemate.com/docs/inventory/).
-
-## Interfaces
-
-- **CLI:** `fleetloom status`, `fleetloom place`, `fleetloom list-servers`, `discover`, `init` — [install](https://fleetloom.theemate.com/docs/install/)
-- **MCP:** `npx -y @fleetloom/mcp@0.9.0` → status/place/doctor/maintenance/headroom/rebalance/advise-deploy and more — [MCP docs](https://fleetloom.theemate.com/docs/mcp/)
-
-## Design principles
-
-- Central controller over SSH first (no agent on every host yet); Tailscale optional
-- Read-only remote probes — see [safety](https://fleetloom.theemate.com/docs/safety/)
-- Deterministic capacity/placement rules first; optional natural-language inference only at the edge
-- Thin product: do not reinvent Beszel/Netdata — optional Hub enrichment via `fleetloom telemetry login` ([telemetry](https://fleetloom.theemate.com/docs/telemetry/))
-- Shared vocabulary: host, workload, drift, and related concepts are named in the [data model](https://fleetloom.theemate.com/docs/data-model/) (Go types remain the source of truth); JSON Schema + optional JSON-LD context in [`schemas/`](schemas/)
+MIT licensed.
