@@ -25,7 +25,8 @@ func newDiscoverUnitsCmd() *cobra.Command {
 		apply      bool
 		dryRun     bool
 		includeAll bool
-		pattern    string
+		scope      string
+		patterns   []string
 	)
 
 	cmd := &cobra.Command{
@@ -33,21 +34,34 @@ func newDiscoverUnitsCmd() *cobra.Command {
 		Short: "Discover systemd units for inventory expectedUnits",
 		Long: `Probe inventory hosts over SSH for enabled/running systemd units and propose expectedUnits.
 
-By default keeps operator/custom units (FragmentPath under /etc, /opt, …) and drops
-distro packages (/usr/lib/systemd, /lib/systemd) plus a small name denylist. Use
---pattern to narrow further (e.g. --pattern relay-os) or --include-all to see everything.
+By default (--scope operator) keeps operator/custom units (FragmentPath under /etc, /opt, …)
+and drops distro packages (/usr/lib/systemd, /lib/systemd) plus a small name denylist.
+Use --scope system for observation-only distro units (never --apply).
+Use --scope all or --include-all to list everything; --apply still merges only operator-eligible units.
+
+Narrow with --pattern (repeatable and/or comma-separated OR match), e.g.
+  --pattern relay-os --pattern directus
+  --pattern relay-os,directus
 
 Use --write for a reviewable draft JSON (does not touch servers.json). Pass --apply to
 merge only suggested new units into the inventory file. Use --apply --dry-run to preview.
 
 Discovery never invents drift by itself — only inventory expectedUnits drive status probes.
-MCP has no apply surface; agents should show candidates and point operators at this CLI.`,
+MCP list_host_units is read-only observation; agents must not apply — point operators at this CLI.`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if dryRun && !apply {
 				return fmt.Errorf("--dry-run requires --apply")
 			}
 			if writePath != "" && apply {
 				return fmt.Errorf("use --write or --apply, not both in one run (write a draft, review, then --apply)")
+			}
+
+			resolvedScope, err := discover.ResolveUnitsScope(scope, includeAll)
+			if err != nil {
+				return err
+			}
+			if apply && resolvedScope == discover.ScopeSystem {
+				return fmt.Errorf("--apply is not allowed with --scope system (observation only)")
 			}
 
 			path := effectiveInventoryPath()
@@ -64,7 +78,8 @@ MCP has no apply surface; agents should show candidates and point operators at t
 				discover.UnitsOptions{
 					ServerID:   serverID,
 					IncludeAll: includeAll,
-					Pattern:    pattern,
+					Scope:      scope,
+					Patterns:   patterns,
 				},
 				time.Now().UTC(),
 			)
@@ -120,7 +135,11 @@ MCP has no apply surface; agents should show candidates and point operators at t
 
 			if writePath == "" {
 				if effectiveFormat() != "json" {
-					fmt.Fprintln(out, "Tip: write a draft with --write discovered.units.json, or merge with --apply --dry-run.")
+					if result.Scope == discover.ScopeSystem {
+						fmt.Fprintln(out, "Tip: system scope is observation only — do not merge into expectedUnits. Use --scope operator to suggest app units.")
+					} else {
+						fmt.Fprintln(out, "Tip: write a draft with --write discovered.units.json, or merge with --apply --dry-run.")
+					}
 				}
 				return nil
 			}
@@ -133,8 +152,9 @@ MCP has no apply surface; agents should show candidates and point operators at t
 	cmd.Flags().BoolVar(&force, "force", false, "allow overwriting an existing draft file")
 	cmd.Flags().BoolVar(&apply, "apply", false, "merge suggested units into inventory expectedUnits")
 	cmd.Flags().BoolVar(&dryRun, "dry-run", false, "with --apply, show what would be written without saving")
-	cmd.Flags().BoolVar(&includeAll, "include-all", false, "include distro/system units normally filtered out")
-	cmd.Flags().StringVar(&pattern, "pattern", "", "only keep unit names containing this substring (e.g. relay-os)")
+	cmd.Flags().BoolVar(&includeAll, "include-all", false, "alias for --scope all (list distro/system units too)")
+	cmd.Flags().StringVar(&scope, "scope", "", "operator (default), system (observe distro only), or all")
+	cmd.Flags().StringSliceVar(&patterns, "pattern", nil, "keep unit names containing this substring (repeatable; commas OR-match)")
 	return cmd
 }
 
@@ -172,37 +192,45 @@ func writeDiscoverUnits(w io.Writer, result *discover.UnitsResult) {
 			fmt.Fprintf(w, "  %s %s\n", s.Error("unreachable"), s.Dim(h.Error))
 			continue
 		}
-		var suggested, declared []discover.UnitCandidate
+		var suggested, declared, observed []discover.UnitCandidate
 		for _, c := range h.Candidates {
 			if c.Suggested {
 				suggested = append(suggested, c)
 			} else if c.AlreadyDeclared {
 				declared = append(declared, c)
+			} else {
+				observed = append(observed, c)
 			}
 		}
-		if len(suggested) > 0 {
-			fmt.Fprintln(w, s.Accent("  Suggested (new):"))
-			for _, c := range suggested {
-				fmt.Fprintf(w, "    - %s", c.Unit)
-				if c.UnitFileState != "" {
-					fmt.Fprintf(w, "  file=%s", c.UnitFileState)
+		if result.Scope == discover.ScopeSystem {
+			if len(h.Candidates) > 0 {
+				fmt.Fprintln(w, s.Accent("  Observed (system):"))
+				for _, c := range h.Candidates {
+					writeUnitCandidateLine(w, c)
 				}
-				if c.ActiveState != "" {
-					fmt.Fprintf(w, "  active=%s", c.ActiveState)
-				}
-				fmt.Fprintln(w)
+			} else {
+				fmt.Fprintln(w, s.Dim("  Observed (system): none"))
 			}
 		} else {
-			fmt.Fprintln(w, s.Dim("  Suggested (new): none"))
-		}
-		if len(declared) > 0 {
-			fmt.Fprintln(w, s.Dim("  Already declared:"))
-			for _, c := range declared {
-				fmt.Fprintf(w, "    - %s", c.Unit)
-				if c.ActiveState != "" {
-					fmt.Fprintf(w, "  active=%s", c.ActiveState)
+			if len(suggested) > 0 {
+				fmt.Fprintln(w, s.Accent("  Suggested (new):"))
+				for _, c := range suggested {
+					writeUnitCandidateLine(w, c)
 				}
-				fmt.Fprintln(w)
+			} else {
+				fmt.Fprintln(w, s.Dim("  Suggested (new): none"))
+			}
+			if len(declared) > 0 {
+				fmt.Fprintln(w, s.Dim("  Already declared:"))
+				for _, c := range declared {
+					writeUnitCandidateLine(w, c)
+				}
+			}
+			if len(observed) > 0 && result.Scope == discover.ScopeAll {
+				fmt.Fprintln(w, s.Dim("  Observed (not suggested):"))
+				for _, c := range observed {
+					writeUnitCandidateLine(w, c)
+				}
 			}
 		}
 		if len(h.Skipped) > 0 && len(h.Skipped) <= 12 {
@@ -211,9 +239,23 @@ func writeDiscoverUnits(w io.Writer, result *discover.UnitsResult) {
 				fmt.Fprintf(w, "    - %s (%s)\n", sk.Unit, sk.Reason)
 			}
 		} else if len(h.Skipped) > 12 {
-			fmt.Fprintf(w, "  %s %d units (noise/invalid/pattern)\n", s.Dim("Skipped:"), len(h.Skipped))
+			fmt.Fprintf(w, "  %s %d units (noise/invalid/pattern/scope)\n", s.Dim("Skipped:"), len(h.Skipped))
 		}
 	}
+}
+
+func writeUnitCandidateLine(w io.Writer, c discover.UnitCandidate) {
+	fmt.Fprintf(w, "    - %s", c.Unit)
+	if c.UnitFileState != "" {
+		fmt.Fprintf(w, "  file=%s", c.UnitFileState)
+	}
+	if c.ActiveState != "" {
+		fmt.Fprintf(w, "  active=%s", c.ActiveState)
+	}
+	if c.Description != "" {
+		fmt.Fprintf(w, "  — %s", c.Description)
+	}
+	fmt.Fprintln(w)
 }
 
 func writeDiscoverUnitsApply(w io.Writer, path string, applied []discover.AppliedUnit, dryRun bool) {
@@ -255,6 +297,10 @@ func writeUnitsDraft(path string, force bool, result *discover.UnitsResult) erro
 		return err
 	}
 	fmt.Fprintf(os.Stdout, "Wrote unit discovery draft to %s\n", clean)
-	fmt.Fprintln(os.Stdout, "Next: review suggested expectedUnits, then fleetloom discover units --apply (or merge by hand).")
+	if result.Scope == discover.ScopeSystem {
+		fmt.Fprintln(os.Stdout, "Note: observation draft (fleetloom.observed-units) — do not merge into expectedUnits without operator intent.")
+	} else {
+		fmt.Fprintln(os.Stdout, "Next: review suggested expectedUnits, then fleetloom discover units --apply (or merge by hand).")
+	}
 	return nil
 }

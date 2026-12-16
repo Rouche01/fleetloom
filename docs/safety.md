@@ -25,6 +25,10 @@ Each capacity poll is typically **one SSH session** that runs a fail-soft shell 
 
 Source of truth for the exact remote script: [`internal/collect/script.go`](../internal/collect/script.go).
 
+## Discover units (on-demand listing)
+
+`fleetloom discover units` / MCP `list_host_units` opens a **separate** SSH session when you ask. It lists enabled/running units via `systemctl list-unit-files` / `list-units` plus `systemctl show` for `FragmentPath`, `Description`, and `Documentation` (read-only). Default scope prefers operator/custom paths; `--scope system` is observation only. MCP never runs `--apply`; only the CLI merges suggested units into local `servers.json` after review. Discovery does not create status drift by itself — only inventory `expectedUnits` do.
+
 ## Diagnose (on-demand logs)
 
 `fleetloom diagnose` / MCP `diagnose_host` opens a **second**, separate SSH session only when you ask. It does not run on every `status` poll.

@@ -10,6 +10,7 @@ import { z } from "zod";
 import {
   adviseDeploy,
   expandUserPath,
+  listHostUnits,
   loadConfig,
   placeService,
   placeWorkloads,
@@ -378,6 +379,59 @@ async function main() {
           inventory: resolveInventory(config.inventory, inventory),
         };
         const payload = await telemetryMap(cfg);
+        return textResult(payload);
+      } catch (err) {
+        return errorResult(err);
+      }
+    },
+  );
+
+  server.registerTool(
+    "list_host_units",
+    {
+      ...toolIconSpread(icons),
+      description:
+        "List enabled/running systemd units on inventory host(s) over SSH (fleetloom discover units --json): candidates with FragmentPath, Description, Documentation, and suggested vs alreadyDeclared. scope=operator (default) prefers /etc and custom paths for expectedUnits intent; scope=system lists distro units for observation only; scope=all lists everything (suggested stays operator-eligible). Optional pattern(s) OR-match unit name substrings. Use when the user asks what units exist, to draft expectedUnits, or to narrate system services from Description facts. Prefer fleet_status / find_service for declared-unit drift, diagnose_host for journals, fleet_maintenance for failed units. Empty candidates mean nothing matched filters (not “no systemd”). Read-only — never applies inventory; show operator-scope suggestions and point at CLI `fleetloom discover units --apply` after review. Requires fleetloom CLI ≥ v0.8.0.",
+      annotations: readOnlyAnnotations,
+      inputSchema: {
+        serverId: z
+          .string()
+          .optional()
+          .describe(
+            "Optional inventory server id (from list_servers / servers.json). Omit to probe all enabled hosts.",
+          ),
+        scope: z
+          .enum(["operator", "system", "all"])
+          .optional()
+          .describe(
+            "operator (default): suggest app/custom units; system: observe distro units only (never for expectedUnits); all: list everything.",
+          ),
+        pattern: z
+          .union([z.string(), z.array(z.string())])
+          .optional()
+          .describe(
+            "Substring filter on unit names (case-insensitive). Pass a string, comma-separated string, or array; matches are OR’d.",
+          ),
+        inventory: inventoryPath,
+      },
+    },
+    async ({ serverId, scope, pattern, inventory }) => {
+      try {
+        const cfg = {
+          ...config,
+          inventory: resolveInventory(config.inventory, inventory),
+        };
+        const patterns =
+          pattern === undefined
+            ? undefined
+            : Array.isArray(pattern)
+              ? pattern
+              : [pattern];
+        const payload = await listHostUnits(cfg, {
+          serverId,
+          scope,
+          patterns,
+        });
         return textResult(payload);
       } catch (err) {
         return errorResult(err);
@@ -923,6 +977,49 @@ Focus: ${focus?.trim() || "overall setup (SSH inventory, tags, constraints, Besz
 3) Explain in plain language, ordered: must fix → recommended → nice to have. One short “why it matters” per item.
 4) For any inventory change (tags, telemetry.system, constraints, deployProfile, expectedServices): show the exact JSON snippet and ask before editing servers.json. Never write Hub passwords into inventory or mcp.json.
 5) After approved edits, re-run fleet_doctor (and telemetry_map if mapping changed) to confirm.`,
+          },
+        },
+      ],
+    }),
+  );
+
+  server.registerPrompt(
+    "host_units_review",
+    {
+      description:
+        "List and explain systemd units on a host from list_host_units facts (Description/state/path). Observation ≠ expectedUnits; never invent units or apply inventory.",
+      argsSchema: {
+        serverId: z
+          .string()
+          .optional()
+          .describe("Optional inventory server id to focus on one host"),
+        scope: z
+          .enum(["operator", "system", "all"])
+          .optional()
+          .describe(
+            "operator (default app units), system (distro observation), or all",
+          ),
+        focus: z
+          .string()
+          .optional()
+          .describe("Optional name substring focus, e.g. relay-os or ssh"),
+      },
+    },
+    ({ serverId, scope, focus }) => ({
+      messages: [
+        {
+          role: "user",
+          content: {
+            type: "text",
+            text: `Review systemd units with Fleetloom tools only — do not invent unit names or descriptions.
+Host focus: ${serverId?.trim() || "all enabled inventory hosts"}
+Scope: ${scope?.trim() || "operator"}
+Name filter: ${focus?.trim() || "(none)"}
+
+1) Call list_host_units with the host/scope/pattern above. If it errors because the CLI is too old, surface the minimum-version message and stop.
+2) Narrate from returned facts only (unit, Description, Documentation, FragmentPath, active/file state, suggested vs alreadyDeclared). Prefer Description over guessing what a unit does.
+3) Observe ≠ declare: do not recommend writing system-scope (distro) units into expectedUnits unless the operator explicitly wants that intent. For operator-scope suggested units, show the expectedUnits JSON snippet and point at CLI \`fleetloom discover units --apply\` — never claim MCP applied inventory.
+4) For health of already-declared units, prefer fleet_status / find_service / diagnose_host rather than reinterpreting this list.`,
           },
         },
       ],

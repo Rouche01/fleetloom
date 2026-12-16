@@ -255,7 +255,7 @@ Need a tag that isn't listed (for example `arm64`)? Add it under `defaults.custo
 
 ## `expectedUnits` (systemd)
 
-Declare units you care about for **drift**, **liveness**, and **diagnose** — never invents drift for undeclared units. Discover candidates with `fleetloom discover units` (defaults to operator/custom unit paths under `/etc` or `/opt`, not distro `/usr/lib`; narrow with `--pattern relay-os`), review the draft, then `--apply` into inventory.
+Declare units you care about for **drift**, **liveness**, and **diagnose** — never invents drift for undeclared units. Discover candidates with `fleetloom discover units` (default `--scope operator`: prefer `/etc` or `/opt`, not distro `/usr/lib`). Narrow with repeatable/comma `--pattern` (OR match, e.g. `--pattern relay-os --pattern directus`). Use `--scope system` to **observe** distro units (Description facts; never `--apply`). MCP `list_host_units` is the same listing, read-only. Review the draft, then CLI `--apply` into inventory.
 
 ```json
 "expectedUnits": [{
