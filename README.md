@@ -102,6 +102,24 @@ fleetloom place --preset nextcloud
 
 Field-by-field guide: [inventory](https://fleetloom.theemate.com/docs/inventory/) · Other install options (release binary, `go install`): [install](https://fleetloom.theemate.com/docs/install/)
 
+## Already run Beszel? Use its history (optional)
+
+An SSH poll is one moment in time. If you run a [Beszel](https://beszel.dev) Hub, Fleetloom can replace load, memory and disk readings with roughly 15-minute averages from the Hub, so `place` and `headroom` aren't thrown off by a momentary spike.
+
+```bash
+fleetloom telemetry login    # verifies the Hub, stores creds locally (0600)
+fleetloom telemetry map      # matches your inventory to Hub systems
+fleetloom place --preset nextcloud
+# → reasons show provenance, e.g. "load5 from beszel 15m avg"
+```
+
+- **Off by default.** Without a Hub, behavior is identical (SSH only).
+- **Talks only to the Hub API**, never to Beszel agents on your hosts.
+- **Fails soft.** If the Hub is down or a host is unmapped, Fleetloom keeps its SSH readings and tells you.
+- **Works over MCP** with the same login; no Hub password goes in `mcp.json`.
+
+Beszel is the first provider. [Telemetry docs](https://fleetloom.theemate.com/docs/telemetry/)
+
 ## More commands
 
 | You want to… | Run |
