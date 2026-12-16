@@ -45,7 +45,7 @@ place / analyze / advise ──► summaries + JSON
 | GPU | `gpu` | `model.GPUFacts` | Optional NVIDIA GPU capacity (`nvidia-smi`, fail-soft). |
 | Proxy | `proxy` | `model.ProxyFacts` | Detected reverse-proxy endpoint (Caddy, Traefik, nginx, Tailscale Serve, …). |
 | Compose stack dir | `compose-stack` | `model.ComposeStackDir` | Compose project working directory inferred from container labels. |
-| Workload | `workload` | `model.WorkloadRequest` | **Only** input the placement scorer accepts. NL must reduce to these fields first (including optional `expectedCpuCores` for demand projection). |
+| Workload | `workload` | `model.WorkloadRequest` | **Only** input the placement scorer accepts. NL must reduce to these fields first (including optional `expectedCpuCores` for demand projection and optional `runtime`: omit/`docker` default, or `systemd` opt-in). Docker preferred; systemd place is advisory → install yourself → declare `expectedUnits` to observe. |
 | Placement decision | `placement` | `model.PlacementDecision` | Ranked hosts, eligibility, score breakdown, optional `needsNewServer`. |
 | Drift finding | `drift` | `model.DriftFinding` | Expected-services / expected-units mismatch vs live containers or unitStatuses on a host. |
 | Policy finding | `policy-finding` | `model.PolicyFinding` | Deterministic fleet policy audit issue (tag conflict, anti-affinity). |
@@ -53,7 +53,7 @@ place / analyze / advise ──► summaries + JSON
 | Headroom | `headroom` | `model.HostHeadroom` / `HeadroomReport` | Usable capacity above configured constraints; may include next-server advice. |
 | Maintenance | `maintenance` | `model.MaintenanceReport` | Read-only reboot/kernel/failed-unit / restart suggestions. |
 | Diagnose | `diagnose` | `model.DiagnoseReport` | On-demand redacted log findings for one host (signatures + context). |
-| Deployment brief | `deployment-brief` | `model.DeploymentBrief` | Host-grounded deploy advice (topology, networking, checklist) after placement. |
+| Deployment brief | `deployment-brief` | `model.DeploymentBrief` | Host-grounded deploy advice (topology, networking, checklist) after placement. For `runtime=systemd`: `suggestedUnit`, `suggestedExpectedUnits`, advisory checklist (no remote systemctl). |
 | Doctor check | `doctor-check` | `model.DoctorCheck` | Structured diagnostic with remediation hint (inventory/SSH/tools/Docker). |
 
 Field-level inventory reference: [inventory](inventory.md). MCP tool mapping: [MCP](mcp.md).

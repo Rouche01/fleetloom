@@ -39,7 +39,11 @@ func Placement(decision model.PlacementDecision) string {
 		return fmt.Sprintf("Deploy %s to %s.", name, decision.RecommendedServerID)
 	}
 
-	msg := fmt.Sprintf("Deploy %s to %s", name, best.Name)
+	verb := "Deploy"
+	if model.IsSystemdRuntime(decision.Request) {
+		verb = "Place systemd unit"
+	}
+	msg := fmt.Sprintf("%s %s to %s", verb, name, best.Name)
 	why := []string{}
 	why = append(why, best.Pros...)
 	// Mention a rejected/lower alternative when useful.

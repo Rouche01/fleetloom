@@ -10,7 +10,7 @@ import (
 
 // ScoreBatch places multiple workloads sequentially against a virtualized snapshot.
 // After each successful recommendation it subtracts that workload's resource ask
-// and records a virtual service name for anti-affinity on later steps.
+// and records a virtual service (docker) or unit (systemd) for anti-affinity on later steps.
 func ScoreBatch(reqs []model.WorkloadRequest, servers []inventory.ResolvedServer, snap *model.FleetSnapshot, opts Options) model.BatchPlacementResult {
 	virtual := cloneSnapshot(snap)
 	steps := make([]model.PlacementDecision, 0, len(reqs))
@@ -46,6 +46,9 @@ func cloneSnapshot(snap *model.FleetSnapshot) *model.FleetSnapshot {
 		h := out.Hosts[i]
 		h.Containers = append([]model.ContainerFacts(nil), h.Containers...)
 		h.ExpectedServices = append([]string(nil), h.ExpectedServices...)
+		h.ExpectedUnits = append([]string(nil), h.ExpectedUnits...)
+		h.ExpectedUnitIntents = append([]model.ExpectedUnitIntent(nil), h.ExpectedUnitIntents...)
+		h.UnitStatuses = append([]model.UnitStatusFacts(nil), h.UnitStatuses...)
 		h.ListeningPorts = append([]int(nil), h.ListeningPorts...)
 		h.GPUs = append([]model.GPUFacts(nil), h.GPUs...)
 		out.Hosts[i] = h
@@ -82,12 +85,24 @@ func applyVirtualPlacement(snap *model.FleetSnapshot, serverID string, req model
 		}
 		name := strings.TrimSpace(req.Name)
 		if name != "" {
-			h.ExpectedServices = append(h.ExpectedServices, name)
-			h.Containers = append(h.Containers, model.ContainerFacts{
-				Name:   name,
-				State:  "running",
-				Status: "Up (virtual)",
-			})
+			if model.IsSystemdRuntime(req) {
+				unit := inventory.SuggestUnitName(name)
+				h.ExpectedUnits = append(h.ExpectedUnits, unit)
+				h.ExpectedUnitIntents = append(h.ExpectedUnitIntents, model.ExpectedUnitIntent{Unit: unit})
+				h.UnitStatuses = append(h.UnitStatuses, model.UnitStatusFacts{
+					Unit:        unit,
+					ActiveState: "active",
+					SubState:    "running",
+					LoadState:   "loaded",
+				})
+			} else {
+				h.ExpectedServices = append(h.ExpectedServices, name)
+				h.Containers = append(h.Containers, model.ContainerFacts{
+					Name:   name,
+					State:  "running",
+					Status: "Up (virtual)",
+				})
+			}
 		}
 		snap.Hosts[i] = h
 		return

@@ -121,6 +121,9 @@ func (a *App) Place(ctx context.Context, req model.WorkloadRequest) (*model.Plac
 	if strings.TrimSpace(req.Name) == "" {
 		return nil, fmt.Errorf("workload name is required")
 	}
+	if err := model.ValidateWorkloadRequest(&req, model.WorkloadSourceOpts{}); err != nil {
+		return nil, err
+	}
 	inv, err := a.loadInventory()
 	if err != nil {
 		return nil, err
@@ -137,9 +140,12 @@ func (a *App) PlaceBatch(ctx context.Context, reqs []model.WorkloadRequest) (*mo
 	if len(reqs) == 0 {
 		return nil, fmt.Errorf("at least one workload is required")
 	}
-	for i, req := range reqs {
-		if strings.TrimSpace(req.Name) == "" {
+	for i := range reqs {
+		if strings.TrimSpace(reqs[i].Name) == "" {
 			return nil, fmt.Errorf("workload[%d]: name is required", i)
+		}
+		if err := model.ValidateWorkloadRequest(&reqs[i], model.WorkloadSourceOpts{}); err != nil {
+			return nil, fmt.Errorf("workload[%d]: %w", i, err)
 		}
 	}
 	inv, err := a.loadInventory()

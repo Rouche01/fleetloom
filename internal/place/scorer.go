@@ -43,6 +43,7 @@ func Score(req model.WorkloadRequest, servers []inventory.ResolvedServer, snap *
 				Name:             server.Name,
 				Tags:             server.Tags,
 				ExpectedServices: server.ExpectedServices,
+				ExpectedUnits:    expectedUnitNames(server),
 				Reachable:        false,
 			}
 			facts.AppendCollectionIssue(model.NewCollectionIssue(
@@ -53,6 +54,9 @@ func Score(req model.WorkloadRequest, servers []inventory.ResolvedServer, snap *
 				"Ensure the host is enabled and included in a live poll (fleetloom status)",
 				"",
 			))
+		} else if len(facts.ExpectedUnits) == 0 {
+			// Prefer live/collect facts; fall back to inventory intent for anti-affinity.
+			facts.ExpectedUnits = expectedUnitNames(server)
 		}
 		candidates = append(candidates, scoreOne(req, server, facts, opts))
 	}
@@ -181,9 +185,14 @@ func scoreOne(req model.WorkloadRequest, server inventory.ResolvedServer, facts 
 		}
 	}
 
+	systemd := model.IsSystemdRuntime(req)
 	for _, svc := range uniqueStrings(anti) {
-		if hostHasService(facts, svc) {
-			reject(fmt.Sprintf("anti-affinity: host already runs %q", svc))
+		if hit, where := antiAffinityHit(facts, svc, systemd); hit {
+			if systemd {
+				reject(fmt.Sprintf("anti-affinity (systemd): host already has %s %q", where, svc))
+			} else {
+				reject(fmt.Sprintf("anti-affinity: host already runs %q", svc))
+			}
 		}
 	}
 
@@ -340,12 +349,16 @@ func scoreOne(req model.WorkloadRequest, server inventory.ResolvedServer, facts 
 		}
 	}
 
-	heavyCount := countMemoryHeavy(server.ExpectedServices, facts.Containers, opts.MemoryHeavyServices)
-	if heavyCount > 0 {
-		penalty := float64(heavyCount) * 12
-		score -= penalty
-		add("colocation", -penalty, fmt.Sprintf("%d memory-sensitive service(s)", heavyCount))
-		c.Cons = append(c.Cons, fmt.Sprintf("already hosts %d memory-sensitive service(s)", heavyCount))
+	// Docker compose colocation heuristic — skip for systemd so unit placement
+	// is not penalized for unrelated containers on the same host.
+	if !systemd {
+		heavyCount := countMemoryHeavy(server.ExpectedServices, facts.Containers, opts.MemoryHeavyServices)
+		if heavyCount > 0 {
+			penalty := float64(heavyCount) * 12
+			score -= penalty
+			add("colocation", -penalty, fmt.Sprintf("%d memory-sensitive service(s)", heavyCount))
+			c.Cons = append(c.Cons, fmt.Sprintf("already hosts %d memory-sensitive service(s)", heavyCount))
+		}
 	}
 
 	if facts.MemoryPressureActive() {
@@ -431,6 +444,21 @@ func policyApplies(policy inventory.PolicyRule, workloadTags []string) bool {
 	return false
 }
 
+func expectedUnitNames(server inventory.ResolvedServer) []string {
+	if len(server.ExpectedUnits) == 0 {
+		return nil
+	}
+	out := make([]string, 0, len(server.ExpectedUnits))
+	for _, u := range server.ExpectedUnits {
+		name := strings.TrimSpace(u.Unit)
+		if name == "" {
+			continue
+		}
+		out = append(out, name)
+	}
+	return out
+}
+
 func hostHasService(facts model.HostFacts, needle string) bool {
 	n := strings.ToLower(strings.TrimSpace(needle))
 	if n == "" {
@@ -449,6 +477,80 @@ func hostHasService(facts model.HostFacts, needle string) bool {
 		}
 	}
 	return false
+}
+
+// antiAffinityHit reports whether needle matches a co-located workload.
+// For systemd runtime: expectedUnits / intents / active unitStatuses, then
+// containers/expectedServices (cross-runtime). For docker: services/containers only.
+func antiAffinityHit(facts model.HostFacts, needle string, systemd bool) (bool, string) {
+	n := strings.TrimSpace(needle)
+	if n == "" {
+		return false, ""
+	}
+	if systemd {
+		for _, u := range facts.ExpectedUnits {
+			if unitNameMatches(u, n) {
+				return true, "expected unit"
+			}
+		}
+		for _, intent := range facts.ExpectedUnitIntents {
+			if unitNameMatches(intent.Unit, n) {
+				return true, "expected unit"
+			}
+		}
+		for _, st := range facts.UnitStatuses {
+			if !unitLooksRunning(st) {
+				continue
+			}
+			if unitNameMatches(st.Unit, n) || unitNameMatches(st.ID, n) {
+				return true, "active unit"
+			}
+		}
+		if hostHasService(facts, n) {
+			return true, "container/service"
+		}
+		return false, ""
+	}
+	if hostHasService(facts, n) {
+		return true, "service"
+	}
+	return false, ""
+}
+
+func unitLooksRunning(st model.UnitStatusFacts) bool {
+	switch strings.ToLower(strings.TrimSpace(st.ActiveState)) {
+	case "active", "activating", "reloading":
+		return true
+	default:
+		return false
+	}
+}
+
+func unitNameMatches(haystack, needle string) bool {
+	h := strings.ToLower(strings.TrimSpace(haystack))
+	n := strings.ToLower(strings.TrimSpace(needle))
+	if h == "" || n == "" {
+		return false
+	}
+	if strings.Contains(h, n) {
+		return true
+	}
+	hb := unitBaseName(h)
+	nb := unitBaseName(n)
+	if hb == "" || nb == "" {
+		return false
+	}
+	return hb == nb || strings.Contains(hb, nb)
+}
+
+func unitBaseName(name string) string {
+	name = strings.ToLower(strings.TrimSpace(name))
+	for _, suf := range []string{".service", ".timer", ".socket", ".target", ".path", ".mount"} {
+		if strings.HasSuffix(name, suf) {
+			return strings.TrimSuffix(name, suf)
+		}
+	}
+	return name
 }
 
 func occupiedPorts(facts model.HostFacts) map[int]struct{} {

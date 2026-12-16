@@ -96,6 +96,8 @@ export function loadConfig(): FleetloomConfig {
 
 export type WorkloadRequest = {
   name?: string;
+  /** docker (default) | systemd (opt-in). */
+  runtime?: "docker" | "systemd";
   tags?: string[];
   requiredTags?: string[];
   forbiddenTags?: string[];
@@ -187,6 +189,10 @@ export async function placeService(
       request,
       echoedExpectedCpuCores(payload, options.advise ? "workload" : "request"),
     );
+    assertRuntimeEchoed(
+      request,
+      echoedRuntime(payload, options.advise ? "workload" : "request"),
+    );
     return payload;
   } finally {
     await rm(dir, { recursive: true, force: true });
@@ -222,6 +228,7 @@ export async function adviseDeploy(
       request,
       echoedExpectedCpuCores(payload, "workload"),
     );
+    assertRuntimeEchoed(request, echoedRuntime(payload, "workload"));
     return payload;
   } finally {
     await rm(dir, { recursive: true, force: true });
@@ -249,6 +256,7 @@ export async function placeWorkloads(
         workloads[i],
         echoedExpectedCpuCores(steps[i], "request"),
       );
+      assertRuntimeEchoed(workloads[i], echoedRuntime(steps[i], "request"));
     }
     return payload;
   } finally {
@@ -262,11 +270,21 @@ export const TELEMETRY_MAP_MIN_CLI =
 export const EXPECTED_CPU_CORES_MIN_CLI =
   "expectedCpuCores requires fleetloom CLI ≥ v0.6.0 (brew upgrade --cask fleetloom)";
 
+export const RUNTIME_MIN_CLI =
+  "runtime requires fleetloom CLI ≥ v0.9.0 (brew upgrade --cask fleetloom)";
+
 /** True when the request asked for demand projection (old CLIs silently drop the field). */
 export function requestHasExpectedCpuCores(
   request: WorkloadRequest | undefined,
 ): boolean {
   return typeof request?.expectedCpuCores === "number" && request.expectedCpuCores > 0;
+}
+
+/** True when the request set an explicit runtime (old CLIs silently drop the field). */
+export function requestHasRuntime(
+  request: WorkloadRequest | undefined,
+): boolean {
+  return request?.runtime === "docker" || request?.runtime === "systemd";
 }
 
 function echoedExpectedCpuCores(
@@ -280,6 +298,17 @@ function echoedExpectedCpuCores(
   return typeof value === "number" ? value : undefined;
 }
 
+function echoedRuntime(
+  payload: unknown,
+  key: "request" | "workload",
+): string | undefined {
+  if (!payload || typeof payload !== "object") return undefined;
+  const nested = (payload as Record<string, unknown>)[key];
+  if (!nested || typeof nested !== "object") return undefined;
+  const value = (nested as Record<string, unknown>).runtime;
+  return typeof value === "string" ? value : undefined;
+}
+
 /**
  * Old CLIs decode request JSON leniently and drop unknown fields. When the MCP
  * sent expectedCpuCores, the echoed request/workload must carry it back.
@@ -291,6 +320,18 @@ export function assertExpectedCpuCoresEchoed(
   if (!requestHasExpectedCpuCores(request)) return;
   if (typeof echoed === "number" && echoed > 0) return;
   throw new Error(EXPECTED_CPU_CORES_MIN_CLI);
+}
+
+/**
+ * When the MCP sent runtime, the echoed request/workload must carry it back.
+ */
+export function assertRuntimeEchoed(
+  request: WorkloadRequest | undefined,
+  echoed: string | undefined,
+): void {
+  if (!requestHasRuntime(request)) return;
+  if (typeof echoed === "string" && echoed === request?.runtime) return;
+  throw new Error(RUNTIME_MIN_CLI);
 }
 
 /** Inventory ↔ Beszel Hub mapping report (no SSH). */

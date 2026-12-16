@@ -58,11 +58,15 @@ services:
 	}
 	merged := compose.MergeRequest(base, model.WorkloadRequest{
 		Name:            "api-prod",
+		Runtime:         model.RuntimeDocker,
 		MinMemoryFreeMB: 4096,
 		Stateful:        true,
 	})
 	if merged.Name != "api-prod" {
 		t.Fatalf("name = %q", merged.Name)
+	}
+	if merged.Runtime != model.RuntimeDocker {
+		t.Fatalf("runtime = %q", merged.Runtime)
 	}
 	if merged.MinMemoryFreeMB != 4096 {
 		t.Fatalf("ram = %d", merged.MinMemoryFreeMB)

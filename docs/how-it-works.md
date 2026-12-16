@@ -115,9 +115,9 @@ Polling every host for every question would be slow and noisy, so Fleetloom reus
 | Deep-dive one host | `fleetloom host <id>` | Mounts, containers by stack, headroom |
 | Find a service | `fleetloom find <query>` | Name, image, Compose project, or port |
 | Compare hosts | `fleetloom compare a b …` | Capacity, headroom, tags, stacks |
-| Pick a host for a workload | `fleetloom place …` | Ranked hosts + reject reasons; `--explain` for score factors |
-| Plan several workloads | `fleetloom place --plan file.json` | Sequential what-if (each placement uses up capacity) |
-| Get a deploy brief | `fleetloom advise-deploy …` | Proxy/network/stack path/checklist; `--host <id>` to pin |
+| Pick a host for a workload | `fleetloom place …` | Ranked hosts + reject reasons; `--explain` for score factors. Docker default; `--runtime systemd` opt-in |
+| Plan several workloads | `fleetloom place --plan file.json` | Sequential what-if (each placement uses up capacity; systemd reserves units, not fake containers) |
+| Get a deploy brief | `fleetloom advise-deploy …` | Docker: proxy/stack/mem checklist. Systemd: unit name + `expectedUnits` snippet (no remote enable); `--host <id>` to pin |
 | Capacity above floors | `fleetloom headroom` | Per host and per tag; next-server sizing when tight |
 | Relieve a stressed host | `fleetloom rebalance` | One advisory move; never executes it |
 | Pending reboots / kernel / failed units | `fleetloom maintenance` | Read-only (`--server <id>`) |
@@ -135,12 +135,16 @@ TTY terminals get light severity colors on human `text`/`table` output (ok / war
 
 Any mix of:
 
-- **Flags** — `--name`, `--tag`, `--min-ram-mb`, `--min-disk-gb`, `--min-cpu-cores`, `--expected-cpu-cores`, `--require-port`, `--needs-gpu`, `--stateful`, `--anti-affinity`, …
-- **Presets** — `postgres`, `redis`, `nextcloud`, `jellyfin`, `web-api` (explicit flags win; presets also set default `expectedCpuCores`)
-- **Compose file** — `--from-compose docker-compose.yml` (sums Compose CPU reservations/limits into `expectedCpuCores` when present)
+- **Flags** — `--name`, `--runtime docker|systemd`, `--tag`, `--min-ram-mb`, `--min-disk-gb`, `--min-cpu-cores`, `--expected-cpu-cores`, `--require-port`, `--needs-gpu`, `--stateful`, `--anti-affinity`, …
+- **Presets** — `postgres`, `redis`, `nextcloud`, `jellyfin`, `web-api` (explicit flags win; presets also set default `expectedCpuCores`; Docker-only — not with `--runtime systemd`)
+- **Compose file** — `--from-compose docker-compose.yml` (sums Compose CPU reservations/limits into `expectedCpuCores` when present; Docker-only)
 - **JSON** — `--request-file workload.json` ([schema](../schemas/workload-request-v1.json))
 
 `minCpuCores` is a host size floor. `expectedCpuCores` is steady-state demand used to project post-placement load (see [data model](data-model.md#workload-cpu-floor-vs-demand)).
+
+**Docker is the default.** Omit `runtime` (or set `docker`) for Compose/container placement. Set `--runtime systemd` only when placing a host unit: scoring uses capacity/tags/ports plus unit anti-affinity (`expectedUnits` / active units); `advise-deploy` returns a checklist and suggested `expectedUnits` — you install and `systemctl enable --now` on the host yourself ([safety](safety.md)).
+
+**Place vs observe:** place/advise → install yourself → declare `expectedUnits` in inventory → status/drift/liveness/diagnose. Undeclared units are not silent placement inventory; use `discover units` → review → `--apply` for observe.
 
 ## Where LLMs fit
 

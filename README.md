@@ -6,7 +6,7 @@ Your AI assistant knows your code. Now it knows your servers.
 
 Fleetloom is an MCP server and CLI. Ask Cursor, Claude, or any MCP client where a service should run, and Fleetloom checks your real hosts over SSH and answers with a named host and the reasons — or tells you that you need another machine. It also works on its own from the terminal. **AI explains. Fleetloom calculates:** the model never picks the host; recommendations come from deterministic checks, and the model only puts them into words.
 
-**Requirements:** hosts you can reach with local `ssh`, ideally running Docker (preferred for placement and container stats). **Systemd `expectedUnits`** are supported for drift, liveness, and diagnose. **Tailscale is optional** — great for access + `discover`, but not required for `status` / `place`.
+**Requirements:** hosts you can reach with local `ssh`, ideally running Docker (**preferred** for placement and container stats). Opt-in **`runtime=systemd`** placement ranks hosts for host units (advisory checklist only — no remote `systemctl`). **Systemd `expectedUnits`** cover observe (drift, liveness, diagnose) after you install. **Tailscale is optional** — great for access + `discover`, but not required for `status` / `place`.
 
 **Safety:** remote access is **read-only** (probe commands over `ssh`; nothing installed or uploaded). Details: [safety](https://fleetloom.theemate.com/docs/safety/).
 
@@ -71,6 +71,16 @@ fleetloom place \
   --name batch-worker \
   --tag cpu-heavy --tag internal-only \
   --min-ram-mb 2048 --min-disk-gb 20
+
+# Opt-in systemd placement (demo fleet; no SSH / no remote enable)
+# home-box has jobsync.service → anti-affinity + required internal-only may need a new host
+fleetloom place --demo \
+  --runtime systemd \
+  --name relay-os-worker \
+  --required-tag internal-only \
+  --min-ram-mb 512 \
+  --anti-affinity jobsync \
+  --advise
 
 fleetloom list-servers
 fleetloom list-servers --live --json

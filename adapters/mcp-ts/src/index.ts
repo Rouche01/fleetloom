@@ -89,6 +89,12 @@ const workloadFields = {
     .min(1)
     .optional()
     .describe("Workload / service name, e.g. nextcloud or batch-worker"),
+  runtime: z
+    .enum(["docker", "systemd"])
+    .optional()
+    .describe(
+      "Placement runtime. Omit or docker = container/Compose path (default). systemd = opt-in host unit placement (advisory). Do not combine systemd with composePath or Docker presets.",
+    ),
   tags: z
     .array(z.enum(TAGS))
     .optional()
@@ -520,7 +526,7 @@ async function main() {
     {
       ...toolIconSpread(icons),
       description:
-        "Recommend where to deploy a single workload on the fleet. Infer structured infra requirements (or pass composePath/preset). Fleetloom scores live host facts and returns a ranked recommendation with optional scoreBreakdown; do not invent the host yourself. Use place_workloads instead when placing multiple workloads in one plan; follow with advise_deploy for a host-grounded deploy brief; use suggest_rebalance only when relieving an already-stressed host. If no host fits, the JSON says so (needsNewServer / empty recommendation) — do not invent a host. Optional teach=true adds teachNotes for request/placement signals. Read-only scoring — does not deploy or move containers.",
+        "Recommend where to deploy a single workload on the fleet. Docker is the default runtime (composePath/preset OK). Set runtime=systemd for opt-in host-unit placement (unit anti-affinity; do not combine with composePath/preset). Fleetloom scores live host facts and returns a ranked recommendation with optional scoreBreakdown; do not invent the host yourself. Use place_workloads for multi-workload plans; follow with advise_deploy for a host-grounded brief (Compose checklist or systemd unit/expectedUnits snippet). If no host fits, the JSON says so (needsNewServer) — do not invent a host. Optional teach=true adds teachNotes. Read-only — does not deploy, move containers, or systemctl enable/start.",
       annotations: readOnlyAnnotations,
       inputSchema: {
         ...workloadFields,
@@ -540,6 +546,20 @@ async function main() {
             new Error("name, composePath, or preset is required"),
           );
         }
+        if (args.runtime === "systemd" && args.composePath?.trim()) {
+          return errorResult(
+            new Error(
+              'runtime "systemd" cannot be combined with composePath (Compose is Docker-only)',
+            ),
+          );
+        }
+        if (args.runtime === "systemd" && args.preset?.trim()) {
+          return errorResult(
+            new Error(
+              'runtime "systemd" cannot be combined with preset (presets are Docker-only)',
+            ),
+          );
+        }
         const cfg = {
           ...config,
           inventory: resolveInventory(config.inventory, args.inventory),
@@ -549,6 +569,7 @@ async function main() {
           {
             // Keep name empty when inferring from compose/preset so those sources can name the workload.
             name: args.name?.trim() || undefined,
+            runtime: args.runtime,
             tags: args.tags,
             requiredTags: args.requiredTags,
             forbiddenTags: args.forbiddenTags,
@@ -584,7 +605,7 @@ async function main() {
     {
       ...toolIconSpread(icons),
       description:
-        "Sequentially place multiple workloads as a what-if plan. Each step virtualizes memory, disk, CPU demand (expectedCpuCores), ports, and anti-affinity so later workloads do not unrealistically stack on the same host. Prefer place_service for a single workload. Read-only — does not deploy.",
+        "Sequentially place multiple workloads as a what-if plan. Each step virtualizes memory, disk, CPU demand (expectedCpuCores), ports, and anti-affinity so later workloads do not unrealistically stack on the same host. runtime=systemd reserves expected units (not fake containers). Prefer place_service for a single workload. Read-only — does not deploy or systemctl.",
       annotations: readOnlyAnnotations,
       inputSchema: {
         workloads: z
@@ -604,24 +625,37 @@ async function main() {
         };
         const payload = await placeWorkloads(
           cfg,
-          workloads.map((w, i) => ({
-            name: w.name?.trim() || w.preset?.trim() || `workload-${i + 1}`,
-            tags: w.tags,
-            requiredTags: w.requiredTags,
-            forbiddenTags: w.forbiddenTags,
-            antiAffinityServices: w.antiAffinityServices,
-            minMemoryFreeMb: w.minMemoryFreeMb,
-            minDiskFreeGb: w.minDiskFreeGb,
-            maxLoadPerCore: w.maxLoadPerCore,
-            minCpuCores: w.minCpuCores,
-            expectedCpuCores: w.expectedCpuCores,
-            requiredPorts: w.requiredPorts,
-            needsGpu: w.needsGpu,
-            minVramMb: w.minVramMb,
-            stateful: w.stateful,
-            notes: w.notes,
-            preset: w.preset,
-          })),
+          workloads.map((w, i) => {
+            if (w.runtime === "systemd" && w.composePath?.trim()) {
+              throw new Error(
+                `workload[${i}]: runtime "systemd" cannot be combined with composePath (Compose is Docker-only)`,
+              );
+            }
+            if (w.runtime === "systemd" && w.preset?.trim()) {
+              throw new Error(
+                `workload[${i}]: runtime "systemd" cannot be combined with preset (presets are Docker-only)`,
+              );
+            }
+            return {
+              name: w.name?.trim() || w.preset?.trim() || `workload-${i + 1}`,
+              runtime: w.runtime,
+              tags: w.tags,
+              requiredTags: w.requiredTags,
+              forbiddenTags: w.forbiddenTags,
+              antiAffinityServices: w.antiAffinityServices,
+              minMemoryFreeMb: w.minMemoryFreeMb,
+              minDiskFreeGb: w.minDiskFreeGb,
+              maxLoadPerCore: w.maxLoadPerCore,
+              minCpuCores: w.minCpuCores,
+              expectedCpuCores: w.expectedCpuCores,
+              requiredPorts: w.requiredPorts,
+              needsGpu: w.needsGpu,
+              minVramMb: w.minVramMb,
+              stateful: w.stateful,
+              notes: w.notes,
+              preset: w.preset,
+            };
+          }),
         );
         return textResult(payload);
       } catch (err) {
@@ -695,7 +729,7 @@ async function main() {
     {
       ...toolIconSpread(icons),
       description:
-        "Host-grounded deployment brief for a workload: reverse-proxy/network conventions, stack path, memory guardrail, and pre-flight checklist. Read-only — does not deploy. Use after place_service or with serverId to pin a host. Write Compose/proxy files from this brief; never invent host topology. Optional teach=true adds teachNotes for proxy/storage/stateful signals.",
+        "Host-grounded deployment brief for a workload. Docker (default): reverse-proxy/network conventions, stack path, memory guardrail, Compose checklist. runtime=systemd: suggested unit name, host-port advice, operator systemctl checklist, and suggestedExpectedUnits JSON — never runs systemctl over SSH. Read-only. Use after place_service or with serverId to pin a host; never invent host topology. Optional teach=true adds teachNotes.",
       annotations: readOnlyAnnotations,
       inputSchema: {
         ...workloadFields,
@@ -721,6 +755,20 @@ async function main() {
             new Error("name, composePath, or preset is required"),
           );
         }
+        if (args.runtime === "systemd" && args.composePath?.trim()) {
+          return errorResult(
+            new Error(
+              'runtime "systemd" cannot be combined with composePath (Compose is Docker-only)',
+            ),
+          );
+        }
+        if (args.runtime === "systemd" && args.preset?.trim()) {
+          return errorResult(
+            new Error(
+              'runtime "systemd" cannot be combined with preset (presets are Docker-only)',
+            ),
+          );
+        }
         const cfg = {
           ...config,
           inventory: resolveInventory(config.inventory, args.inventory),
@@ -729,6 +777,7 @@ async function main() {
           cfg,
           {
             name: args.name?.trim() || undefined,
+            runtime: args.runtime,
             tags: args.tags,
             requiredTags: args.requiredTags,
             forbiddenTags: args.forbiddenTags,
@@ -1110,10 +1159,11 @@ If the tool errors because the CLI is too old, surface the minimum-version messa
             type: "text",
             text: `User intent: ${intent}
 
-Infer a structured WorkloadRequest (name, tags, requiredTags/forbiddenTags, antiAffinityServices, minMemoryFreeMb, minDiskFreeGb, expectedCpuCores when CPU demand is known, stateful, requiredPorts, needsGpu as needed).
-Then call place_service with those fields. Optional: composePath or preset when appropriate.
-After placement, call advise_deploy with the same workload (and recommended serverId) for networking/stack/memory checklist.
-Never invent recommendedServerId or host proxy topology — Fleetloom decides.`,
+Infer a structured WorkloadRequest (name, optional runtime docker|systemd, tags, requiredTags/forbiddenTags, antiAffinityServices, minMemoryFreeMb, minDiskFreeGb, expectedCpuCores when CPU demand is known, stateful, requiredPorts, needsGpu as needed).
+Docker is the default. Use runtime=systemd only for host units (never with composePath/preset).
+Then call place_service with those fields. Optional: composePath or preset when appropriate (Docker only).
+After placement, call advise_deploy with the same workload (and recommended serverId) for a deploy brief (Compose checklist or systemd unit/expectedUnits snippet).
+Never invent recommendedServerId or host proxy topology — Fleetloom decides. Never systemctl enable/start over SSH.`,
           },
         },
       ],

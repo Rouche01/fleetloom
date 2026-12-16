@@ -140,6 +140,9 @@ func MergeRequest(base, overlay model.WorkloadRequest) model.WorkloadRequest {
 	if strings.TrimSpace(overlay.Name) != "" {
 		out.Name = overlay.Name
 	}
+	if strings.TrimSpace(overlay.Runtime) != "" {
+		out.Runtime = overlay.Runtime
+	}
 	if len(overlay.Tags) > 0 {
 		out.Tags = append([]string(nil), overlay.Tags...)
 	}

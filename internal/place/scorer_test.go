@@ -1,6 +1,7 @@
 package place_test
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/Rouche01/fleetloom/internal/inventory"
@@ -237,5 +238,301 @@ func TestScoreBatchSpreadsCPUDemand(t *testing.T) {
 	// After one 2-core ask on each 4-core host, a third 2-core ask should need a new server.
 	if !plan.NeedsNewServer && !plan.Steps[2].NeedsNewServer {
 		t.Fatalf("expected third workload to need a new server after both hosts absorb 2 cores: %s", plan.Summary)
+	}
+}
+
+func TestScoreSystemdAntiAffinityExpectedUnit(t *testing.T) {
+	t.Parallel()
+
+	servers := []inventory.ResolvedServer{
+		{
+			ID:   "busy",
+			Name: "Busy",
+			ExpectedUnits: []inventory.ExpectedUnit{
+				{Unit: "relay-os-scheduler.service"},
+			},
+		},
+		{ID: "free", Name: "Free"},
+	}
+	snap := &model.FleetSnapshot{Hosts: []model.HostFacts{
+		{
+			ServerID:      "busy",
+			Name:          "Busy",
+			Reachable:     true,
+			MemoryAvailMB: 8000,
+			DiskFreeGB:    100,
+			CPUCores:      4,
+			ExpectedUnits: []string{"relay-os-scheduler.service"},
+		},
+		{
+			ServerID:      "free",
+			Name:          "Free",
+			Reachable:     true,
+			MemoryAvailMB: 8000,
+			DiskFreeGB:    100,
+			CPUCores:      4,
+		},
+	}}
+
+	decision := place.Score(model.WorkloadRequest{
+		Name:                 "relay-os-worker",
+		Runtime:              model.RuntimeSystemd,
+		MinMemoryFreeMB:      512,
+		AntiAffinityServices: []string{"relay-os-scheduler"},
+	}, servers, snap, place.Options{})
+
+	if decision.RecommendedServerID != "free" {
+		t.Fatalf("recommended = %q, want free; %#v", decision.RecommendedServerID, decision.Candidates)
+	}
+	for _, c := range decision.Candidates {
+		if c.ServerID != "busy" {
+			continue
+		}
+		if c.Eligible {
+			t.Fatal("busy host should be rejected for systemd unit anti-affinity")
+		}
+		if len(c.RejectReasons) == 0 || !strings.Contains(c.RejectReasons[0], "anti-affinity (systemd)") {
+			t.Fatalf("reject reason should mention systemd: %v", c.RejectReasons)
+		}
+	}
+}
+
+func TestScoreSystemdAntiAffinityActiveUnit(t *testing.T) {
+	t.Parallel()
+
+	servers := []inventory.ResolvedServer{{ID: "host", Name: "Host"}}
+	snap := &model.FleetSnapshot{Hosts: []model.HostFacts{{
+		ServerID:      "host",
+		Name:          "Host",
+		Reachable:     true,
+		MemoryAvailMB: 8000,
+		DiskFreeGB:    100,
+		CPUCores:      4,
+		UnitStatuses: []model.UnitStatusFacts{
+			{Unit: "relay-os-scheduler.service", ActiveState: "active"},
+		},
+	}}}
+
+	decision := place.Score(model.WorkloadRequest{
+		Name:                 "worker",
+		Runtime:              model.RuntimeSystemd,
+		AntiAffinityServices: []string{"relay-os-scheduler.service"},
+	}, servers, snap, place.Options{})
+
+	if decision.Candidates[0].Eligible {
+		t.Fatal("expected reject for active unit")
+	}
+	if !strings.Contains(decision.Candidates[0].RejectReasons[0], "active unit") {
+		t.Fatalf("reasons = %v", decision.Candidates[0].RejectReasons)
+	}
+}
+
+func TestScoreSystemdAntiAffinityCrossRuntimeContainer(t *testing.T) {
+	t.Parallel()
+
+	servers := []inventory.ResolvedServer{{ID: "host", Name: "Host"}}
+	snap := &model.FleetSnapshot{Hosts: []model.HostFacts{{
+		ServerID:      "host",
+		Name:          "Host",
+		Reachable:     true,
+		MemoryAvailMB: 8000,
+		DiskFreeGB:    100,
+		CPUCores:      4,
+		Containers:    []model.ContainerFacts{{Name: "postgres", State: "running"}},
+	}}}
+
+	decision := place.Score(model.WorkloadRequest{
+		Name:                 "db-sidekick",
+		Runtime:              model.RuntimeSystemd,
+		AntiAffinityServices: []string{"postgres"},
+	}, servers, snap, place.Options{})
+
+	if decision.Candidates[0].Eligible {
+		t.Fatal("systemd place should still reject when anti-affinity names a Docker container")
+	}
+	if !strings.Contains(decision.Candidates[0].RejectReasons[0], "container/service") {
+		t.Fatalf("reasons = %v", decision.Candidates[0].RejectReasons)
+	}
+}
+
+func TestScoreDockerIgnoresUnitAntiAffinity(t *testing.T) {
+	t.Parallel()
+
+	// Default docker runtime must not reject solely because a systemd unit exists.
+	servers := []inventory.ResolvedServer{{ID: "host", Name: "Host"}}
+	snap := &model.FleetSnapshot{Hosts: []model.HostFacts{{
+		ServerID:      "host",
+		Name:          "Host",
+		Reachable:     true,
+		MemoryAvailMB: 8000,
+		DiskFreeGB:    100,
+		CPUCores:      4,
+		ExpectedUnits: []string{"relay-os-scheduler.service"},
+	}}}
+
+	decision := place.Score(model.WorkloadRequest{
+		Name:                 "api",
+		AntiAffinityServices: []string{"relay-os-scheduler"},
+	}, servers, snap, place.Options{})
+
+	if !decision.Candidates[0].Eligible {
+		t.Fatalf("docker runtime should ignore unit-only anti-affinity; reasons=%v", decision.Candidates[0].RejectReasons)
+	}
+}
+
+func TestScoreSystemdSkipsDockerMemoryHeavyColocation(t *testing.T) {
+	t.Parallel()
+
+	servers := []inventory.ResolvedServer{
+		{
+			ID:               "heavy",
+			Name:             "Heavy",
+			ExpectedServices: []string{"nextcloud", "postgres"},
+		},
+		{ID: "light", Name: "Light"},
+	}
+	snap := &model.FleetSnapshot{Hosts: []model.HostFacts{
+		{
+			ServerID:         "heavy",
+			Name:             "Heavy",
+			Reachable:        true,
+			MemoryAvailMB:    8000,
+			DiskFreeGB:       100,
+			CPUCores:         4,
+			ExpectedServices: []string{"nextcloud", "postgres"},
+			Containers: []model.ContainerFacts{
+				{Name: "nextcloud"},
+				{Name: "postgres"},
+			},
+		},
+		{
+			ServerID:      "light",
+			Name:          "Light",
+			Reachable:     true,
+			MemoryAvailMB: 8000,
+			DiskFreeGB:    100,
+			CPUCores:      4,
+		},
+	}}
+
+	docker := place.Score(model.WorkloadRequest{
+		Name:            "api",
+		MinMemoryFreeMB: 512,
+	}, servers, snap, place.Options{})
+	if docker.RecommendedServerID != "light" {
+		t.Fatalf("docker should prefer light away from memory-heavy containers; got %q", docker.RecommendedServerID)
+	}
+
+	systemd := place.Score(model.WorkloadRequest{
+		Name:            "worker.service",
+		Runtime:         model.RuntimeSystemd,
+		MinMemoryFreeMB: 512,
+	}, servers, snap, place.Options{})
+	// Without Docker colocation penalty, both hosts score similarly; either is fine,
+	// but heavy must remain eligible (not soft-eliminated by compose heuristics).
+	for _, c := range systemd.Candidates {
+		if c.ServerID == "heavy" && !c.Eligible {
+			t.Fatalf("systemd should not reject heavy for Docker memory-heavy colocation: %#v", c)
+		}
+		if c.ServerID == "heavy" {
+			for _, con := range c.Cons {
+				if strings.Contains(con, "memory-sensitive") {
+					t.Fatalf("systemd should skip Docker memory-heavy cons: %v", c.Cons)
+				}
+			}
+		}
+	}
+}
+
+func TestScoreSystemdReusesCapacityHardRules(t *testing.T) {
+	t.Parallel()
+
+	servers := []inventory.ResolvedServer{{ID: "tiny", Name: "Tiny"}}
+	snap := &model.FleetSnapshot{Hosts: []model.HostFacts{{
+		ServerID:      "tiny",
+		Name:          "Tiny",
+		Reachable:     true,
+		MemoryAvailMB: 256,
+		DiskFreeGB:    5,
+		CPUCores:      2,
+	}}}
+
+	decision := place.Score(model.WorkloadRequest{
+		Name:            "worker",
+		Runtime:         model.RuntimeSystemd,
+		MinMemoryFreeMB: 2048,
+	}, servers, snap, place.Options{})
+	if decision.Candidates[0].Eligible {
+		t.Fatal("systemd place must still enforce memory floor")
+	}
+}
+
+func TestScoreBatchSystemdReservesUnitsNotContainers(t *testing.T) {
+	t.Parallel()
+
+	servers := []inventory.ResolvedServer{
+		{ID: "a", Name: "A"},
+		{ID: "b", Name: "B"},
+	}
+	snap := &model.FleetSnapshot{Hosts: []model.HostFacts{
+		{ServerID: "a", Name: "A", Reachable: true, MemoryAvailMB: 8000, DiskFreeGB: 100, CPUCores: 4},
+		{ServerID: "b", Name: "B", Reachable: true, MemoryAvailMB: 8000, DiskFreeGB: 100, CPUCores: 4},
+	}}
+	reqs := []model.WorkloadRequest{
+		{
+			Name:                 "relay-os-scheduler",
+			Runtime:              model.RuntimeSystemd,
+			MinMemoryFreeMB:      512,
+			AntiAffinityServices: []string{"relay-os-scheduler"},
+		},
+		{
+			Name:                 "relay-os-worker",
+			Runtime:              model.RuntimeSystemd,
+			MinMemoryFreeMB:      512,
+			AntiAffinityServices: []string{"relay-os-scheduler"},
+		},
+	}
+	plan := place.ScoreBatch(reqs, servers, snap, place.Options{})
+	if plan.Steps[0].RecommendedServerID == "" {
+		t.Fatalf("step0 needs a host: %#v", plan.Steps[0])
+	}
+	if plan.Steps[1].RecommendedServerID == "" {
+		t.Fatalf("step1 needs a host: %#v", plan.Steps[1])
+	}
+	if plan.Steps[0].RecommendedServerID == plan.Steps[1].RecommendedServerID {
+		t.Fatalf("systemd anti-affinity should spread scheduler/worker across hosts; both on %q (%s)",
+			plan.Steps[0].RecommendedServerID, plan.Summary)
+	}
+
+	// Original snapshot must be unchanged (no fake containers leaked).
+	for _, h := range snap.Hosts {
+		if len(h.Containers) != 0 {
+			t.Fatalf("batch must not mutate caller's containers: %#v", h.Containers)
+		}
+		if len(h.ExpectedUnits) != 0 {
+			t.Fatalf("batch must not mutate caller's expectedUnits: %#v", h.ExpectedUnits)
+		}
+	}
+}
+
+func TestScoreBatchSystemdSubtractsCapacity(t *testing.T) {
+	t.Parallel()
+
+	servers := []inventory.ResolvedServer{
+		{ID: "only", Name: "Only", Constraints: inventory.ResourceConstraints{MinMemoryFreeMb: ptrFloat(256)}},
+	}
+	snap := &model.FleetSnapshot{Hosts: []model.HostFacts{
+		{ServerID: "only", Name: "Only", Reachable: true, MemoryAvailMB: 3000, DiskFreeGB: 40, CPUCores: 4},
+	}}
+	reqs := []model.WorkloadRequest{
+		{Name: "a", Runtime: model.RuntimeSystemd, MinMemoryFreeMB: 2000},
+		{Name: "b", Runtime: model.RuntimeSystemd, MinMemoryFreeMB: 2000},
+	}
+	plan := place.ScoreBatch(reqs, servers, snap, place.Options{})
+	if plan.Steps[0].RecommendedServerID != "only" {
+		t.Fatalf("step0 = %q", plan.Steps[0].RecommendedServerID)
+	}
+	if !plan.Steps[1].NeedsNewServer {
+		t.Fatal("expected second systemd workload to need a new server after virtual mem subtraction")
 	}
 }

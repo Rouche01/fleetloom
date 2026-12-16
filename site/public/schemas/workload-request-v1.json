@@ -12,6 +12,11 @@
       "minLength": 1,
       "description": "Workload / service name, e.g. nextcloud or batch-worker."
     },
+    "runtime": {
+      "type": "string",
+      "enum": ["docker", "systemd"],
+      "description": "Placement runtime. Omit or docker = container/Compose path (default). systemd = opt-in host unit placement (advisory only). Cannot combine systemd with composePath/--from-compose or Docker presets."
+    },
     "tags": {
       "type": "array",
       "items": {

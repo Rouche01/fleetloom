@@ -1,9 +1,16 @@
 package model
 
+// Workload runtime kinds for placement. Empty Runtime on WorkloadRequest means docker.
+const (
+	RuntimeDocker  = "docker"
+	RuntimeSystemd = "systemd"
+)
+
 // WorkloadRequest is the only input the placement scorer accepts.
 // Natural-language intent must be reduced to these fields first.
 type WorkloadRequest struct {
 	Name                 string   `json:"name"`
+	Runtime              string   `json:"runtime,omitempty"` // docker (default) | systemd
 	Tags                 []string `json:"tags,omitempty"`
 	RequiredTags         []string `json:"requiredTags,omitempty"`
 	ForbiddenTags        []string `json:"forbiddenTags,omitempty"`
@@ -379,21 +386,28 @@ type NetworkingAdvice struct {
 	Detail         string `json:"detail"`
 }
 
+// SuggestedExpectedUnit is a copy-pasteable inventory expectedUnits snippet item.
+type SuggestedExpectedUnit struct {
+	Unit string `json:"unit"`
+}
+
 // DeploymentBrief is the fleetloom advise-deploy / advise_deploy payload.
 type DeploymentBrief struct {
-	Summary                string                 `json:"summary"`
-	ServerID               string                 `json:"serverId"`
-	HostName               string                 `json:"hostName"`
-	Workload               WorkloadRequest        `json:"workload"`
-	RecommendedServerID    string                 `json:"recommendedServerId,omitempty"`
-	PlacementSummary       string                 `json:"placementSummary,omitempty"`
-	Topology               ResolvedDeployTopology `json:"topology"`
-	Networking             NetworkingAdvice       `json:"networking"`
-	StackPath              string                 `json:"stackPath,omitempty"`
-	StorageTarget          string                 `json:"storageTarget,omitempty"`
-	SuggestedMemoryLimitMB int64                  `json:"suggestedMemoryLimitMb,omitempty"`
-	Headroom               HostHeadroom           `json:"headroom"`
-	Checklist              []string               `json:"checklist"`
-	Notes                  []string               `json:"notes,omitempty"`
-	TeachNotes             []TeachNote            `json:"teachNotes,omitempty"`
+	Summary                string                  `json:"summary"`
+	ServerID               string                  `json:"serverId"`
+	HostName               string                  `json:"hostName"`
+	Workload               WorkloadRequest         `json:"workload"`
+	RecommendedServerID    string                  `json:"recommendedServerId,omitempty"`
+	PlacementSummary       string                  `json:"placementSummary,omitempty"`
+	Topology               ResolvedDeployTopology  `json:"topology"`
+	Networking             NetworkingAdvice        `json:"networking"`
+	StackPath              string                  `json:"stackPath,omitempty"`
+	StorageTarget          string                  `json:"storageTarget,omitempty"`
+	SuggestedMemoryLimitMB int64                   `json:"suggestedMemoryLimitMb,omitempty"`
+	SuggestedUnit          string                  `json:"suggestedUnit,omitempty"`          // systemd runtime: unit file name
+	SuggestedExpectedUnits []SuggestedExpectedUnit `json:"suggestedExpectedUnits,omitempty"` // systemd: merge into inventory after install
+	Headroom               HostHeadroom            `json:"headroom"`
+	Checklist              []string                `json:"checklist"`
+	Notes                  []string                `json:"notes,omitempty"`
+	TeachNotes             []TeachNote             `json:"teachNotes,omitempty"`
 }

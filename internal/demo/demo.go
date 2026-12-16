@@ -93,3 +93,19 @@ func SampleWorkload() model.WorkloadRequest {
 		Notes:           "Bundled demo workload (TokenLedger-style Next.js + SQLite).",
 	}
 }
+
+// SampleSystemdWorkload is a docs/demo example for opt-in systemd placement
+// against the bundled fleet. Required internal-only + anti-affinity vs
+// home-box jobsync.service → NeedsNewServer (illustrates unit anti-affinity).
+// Not used by place --demo defaults — pass --runtime systemd explicitly.
+func SampleSystemdWorkload() model.WorkloadRequest {
+	return model.WorkloadRequest{
+		Name:                 "relay-os-worker",
+		Runtime:              model.RuntimeSystemd,
+		Tags:                 []string{"internal-only"},
+		RequiredTags:         []string{"internal-only"},
+		MinMemoryFreeMB:      512,
+		AntiAffinityServices: []string{"jobsync"},
+		Notes:                "Bundled demo systemd placement (advisory only — no remote enable).",
+	}
+}

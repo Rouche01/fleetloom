@@ -125,3 +125,57 @@ volumes:
 		t.Fatalf("ports = %#v", req.RequiredPorts)
 	}
 }
+
+func TestBuildWorkloadRequestRuntime(t *testing.T) {
+	t.Parallel()
+
+	req, err := buildWorkloadRequest(placeBuildInput{
+		Name:    "relay-os-worker",
+		Runtime: "systemd",
+		MinRAMMB: 512,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if req.Runtime != "systemd" {
+		t.Fatalf("runtime = %q", req.Runtime)
+	}
+
+	_, err = buildWorkloadRequest(placeBuildInput{
+		Name:    "worker",
+		Runtime: "podman",
+	})
+	if err == nil {
+		t.Fatal("expected invalid runtime error")
+	}
+
+	_, err = buildWorkloadRequest(placeBuildInput{
+		Name:    "worker",
+		Runtime: "systemd",
+		Preset:  "postgres",
+	})
+	if err == nil {
+		t.Fatal("expected systemd+preset error")
+	}
+}
+
+func TestBuildWorkloadRequestSystemdRejectsCompose(t *testing.T) {
+	t.Parallel()
+
+	dir := t.TempDir()
+	path := filepath.Join(dir, "compose.yaml")
+	if err := os.WriteFile(path, []byte(`
+services:
+  api:
+    image: api:latest
+`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	_, err := buildWorkloadRequest(placeBuildInput{
+		Runtime:     "systemd",
+		FromCompose: path,
+	})
+	if err == nil {
+		t.Fatal("expected systemd+compose error")
+	}
+}

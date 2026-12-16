@@ -2,9 +2,11 @@ package demo_test
 
 import (
 	"context"
+	"strings"
 	"testing"
 
 	"github.com/Rouche01/fleetloom/internal/demo"
+	"github.com/Rouche01/fleetloom/internal/model"
 )
 
 func TestNewAppStatusPlaceHeadroomOffline(t *testing.T) {
@@ -57,6 +59,31 @@ func TestNewAppStatusPlaceHeadroomOffline(t *testing.T) {
 	}
 	if decision.RecommendedServerID == "" && !decision.NeedsNewServer {
 		t.Fatal("expected recommendation or NeedsNewServer")
+	}
+
+	sysDecision, err := a.Place(context.Background(), demo.SampleSystemdWorkload())
+	if err != nil {
+		t.Fatalf("Place systemd: %v", err)
+	}
+	if sysDecision.Request.Runtime != model.RuntimeSystemd {
+		t.Fatalf("runtime = %q", sysDecision.Request.Runtime)
+	}
+	if !sysDecision.NeedsNewServer {
+		t.Fatalf("expected NeedsNewServer for internal-only + jobsync anti-affinity; summary=%q", sysDecision.Summary)
+	}
+	if !strings.Contains(sysDecision.Summary, "systemd") && !strings.Contains(sysDecision.Summary, "anti-affinity") {
+		// Summary may list rejects; at least one candidate should mention systemd anti-affinity.
+		saw := false
+		for _, c := range sysDecision.Candidates {
+			for _, r := range c.RejectReasons {
+				if strings.Contains(r, "anti-affinity (systemd)") {
+					saw = true
+				}
+			}
+		}
+		if !saw {
+			t.Fatalf("expected systemd anti-affinity reject; summary=%q candidates=%#v", sysDecision.Summary, sysDecision.Candidates)
+		}
 	}
 
 	report, err := a.Headroom(context.Background())

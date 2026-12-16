@@ -18,6 +18,45 @@ func ValidExpectedUnitName(s string) bool {
 	return expectedUnitPattern.MatchString(strings.TrimSpace(s))
 }
 
+// SuggestUnitName turns a workload name into a .service unit suitable for
+// expectedUnits / placement advice. Already-valid unit names are returned as-is.
+func SuggestUnitName(workloadName string) string {
+	name := strings.TrimSpace(workloadName)
+	if ValidExpectedUnitName(name) {
+		return name
+	}
+	base := strings.ToLower(name)
+	var b strings.Builder
+	for _, r := range base {
+		switch {
+		case r >= 'a' && r <= 'z', r >= '0' && r <= '9':
+			b.WriteRune(r)
+		case r == '-' || r == '_' || r == '.' || r == '@' || r == ':':
+			b.WriteRune(r)
+		default:
+			b.WriteByte('-')
+		}
+	}
+	base = strings.Trim(b.String(), "-.")
+	for _, suf := range []string{".service", ".timer", ".socket"} {
+		if strings.HasSuffix(base, suf) {
+			base = strings.TrimSuffix(base, suf)
+			break
+		}
+	}
+	if base == "" {
+		base = "app"
+	}
+	if base[0] >= '0' && base[0] <= '9' {
+		base = "u-" + base
+	}
+	candidate := base + ".service"
+	if ValidExpectedUnitName(candidate) {
+		return candidate
+	}
+	return candidate
+}
+
 func validate(inv *Inventory) error {
 	if inv.Version != 1 {
 		return inventoryErrorf("invalid inventory: version: must be 1")

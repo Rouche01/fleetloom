@@ -16,13 +16,14 @@ import (
 
 func newAdviseDeployCmd() *cobra.Command {
 	var (
-		name           string
-		tags           []string
-		requiredTags   []string
-		forbiddenTags  []string
-		antiAffinity   []string
-		minRAMMB       int64
-		minDiskGB      float64
+		name             string
+		runtime          string
+		tags             []string
+		requiredTags     []string
+		forbiddenTags    []string
+		antiAffinity     []string
+		minRAMMB         int64
+		minDiskGB        float64
 		maxLoadPerCore   float64
 		minCPUCores      int
 		expectedCpuCores float64
@@ -40,13 +41,17 @@ func newAdviseDeployCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "advise-deploy",
 		Short: "Host-grounded deployment brief (read-only)",
-		Long: `Combine placement (or --host) with live reverse-proxy / Compose conventions
-into a factual deploy brief: networking, stack path, memory guardrail, and checklist.
+		Long: `Combine placement (or --host) with live host conventions into a factual deploy brief.
 
-Never executes deploys — use the brief to write Compose / proxy config accurately.`,
+Docker (default): reverse-proxy / Compose networking, stack path, memory guardrail, and checklist.
+Systemd (--runtime systemd): suggested unit name, host-port advice, operator systemctl checklist,
+and suggested expectedUnits — never runs systemctl or uploads unit files over SSH.
+
+Never executes deploys — apply changes on the host yourself.`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			req, err := buildWorkloadRequest(placeBuildInput{
 				Name:             name,
+				Runtime:          runtime,
 				Tags:             tags,
 				RequiredTags:     requiredTags,
 				ForbiddenTags:    forbiddenTags,
@@ -82,6 +87,7 @@ Never executes deploys — use the brief to write Compose / proxy config accurat
 	}
 
 	cmd.Flags().StringVar(&name, "name", "", "workload name (required unless --request-file/--from-compose/--preset sets it)")
+	cmd.Flags().StringVar(&runtime, "runtime", "", "placement runtime: docker (default) or systemd (opt-in; not with --from-compose/preset)")
 	cmd.Flags().StringSliceVar(&tags, "tag", nil, "workload tag (repeatable)")
 	cmd.Flags().StringSliceVar(&requiredTags, "required-tag", nil, "hard-required host tag (repeatable)")
 	cmd.Flags().StringSliceVar(&forbiddenTags, "forbidden-tag", nil, "hard-forbidden host tag (repeatable)")
@@ -127,6 +133,9 @@ func writeDeployBrief(out io.Writer, brief *model.DeploymentBrief) error {
 		if brief.Networking.DomainHint != "" {
 			fmt.Fprintf(w, "  domain hint: %s\n", brief.Networking.DomainHint)
 		}
+		if brief.SuggestedUnit != "" {
+			fmt.Fprintf(w, "Suggested unit: %s\n", brief.SuggestedUnit)
+		}
 		if brief.StackPath != "" {
 			fmt.Fprintf(w, "Stack path: %s\n", brief.StackPath)
 		}
@@ -136,8 +145,17 @@ func writeDeployBrief(out io.Writer, brief *model.DeploymentBrief) error {
 		if brief.SuggestedMemoryLimitMB > 0 {
 			fmt.Fprintf(w, "Suggested mem_limit: %s MiB\n", strconv.FormatInt(brief.SuggestedMemoryLimitMB, 10))
 		}
-		if brief.Topology.Proxy != "" {
+		if len(brief.SuggestedExpectedUnits) > 0 {
+			fmt.Fprintln(w, "Suggested expectedUnits:")
+			for _, u := range brief.SuggestedExpectedUnits {
+				fmt.Fprintf(w, "  - %s\n", u.Unit)
+			}
+		}
+		if brief.Topology.Proxy != "" && brief.SuggestedUnit == "" {
 			fmt.Fprintf(w, "Proxy: %s (%s)\n", brief.Topology.Proxy, brief.Topology.ProxySource)
+		}
+		for _, note := range brief.Notes {
+			fmt.Fprintf(w, "Note: %s\n", note)
 		}
 		if len(brief.Checklist) > 0 {
 			fmt.Fprintln(w, "Checklist:")
