@@ -53,7 +53,7 @@ place / analyze / advise ──► summaries + JSON
 | Headroom | `headroom` | `model.HostHeadroom` / `HeadroomReport` | Usable capacity above configured constraints; may include next-server advice. |
 | Maintenance | `maintenance` | `model.MaintenanceReport` | Read-only reboot/kernel/failed-unit / restart suggestions. |
 | Diagnose | `diagnose` | `model.DiagnoseReport` | On-demand redacted log findings for one host (signatures + context). |
-| Deployment brief | `deployment-brief` | `model.DeploymentBrief` | Host-grounded deploy advice (topology, networking, checklist) after placement. |
+| Deployment brief | `deployment-brief` | `model.DeploymentBrief` | Host-grounded deploy advice (topology, networking, checklist) after placement. For `runtime=systemd`: `suggestedUnit`, `suggestedExpectedUnits`, advisory checklist (no remote systemctl). |
 | Doctor check | `doctor-check` | `model.DoctorCheck` | Structured diagnostic with remediation hint (inventory/SSH/tools/Docker). |
 
 Field-level inventory reference: [inventory](inventory.md). MCP tool mapping: [MCP](mcp.md).

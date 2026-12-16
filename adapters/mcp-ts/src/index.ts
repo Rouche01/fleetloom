@@ -729,7 +729,7 @@ async function main() {
     {
       ...toolIconSpread(icons),
       description:
-        "Host-grounded deployment brief for a workload: reverse-proxy/network conventions, stack path, memory guardrail, and pre-flight checklist. Read-only — does not deploy. Use after place_service or with serverId to pin a host. Write Compose/proxy files from this brief; never invent host topology. Optional teach=true adds teachNotes for proxy/storage/stateful signals.",
+        "Host-grounded deployment brief for a workload. Docker (default): reverse-proxy/network conventions, stack path, memory guardrail, Compose checklist. runtime=systemd: suggested unit name, host-port advice, operator systemctl checklist, and suggestedExpectedUnits JSON — never runs systemctl over SSH. Read-only. Use after place_service or with serverId to pin a host; never invent host topology. Optional teach=true adds teachNotes.",
       annotations: readOnlyAnnotations,
       inputSchema: {
         ...workloadFields,

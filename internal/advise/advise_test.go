@@ -2,6 +2,7 @@ package advise_test
 
 import (
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/Rouche01/fleetloom/internal/advise"
@@ -332,5 +333,107 @@ func TestBuildDeploymentBriefUsesProxyNetwork(t *testing.T) {
 	}
 	if len(brief.Checklist) == 0 {
 		t.Fatal("expected checklist")
+	}
+}
+
+func TestBuildDeploymentBriefSystemd(t *testing.T) {
+	t.Parallel()
+
+	servers := []inventory.ResolvedServer{
+		{
+			ID:   "home",
+			Name: "Home",
+			Tags: []string{"internal-only"},
+			Constraints: inventory.ResourceConstraints{
+				MinMemoryFreeMb: ptrFloat(256),
+			},
+		},
+	}
+	snap := &model.FleetSnapshot{Hosts: []model.HostFacts{{
+		ServerID:       "home",
+		Name:           "Home",
+		Reachable:      true,
+		CPUCores:       4,
+		Load1:          0.2,
+		MemoryAvailMB:  8000,
+		DiskFreeGB:     100,
+		ListeningPorts: []int{22, 80},
+		DockerNetworks: []string{"proxy"},
+		Proxies: []model.ProxyFacts{{
+			Kind:     "caddy",
+			Networks: []string{"proxy"},
+		}},
+		Containers: []model.ContainerFacts{
+			{Name: "caddy", State: "running"},
+		},
+	}}}
+
+	brief, err := advise.BuildDeploymentBrief(servers, snap, advise.DeployOptions{
+		HostID: "home",
+		Request: model.WorkloadRequest{
+			Name:            "relay-os-worker",
+			Runtime:         model.RuntimeSystemd,
+			Tags:            []string{"internal-only"},
+			MinMemoryFreeMB: 512,
+			RequiredPorts:   []int{9090},
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if brief.SuggestedUnit != "relay-os-worker.service" {
+		t.Fatalf("suggestedUnit = %q", brief.SuggestedUnit)
+	}
+	if len(brief.SuggestedExpectedUnits) != 1 || brief.SuggestedExpectedUnits[0].Unit != "relay-os-worker.service" {
+		t.Fatalf("suggestedExpectedUnits = %#v", brief.SuggestedExpectedUnits)
+	}
+	if brief.StackPath != "" {
+		t.Fatalf("systemd brief must not set Compose stackPath, got %q", brief.StackPath)
+	}
+	if brief.SuggestedMemoryLimitMB != 0 {
+		t.Fatalf("systemd brief must not set Compose mem_limit, got %d", brief.SuggestedMemoryLimitMB)
+	}
+	if brief.Networking.Strategy != "host_ports" {
+		t.Fatalf("networking strategy = %q", brief.Networking.Strategy)
+	}
+	if brief.Networking.AttachNetwork != "" {
+		t.Fatalf("systemd must not attach Docker proxy network, got %q", brief.Networking.AttachNetwork)
+	}
+	joined := strings.Join(brief.Checklist, "\n")
+	if !strings.Contains(joined, "systemctl enable --now relay-os-worker.service") {
+		t.Fatalf("checklist missing enable step: %v", brief.Checklist)
+	}
+	if !strings.Contains(joined, "expectedUnits") {
+		t.Fatalf("checklist missing expectedUnits tip: %v", brief.Checklist)
+	}
+	if len(brief.Notes) == 0 || !strings.Contains(brief.Notes[0], "will not systemctl") {
+		t.Fatalf("notes = %#v", brief.Notes)
+	}
+	if !strings.Contains(brief.Summary, "advisory only") {
+		t.Fatalf("summary = %q", brief.Summary)
+	}
+}
+
+func TestSuggestUnitNameFromBareName(t *testing.T) {
+	t.Parallel()
+
+	brief, err := advise.BuildDeploymentBrief(
+		[]inventory.ResolvedServer{{ID: "h", Name: "H"}},
+		&model.FleetSnapshot{Hosts: []model.HostFacts{{
+			ServerID: "h", Name: "H", Reachable: true, MemoryAvailMB: 4000, DiskFreeGB: 50, CPUCores: 2,
+		}}},
+		advise.DeployOptions{
+			HostID: "h",
+			Request: model.WorkloadRequest{
+				Name:    "My Worker",
+				Runtime: model.RuntimeSystemd,
+			},
+		},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if brief.SuggestedUnit != "my-worker.service" {
+		t.Fatalf("suggestedUnit = %q", brief.SuggestedUnit)
 	}
 }

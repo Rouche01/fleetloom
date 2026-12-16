@@ -386,21 +386,28 @@ type NetworkingAdvice struct {
 	Detail         string `json:"detail"`
 }
 
+// SuggestedExpectedUnit is a copy-pasteable inventory expectedUnits snippet item.
+type SuggestedExpectedUnit struct {
+	Unit string `json:"unit"`
+}
+
 // DeploymentBrief is the fleetloom advise-deploy / advise_deploy payload.
 type DeploymentBrief struct {
-	Summary                string                 `json:"summary"`
-	ServerID               string                 `json:"serverId"`
-	HostName               string                 `json:"hostName"`
-	Workload               WorkloadRequest        `json:"workload"`
-	RecommendedServerID    string                 `json:"recommendedServerId,omitempty"`
-	PlacementSummary       string                 `json:"placementSummary,omitempty"`
-	Topology               ResolvedDeployTopology `json:"topology"`
-	Networking             NetworkingAdvice       `json:"networking"`
-	StackPath              string                 `json:"stackPath,omitempty"`
-	StorageTarget          string                 `json:"storageTarget,omitempty"`
-	SuggestedMemoryLimitMB int64                  `json:"suggestedMemoryLimitMb,omitempty"`
-	Headroom               HostHeadroom           `json:"headroom"`
-	Checklist              []string               `json:"checklist"`
-	Notes                  []string               `json:"notes,omitempty"`
-	TeachNotes             []TeachNote            `json:"teachNotes,omitempty"`
+	Summary                string                  `json:"summary"`
+	ServerID               string                  `json:"serverId"`
+	HostName               string                  `json:"hostName"`
+	Workload               WorkloadRequest         `json:"workload"`
+	RecommendedServerID    string                  `json:"recommendedServerId,omitempty"`
+	PlacementSummary       string                  `json:"placementSummary,omitempty"`
+	Topology               ResolvedDeployTopology  `json:"topology"`
+	Networking             NetworkingAdvice        `json:"networking"`
+	StackPath              string                  `json:"stackPath,omitempty"`
+	StorageTarget          string                  `json:"storageTarget,omitempty"`
+	SuggestedMemoryLimitMB int64                   `json:"suggestedMemoryLimitMb,omitempty"`
+	SuggestedUnit          string                  `json:"suggestedUnit,omitempty"`          // systemd runtime: unit file name
+	SuggestedExpectedUnits []SuggestedExpectedUnit `json:"suggestedExpectedUnits,omitempty"` // systemd: merge into inventory after install
+	Headroom               HostHeadroom            `json:"headroom"`
+	Checklist              []string                `json:"checklist"`
+	Notes                  []string                `json:"notes,omitempty"`
+	TeachNotes             []TeachNote             `json:"teachNotes,omitempty"`
 }

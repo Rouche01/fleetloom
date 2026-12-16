@@ -53,15 +53,24 @@ func BuildDeploymentBrief(servers []inventory.ResolvedServer, snap *model.FleetS
 		dec := place.Score(req, servers, snap, opts.PlaceOpts)
 		placement = &dec
 		if strings.TrimSpace(dec.RecommendedServerID) == "" {
+			checklist := []string{
+				"No eligible host — review placement rejects or add capacity before drafting deploy files",
+			}
+			if model.IsSystemdRuntime(req) {
+				checklist = []string{
+					"No eligible host for this systemd workload — review anti-affinity (systemd) rejects or add capacity before writing a unit file",
+				}
+			}
 			brief := model.DeploymentBrief{
 				Workload:         req,
 				PlacementSummary: dec.Summary,
-				Checklist: []string{
-					"No eligible host — review placement rejects or add capacity before drafting deploy files",
-				},
+				Checklist:        checklist,
 			}
 			if dec.NeedsNewServer {
 				brief.Notes = append(brief.Notes, "Placement recommends adding a new server")
+			}
+			if model.IsSystemdRuntime(req) {
+				brief.Notes = append(brief.Notes, "Fleetloom will not systemctl enable/start/restart over SSH")
 			}
 			brief.Summary = "No eligible host for deploy advice; fix placement first."
 			return brief, nil
@@ -83,10 +92,41 @@ func BuildDeploymentBrief(servers []inventory.ResolvedServer, snap *model.FleetS
 	}
 
 	topology := resolveTopology(server, facts)
+	headroom := HostHeadroom(facts, server.Constraints)
+
+	if model.IsSystemdRuntime(req) {
+		unit := suggestUnitName(req.Name)
+		networking := networkingAdviceSystemd(server, facts, req)
+		storageTarget := suggestStorageTarget(server, facts, req)
+		checklist := buildSystemdChecklist(server, facts, networking, req, unit, storageTarget)
+		brief := model.DeploymentBrief{
+			ServerID:            server.ID,
+			HostName:            server.Name,
+			Workload:            req,
+			RecommendedServerID: server.ID,
+			Topology:            topology,
+			Networking:          networking,
+			StorageTarget:       storageTarget,
+			SuggestedUnit:       unit,
+			SuggestedExpectedUnits: []model.SuggestedExpectedUnit{
+				{Unit: unit},
+			},
+			Headroom:  headroom,
+			Checklist: checklist,
+			Notes: []string{
+				"Fleetloom will not systemctl enable/start/restart over SSH — apply the unit on the host yourself, then declare expectedUnits for observe/drift.",
+			},
+		}
+		if placement != nil {
+			brief.PlacementSummary = placement.Summary
+		}
+		brief.Summary = summarizeSystemdDeployBrief(brief)
+		return brief, nil
+	}
+
 	networking := networkingAdvice(server, facts, topology, req)
 	stackPath := suggestStackPath(topology, req.Name)
 	storageTarget := suggestStorageTarget(server, facts, req)
-	headroom := HostHeadroom(facts, server.Constraints)
 	memLimit := suggestMemoryLimit(req, headroom)
 	checklist := buildChecklist(server, facts, topology, networking, req, memLimit)
 
@@ -225,6 +265,34 @@ func inferStacksDir(dirs []model.ComposeStackDir) string {
 	return best
 }
 
+func networkingAdviceSystemd(server inventory.ResolvedServer, facts model.HostFacts, req model.WorkloadRequest) model.NetworkingAdvice {
+	occupied := occupiedPorts(facts)
+	avoid := intersectPorts(req.RequiredPorts, occupied)
+	advice := model.NetworkingAdvice{
+		AvoidHostPorts: avoid,
+	}
+	switch {
+	case len(req.RequiredPorts) > 0:
+		advice.Strategy = "host_ports"
+		free := differencePorts(req.RequiredPorts, occupied)
+		advice.SuggestedPorts = free
+		if len(avoid) > 0 {
+			advice.Detail = fmt.Sprintf("Requested ports in use on host: %v — pick free ports in the unit ListenStream/ExecStart and firewall before enable", avoid)
+			advice.SuggestedPorts = suggestFreePorts(occupied, nil, firstOr(req.RequiredPorts, 8080))
+		} else {
+			advice.Detail = fmt.Sprintf("Requested ports appear free on the host: %v — bind them from the unit (not Docker publish)", req.RequiredPorts)
+		}
+	default:
+		advice.Strategy = "bind_free_port"
+		advice.SuggestedPorts = suggestFreePorts(occupied, nil, 8080)
+		advice.Detail = "No required ports declared — if the service listens, choose a free host port and document it in the unit"
+	}
+	if hasTag(server.Tags, "internal-only") || hasTag(req.Tags, "internal-only") {
+		advice.Detail += "; host is internal-only — prefer Tailscale/private bind over public exposure"
+	}
+	return advice
+}
+
 func networkingAdvice(server inventory.ResolvedServer, facts model.HostFacts, topology model.ResolvedDeployTopology, req model.WorkloadRequest) model.NetworkingAdvice {
 	occupied := occupiedPorts(facts)
 	avoid := intersectPorts(req.RequiredPorts, occupied)
@@ -331,6 +399,56 @@ func suggestMemoryLimit(req model.WorkloadRequest, headroom model.HostHeadroom) 
 	return budget
 }
 
+func suggestUnitName(workloadName string) string {
+	name := strings.TrimSpace(workloadName)
+	if inventory.ValidExpectedUnitName(name) {
+		return name
+	}
+	base := sanitizePathSegment(name)
+	if base == "" {
+		base = "app"
+	}
+	// Strip a mistaken non-unit suffix before adding .service.
+	for _, suf := range []string{".service", ".timer", ".socket"} {
+		if strings.HasSuffix(base, suf) {
+			base = strings.TrimSuffix(base, suf)
+			break
+		}
+	}
+	candidate := base + ".service"
+	if inventory.ValidExpectedUnitName(candidate) {
+		return candidate
+	}
+	return candidate
+}
+
+func buildSystemdChecklist(server inventory.ResolvedServer, facts model.HostFacts, net model.NetworkingAdvice, req model.WorkloadRequest, unit, storageTarget string) []string {
+	var out []string
+	if !facts.Reachable {
+		out = append(out, "Host was unreachable on last poll — re-run advise-deploy after connectivity is restored")
+	}
+	out = append(out, fmt.Sprintf("Install the binary/config on %s (Fleetloom does not upload files over SSH)", server.Name))
+	out = append(out, fmt.Sprintf("Write unit file /etc/systemd/system/%s (or a drop-in) — Fleetloom does not invent full unit contents", unit))
+	if storageTarget != "" {
+		out = append(out, fmt.Sprintf("Point WorkingDirectory/StateDirectory or data paths at %s if the service is stateful", storageTarget))
+	}
+	if len(net.AvoidHostPorts) > 0 {
+		out = append(out, fmt.Sprintf("Resolve port conflicts before enable: %v", net.AvoidHostPorts))
+	} else if len(net.SuggestedPorts) > 0 && len(req.RequiredPorts) == 0 {
+		out = append(out, fmt.Sprintf("If the service listens, consider port %v (appears free on last poll)", net.SuggestedPorts))
+	} else if len(req.RequiredPorts) > 0 {
+		out = append(out, fmt.Sprintf("Confirm the unit binds required ports %v", req.RequiredPorts))
+	}
+	out = append(out, fmt.Sprintf("On the host (not via Fleetloom): systemctl daemon-reload && systemctl enable --now %s", unit))
+	out = append(out, fmt.Sprintf("After install, merge suggestedExpectedUnits into inventory for %s so status/drift/liveness/diagnose can observe the unit", server.ID))
+	out = append(out, "Optional: add liveness/diagnose blocks on the expectedUnits entry once you know journal patterns")
+	out = append(out, "Keep secrets out of the unit file when possible — use EnvironmentFile= with mode 0600 or a secret store")
+	if strings.TrimSpace(server.Notes) != "" {
+		out = append(out, "Host note: "+strings.TrimSpace(server.Notes))
+	}
+	return out
+}
+
 func buildChecklist(server inventory.ResolvedServer, facts model.HostFacts, topology model.ResolvedDeployTopology, net model.NetworkingAdvice, req model.WorkloadRequest, memLimit int64) []string {
 	var out []string
 	if !facts.Reachable {
@@ -377,6 +495,22 @@ func summarizeDeployBrief(b model.DeploymentBrief) string {
 	if b.SuggestedMemoryLimitMB > 0 {
 		parts = append(parts, fmt.Sprintf("mem_limit≈%dMiB", b.SuggestedMemoryLimitMB))
 	}
+	return strings.Join(parts, "; ") + "."
+}
+
+func summarizeSystemdDeployBrief(b model.DeploymentBrief) string {
+	if b.ServerID == "" {
+		return b.Summary
+	}
+	unit := b.SuggestedUnit
+	if unit == "" {
+		unit = b.Workload.Name
+	}
+	parts := []string{fmt.Sprintf("Place systemd unit %s on %s (advisory only)", unit, b.HostName)}
+	if b.Networking.Strategy != "" {
+		parts = append(parts, "networking="+b.Networking.Strategy)
+	}
+	parts = append(parts, "no remote systemctl")
 	return strings.Join(parts, "; ") + "."
 }
 

@@ -130,6 +130,9 @@ func writeDeployBrief(out io.Writer, brief *model.DeploymentBrief) error {
 		if brief.Networking.DomainHint != "" {
 			fmt.Fprintf(w, "  domain hint: %s\n", brief.Networking.DomainHint)
 		}
+		if brief.SuggestedUnit != "" {
+			fmt.Fprintf(w, "Suggested unit: %s\n", brief.SuggestedUnit)
+		}
 		if brief.StackPath != "" {
 			fmt.Fprintf(w, "Stack path: %s\n", brief.StackPath)
 		}
@@ -139,8 +142,17 @@ func writeDeployBrief(out io.Writer, brief *model.DeploymentBrief) error {
 		if brief.SuggestedMemoryLimitMB > 0 {
 			fmt.Fprintf(w, "Suggested mem_limit: %s MiB\n", strconv.FormatInt(brief.SuggestedMemoryLimitMB, 10))
 		}
-		if brief.Topology.Proxy != "" {
+		if len(brief.SuggestedExpectedUnits) > 0 {
+			fmt.Fprintln(w, "Suggested expectedUnits:")
+			for _, u := range brief.SuggestedExpectedUnits {
+				fmt.Fprintf(w, "  - %s\n", u.Unit)
+			}
+		}
+		if brief.Topology.Proxy != "" && brief.SuggestedUnit == "" {
 			fmt.Fprintf(w, "Proxy: %s (%s)\n", brief.Topology.Proxy, brief.Topology.ProxySource)
+		}
+		for _, note := range brief.Notes {
+			fmt.Fprintf(w, "Note: %s\n", note)
 		}
 		if len(brief.Checklist) > 0 {
 			fmt.Fprintln(w, "Checklist:")
