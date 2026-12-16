@@ -50,9 +50,11 @@ func newPlaceCmd() *cobra.Command {
 		Long: `Score enabled servers for a structured WorkloadRequest and recommend a host.
 
 Provide fields via flags, --preset, --from-compose, and/or --request-file.
+Docker is the default runtime; use --runtime systemd for opt-in host-unit placement (advisory only — no remote systemctl).
+--runtime systemd cannot be combined with --from-compose or Docker presets.
 Use --plan with a JSON array of WorkloadRequest objects for sequential what-if placement.
 Use --advise for a host-grounded deployment brief after placement (or with --host).
-Use --demo for a bundled sample fleet with no SSH (defaults to a TokenLedger-style workload when flags are omitted).
+Use --demo for a bundled sample fleet with no SSH (defaults to a TokenLedger-style Docker workload when flags are omitted).
 Natural-language intent should be reduced to these fields first (for example by Cursor).`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			a, err := resolveApp(cmd, demoMode)

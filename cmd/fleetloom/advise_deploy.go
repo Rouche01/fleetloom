@@ -41,10 +41,13 @@ func newAdviseDeployCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "advise-deploy",
 		Short: "Host-grounded deployment brief (read-only)",
-		Long: `Combine placement (or --host) with live reverse-proxy / Compose conventions
-into a factual deploy brief: networking, stack path, memory guardrail, and checklist.
+		Long: `Combine placement (or --host) with live host conventions into a factual deploy brief.
 
-Never executes deploys — use the brief to write Compose / proxy config accurately.`,
+Docker (default): reverse-proxy / Compose networking, stack path, memory guardrail, and checklist.
+Systemd (--runtime systemd): suggested unit name, host-port advice, operator systemctl checklist,
+and suggested expectedUnits — never runs systemctl or uploads unit files over SSH.
+
+Never executes deploys — apply changes on the host yourself.`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			req, err := buildWorkloadRequest(placeBuildInput{
 				Name:             name,

@@ -257,6 +257,8 @@ Need a tag that isn't listed (for example `arm64`)? Add it under `defaults.custo
 
 Declare units you care about for **drift**, **liveness**, and **diagnose** — never invents drift for undeclared units. Discover candidates with `fleetloom discover units` (default `--scope operator`: prefer `/etc` or `/opt`, not distro `/usr/lib`). Narrow with repeatable/comma `--pattern` (OR match, e.g. `--pattern relay-os --pattern directus`). Use `--scope system` to **observe** distro units (Description facts; never `--apply`). MCP `list_host_units` is the same listing, read-only. Review the draft, then CLI `--apply` into inventory.
 
+**Placement bridge:** `fleetloom place --runtime systemd` / MCP `place_service` with `runtime: "systemd"` recommends a host and (via `advise-deploy`) a suggested unit + `expectedUnits` snippet. That does **not** mutate inventory or the host. After you install the unit yourself, merge the snippet (or discover → `--apply`) so observe/drift/liveness work. Docker placement stays the default.
+
 ```json
 "expectedUnits": [{
   "unit": "relay-os-scheduler.service",

@@ -526,7 +526,7 @@ async function main() {
     {
       ...toolIconSpread(icons),
       description:
-        "Recommend where to deploy a single workload on the fleet. Infer structured infra requirements (or pass composePath/preset). Fleetloom scores live host facts and returns a ranked recommendation with optional scoreBreakdown; do not invent the host yourself. Use place_workloads instead when placing multiple workloads in one plan; follow with advise_deploy for a host-grounded deploy brief; use suggest_rebalance only when relieving an already-stressed host. If no host fits, the JSON says so (needsNewServer / empty recommendation) — do not invent a host. Optional teach=true adds teachNotes for request/placement signals. Read-only scoring — does not deploy or move containers.",
+        "Recommend where to deploy a single workload on the fleet. Docker is the default runtime (composePath/preset OK). Set runtime=systemd for opt-in host-unit placement (unit anti-affinity; do not combine with composePath/preset). Fleetloom scores live host facts and returns a ranked recommendation with optional scoreBreakdown; do not invent the host yourself. Use place_workloads for multi-workload plans; follow with advise_deploy for a host-grounded brief (Compose checklist or systemd unit/expectedUnits snippet). If no host fits, the JSON says so (needsNewServer) — do not invent a host. Optional teach=true adds teachNotes. Read-only — does not deploy, move containers, or systemctl enable/start.",
       annotations: readOnlyAnnotations,
       inputSchema: {
         ...workloadFields,
@@ -605,7 +605,7 @@ async function main() {
     {
       ...toolIconSpread(icons),
       description:
-        "Sequentially place multiple workloads as a what-if plan. Each step virtualizes memory, disk, CPU demand (expectedCpuCores), ports, and anti-affinity so later workloads do not unrealistically stack on the same host. Prefer place_service for a single workload. Read-only — does not deploy.",
+        "Sequentially place multiple workloads as a what-if plan. Each step virtualizes memory, disk, CPU demand (expectedCpuCores), ports, and anti-affinity so later workloads do not unrealistically stack on the same host. runtime=systemd reserves expected units (not fake containers). Prefer place_service for a single workload. Read-only — does not deploy or systemctl.",
       annotations: readOnlyAnnotations,
       inputSchema: {
         workloads: z
@@ -1159,10 +1159,11 @@ If the tool errors because the CLI is too old, surface the minimum-version messa
             type: "text",
             text: `User intent: ${intent}
 
-Infer a structured WorkloadRequest (name, tags, requiredTags/forbiddenTags, antiAffinityServices, minMemoryFreeMb, minDiskFreeGb, expectedCpuCores when CPU demand is known, stateful, requiredPorts, needsGpu as needed).
-Then call place_service with those fields. Optional: composePath or preset when appropriate.
-After placement, call advise_deploy with the same workload (and recommended serverId) for networking/stack/memory checklist.
-Never invent recommendedServerId or host proxy topology — Fleetloom decides.`,
+Infer a structured WorkloadRequest (name, optional runtime docker|systemd, tags, requiredTags/forbiddenTags, antiAffinityServices, minMemoryFreeMb, minDiskFreeGb, expectedCpuCores when CPU demand is known, stateful, requiredPorts, needsGpu as needed).
+Docker is the default. Use runtime=systemd only for host units (never with composePath/preset).
+Then call place_service with those fields. Optional: composePath or preset when appropriate (Docker only).
+After placement, call advise_deploy with the same workload (and recommended serverId) for a deploy brief (Compose checklist or systemd unit/expectedUnits snippet).
+Never invent recommendedServerId or host proxy topology — Fleetloom decides. Never systemctl enable/start over SSH.`,
           },
         },
       ],

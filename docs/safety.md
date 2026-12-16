@@ -54,8 +54,13 @@ Source of truth: [`internal/diagnose/script.go`](../internal/diagnose/script.go)
 - No `apt`/`dnf`/`brew` installs
 - No file uploads (`scp`/`rsync` of Fleetloom itself)
 - No `docker run` / `compose up` / restarts
-- No `systemctl start|stop|restart` or reboots
+- No `systemctl start|stop|restart|enable|disable` or reboots
+- No writing or uploading unit files / drop-ins
 - No writes under `/etc`, stack dirs, or data volumes
+
+### Systemd placement is advisory only
+
+`place` / `advise-deploy` with `runtime=systemd` ranks hosts and prints a checklist (suggested unit name, ports, `expectedUnits` snippet). Docker remains the **default** placement path. Fleetloom does **not** install binaries, write unit files, or enable units remotely. After you install on the host yourself, declare the unit in inventory `expectedUnits` so status/drift/liveness/diagnose can observe it — same confirm-before-write posture as `discover units --apply`.
 
 ## What stays on your machine
 

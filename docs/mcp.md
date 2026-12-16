@@ -206,9 +206,9 @@ Tools marked with an optional `teach` flag can add plain-English concept notes; 
 | `diagnose_host` | `fleetloom diagnose <id> --json` | On-demand redacted log findings for one host (CLI ≥ v0.3.0); see [diagnose](diagnose.md) |
 | `fleet_headroom` | `fleetloom headroom --json` | Usable capacity above constraints + next-server sizing |
 | `suggest_rebalance` | `fleetloom rebalance --json` | One advisory move to relieve pressure |
-| `place_service` | `fleetloom place --request-file … --json` | Placement from structured infra requirements; optional `teach` |
-| `place_workloads` | `fleetloom place --plan … --json` | Sequential what-if multi-workload plan |
-| `advise_deploy` | `fleetloom advise-deploy --json` | Host-grounded deploy brief (proxy/network/stack/checklist); optional `teach` |
+| `place_service` | `fleetloom place --request-file … --json` | Placement from structured infra requirements (Docker default; `runtime=systemd` opt-in); optional `teach` |
+| `place_workloads` | `fleetloom place --plan … --json` | Sequential what-if multi-workload plan (systemd reserves units, not fake containers) |
+| `advise_deploy` | `fleetloom advise-deploy --json` | Deploy brief: Compose/proxy checklist (Docker) or unit/`expectedUnits` checklist (systemd); optional `teach` |
 | `explain_host` | `fleetloom host <id> --json` | Deep-dive one host; optional `teach` → `teachNotes` |
 | `find_service` | `fleetloom find <query> --json` | Locate services across hosts |
 | `compare_hosts` | `fleetloom compare <id>… --json` | Side-by-side host comparison |
@@ -234,7 +234,7 @@ Use these so the host model translates chat intent into Fleetloom tool calls **w
 | `diagnose_review` | “Why is this host broken?” → call `diagnose_host`, explain findings only (no raw logs) |
 | `placement_check` | “Where should I deploy X?” → `place_service` |
 | `capacity_planning` | Headroom / compare hosts for planning |
-| (follow-up) | After placement: `advise_deploy` for proxy/stack/memory checklist |
+| (follow-up) | After placement: `advise_deploy` for Compose checklist or systemd unit/`expectedUnits` snippet |
 
 When `fleet_status` marks a host **degraded**, read `snapshot.hosts[].collectionIssues` (code / impact / hint) before guessing. Use `fleet_doctor` for the same Docker format ladder probes. See [inventory — Degraded collection](inventory.md#degraded-collection--collectionissues).
 
@@ -247,6 +247,7 @@ Ask your MCP client things like:
 - “Where should I put a stateful Postgres that needs 2 GiB RAM and shouldn’t sit next to Nextcloud?”
 - “Place this Compose stack (`./docker-compose.yml`) on the fleet.”
 - “Use the `jellyfin` preset and forbid `internal-only` hosts.”
+- “Where should a new `relay-os-worker.service` run (systemd), ~512 MiB free, not next to `jobsync`?”
 
 Expected model behavior:
 
@@ -273,6 +274,22 @@ Example structured args after NL inference (WorkloadRequest fields only):
   "notes": "Photo sync with DB sidecars"
 }
 ```
+
+Systemd opt-in example (then `advise_deploy` for unit checklist + `suggestedExpectedUnits`):
+
+```json
+{
+  "name": "relay-os-worker",
+  "runtime": "systemd",
+  "tags": ["internal-only"],
+  "requiredTags": ["internal-only"],
+  "antiAffinityServices": ["jobsync"],
+  "minMemoryFreeMb": 512,
+  "notes": "Host unit — operator installs; declare expectedUnits after"
+}
+```
+
+Offline demo without inventory: `fleetloom place --demo --runtime systemd --name relay-os-worker --required-tag internal-only --min-ram-mb 512 --anti-affinity jobsync --advise` (bundled `home-box` already has `jobsync` — expect anti-affinity / needs-new-server).
 
 ## Smoke test without an MCP client
 
