@@ -312,6 +312,49 @@ export async function telemetryMap(
   }
 }
 
+export const LIST_HOST_UNITS_MIN_CLI =
+  "list_host_units requires fleetloom CLI ≥ v0.8.0 (brew upgrade --cask fleetloom)";
+
+export type ListHostUnitsArgs = {
+  serverId?: string;
+  scope?: "operator" | "system" | "all";
+  /** Substring filters (OR). Commas inside a string are also split. */
+  patterns?: string[];
+};
+
+/** Read-only systemd unit listing (discover units --json). Never applies. */
+export async function listHostUnits(
+  config: FleetloomConfig,
+  args: ListHostUnitsArgs = {},
+): Promise<unknown> {
+  const cliArgs = ["discover", "units"];
+  if (args.serverId?.trim()) {
+    cliArgs.push("--server", args.serverId.trim());
+  }
+  if (args.scope) {
+    cliArgs.push("--scope", args.scope);
+  }
+  for (const raw of args.patterns ?? []) {
+    for (const part of raw.split(",")) {
+      const p = part.trim();
+      if (p) cliArgs.push("--pattern", p);
+    }
+  }
+  try {
+    return await runFleetloom(config, cliArgs);
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    if (
+      /unknown command ["']units["']/i.test(message) ||
+      /unknown flag:? ["']?--scope["']?/i.test(message) ||
+      /flag provided but not defined:? ["']?--?scope["']?/i.test(message)
+    ) {
+      throw new Error(LIST_HOST_UNITS_MIN_CLI);
+    }
+    throw err;
+  }
+}
+
 function spawnCapture(
   command: string,
   args: string[],

@@ -19,14 +19,25 @@ const (
 	markerUnitsEnd   = "__FL_END__"
 )
 
+// Discover scope values for UnitsOptions.Scope / --scope.
+const (
+	ScopeOperator = "operator" // default: prefer /etc and custom paths
+	ScopeSystem   = "system"   // observation: distro FragmentPaths only
+	ScopeAll      = "all"      // no path/noise filter (compat with --include-all)
+)
+
 // UnitsOptions controls systemd unit discovery over SSH.
 type UnitsOptions struct {
 	// ServerID, when set, limits discovery to one inventory host (case-insensitive).
 	ServerID string
 	// IncludeAll disables FragmentPath + name noise filters (distro/snap/getty/…).
+	// Deprecated alias for Scope=all; ResolveUnitsScope prefers an explicit Scope.
 	IncludeAll bool
-	// Pattern, when set, keeps only unit names containing this substring (case-insensitive).
-	Pattern string
+	// Scope is operator (default), system, or all. Empty uses operator unless IncludeAll.
+	Scope string
+	// Patterns, when non-empty, keep units whose names contain any substring (OR, case-insensitive).
+	// Each entry may itself be comma-separated; empty tokens are ignored.
+	Patterns []string
 }
 
 // UnitCandidate is one discovered systemd unit on a host.
@@ -35,8 +46,10 @@ type UnitCandidate struct {
 	UnitFileState   string `json:"unitFileState,omitempty"`
 	ActiveState     string `json:"activeState,omitempty"`
 	FragmentPath    string `json:"fragmentPath,omitempty"` // systemctl show FragmentPath
+	Description     string `json:"description,omitempty"`  // systemctl show Description
+	Documentation   string `json:"documentation,omitempty"` // first Documentation= URL/path
 	AlreadyDeclared bool   `json:"alreadyDeclared"`
-	Suggested       bool   `json:"suggested"` // new + passed filters → eligible for --apply
+	Suggested       bool   `json:"suggested"` // new + operator-eligible → --apply
 	SkipReason      string `json:"skipReason,omitempty"`
 }
 
@@ -61,6 +74,7 @@ type UnitHostReport struct {
 // UnitsResult is the discover units payload (CLI/JSON).
 type UnitsResult struct {
 	Summary     string           `json:"summary"`
+	Scope       string           `json:"scope,omitempty"`
 	CollectedAt time.Time        `json:"collectedAt"`
 	Hosts       []UnitHostReport `json:"hosts"`
 	Draft       *UnitsDraft      `json:"draft,omitempty"`
@@ -70,6 +84,7 @@ type UnitsResult struct {
 type UnitsDraft struct {
 	Version     int              `json:"version"`
 	Kind        string           `json:"kind"`
+	Scope       string           `json:"scope,omitempty"`
 	CollectedAt time.Time        `json:"collectedAt"`
 	Hosts       []UnitsDraftHost `json:"hosts"`
 }
@@ -88,7 +103,7 @@ type AppliedUnit struct {
 	Unit     string `json:"unit"`
 }
 
-// unitsNoisePrefixes are dropped unless IncludeAll is set.
+// unitsNoisePrefixes are dropped unless scope is all.
 var unitsNoisePrefixes = []string{
 	"snap.",
 	"systemd-",
@@ -111,8 +126,9 @@ var unitsNoisePrefixes = []string{
 	"quotaon.",
 }
 
-// unitsDiscoverScript lists enabled/running units and appends FragmentPath so
-// Go can prefer operator units (/etc, /opt, …) over distro packages (/usr/lib).
+// unitsDiscoverScript lists enabled/running units and appends FragmentPath,
+// Description, and first Documentation so Go can scope and narrate facts.
+// Record format: unit|state|path|description|documentation (pipes sanitized).
 const unitsDiscoverScript = `set +e
 printf '%s\n' '__FL_UNIT_FILES__'
 systemctl list-unit-files --type=service --type=timer --type=socket --state=enabled --no-legend --no-pager 2>/dev/null \
@@ -120,8 +136,10 @@ systemctl list-unit-files --type=service --type=timer --type=socket --state=enab
   | head -n 400 \
   | while read -r unit state; do
       [ -n "$unit" ] || continue
-      path=$(systemctl show -p FragmentPath --value -- "$unit" 2>/dev/null | tr -d '\r')
-      printf '%s %s %s\n' "$unit" "$state" "$path"
+      path=$(systemctl show -p FragmentPath --value -- "$unit" 2>/dev/null | tr -d '\r' | tr '|' '/')
+      desc=$(systemctl show -p Description --value -- "$unit" 2>/dev/null | tr -d '\r' | tr '|\n' '  ')
+      doc=$(systemctl show -p Documentation --value -- "$unit" 2>/dev/null | tr -d '\r' | awk '{print $1}' | tr '|' '/')
+      printf '%s|%s|%s|%s|%s\n' "$unit" "$state" "$path" "$desc" "$doc"
     done
 printf '%s\n' '__FL_UNIT_ACTIVE__'
 systemctl list-units --type=service --type=timer --type=socket --state=running --no-legend --no-pager 2>/dev/null \
@@ -129,12 +147,69 @@ systemctl list-units --type=service --type=timer --type=socket --state=running -
   | head -n 400 \
   | while read -r unit active; do
       [ -n "$unit" ] || continue
-      path=$(systemctl show -p FragmentPath --value -- "$unit" 2>/dev/null | tr -d '\r')
-      printf '%s %s %s\n' "$unit" "$active" "$path"
+      path=$(systemctl show -p FragmentPath --value -- "$unit" 2>/dev/null | tr -d '\r' | tr '|' '/')
+      desc=$(systemctl show -p Description --value -- "$unit" 2>/dev/null | tr -d '\r' | tr '|\n' '  ')
+      doc=$(systemctl show -p Documentation --value -- "$unit" 2>/dev/null | tr -d '\r' | awk '{print $1}' | tr '|' '/')
+      printf '%s|%s|%s|%s|%s\n' "$unit" "$active" "$path" "$desc" "$doc"
     done
 printf '%s\n' '__FL_END__'
 exit 0
 `
+
+// ResolveUnitsScope returns operator|system|all from Scope and IncludeAll.
+// Explicit Scope wins; IncludeAll alone maps to all. Conflicting Scope+IncludeAll errors.
+func ResolveUnitsScope(scope string, includeAll bool) (string, error) {
+	s := strings.ToLower(strings.TrimSpace(scope))
+	switch s {
+	case "", ScopeOperator, ScopeSystem, ScopeAll:
+	default:
+		return "", fmt.Errorf("invalid scope %q (want operator, system, or all)", scope)
+	}
+	if includeAll {
+		if s != "" && s != ScopeAll {
+			return "", fmt.Errorf("--include-all conflicts with --scope %s (use --scope all)", s)
+		}
+		return ScopeAll, nil
+	}
+	if s == "" {
+		return ScopeOperator, nil
+	}
+	return s, nil
+}
+
+// NormalizePatterns expands repeated and comma-separated pattern flags into
+// lowercased non-empty substrings (OR match).
+func NormalizePatterns(raw []string) []string {
+	out := make([]string, 0, len(raw))
+	seen := map[string]struct{}{}
+	for _, r := range raw {
+		for _, part := range strings.Split(r, ",") {
+			p := strings.ToLower(strings.TrimSpace(part))
+			if p == "" {
+				continue
+			}
+			if _, ok := seen[p]; ok {
+				continue
+			}
+			seen[p] = struct{}{}
+			out = append(out, p)
+		}
+	}
+	return out
+}
+
+func matchesAnyPattern(unit string, patterns []string) bool {
+	if len(patterns) == 0 {
+		return true
+	}
+	lower := strings.ToLower(unit)
+	for _, p := range patterns {
+		if strings.Contains(lower, p) {
+			return true
+		}
+	}
+	return false
+}
 
 // DiscoverUnits probes inventory hosts over SSH for enabled/running units and
 // proposes new expectedUnits candidates. It never invents hosts.
@@ -145,6 +220,14 @@ func DiscoverUnits(ctx context.Context, runner collect.Runner, servers []invento
 	if now.IsZero() {
 		now = time.Now().UTC()
 	}
+
+	scope, err := ResolveUnitsScope(opts.Scope, opts.IncludeAll)
+	if err != nil {
+		return nil, err
+	}
+	patterns := NormalizePatterns(opts.Patterns)
+	opts.Scope = scope
+	opts.Patterns = patterns
 
 	filtered := filterServers(servers, opts.ServerID)
 	if len(filtered) == 0 {
@@ -170,9 +253,10 @@ func DiscoverUnits(ctx context.Context, runner collect.Runner, servers []invento
 	})
 
 	result := &UnitsResult{
+		Scope:       scope,
 		CollectedAt: now,
 		Hosts:       reports,
-		Draft:       buildUnitsDraft(reports, now),
+		Draft:       buildUnitsDraft(reports, scope, now),
 	}
 	result.Summary = summarizeUnitsResult(result)
 	return result, nil
@@ -222,9 +306,13 @@ func discoverUnitsOne(ctx context.Context, runner collect.Runner, server invento
 
 	enabled, active := parseUnitsDiscoverOutput(raw)
 	seen := make(map[string]*UnitCandidate)
-	pattern := strings.ToLower(strings.TrimSpace(opts.Pattern))
+	patterns := opts.Patterns
+	scope := opts.Scope
+	if scope == "" {
+		scope = ScopeOperator
+	}
 
-	consider := func(unit, fileState, activeState, fragmentPath, source string) {
+	consider := func(unit, fileState, activeState, fragmentPath, description, documentation, source string) {
 		unit = strings.TrimSpace(unit)
 		if unit == "" {
 			return
@@ -233,11 +321,11 @@ func discoverUnitsOne(ctx context.Context, runner collect.Runner, server invento
 			report.Skipped = append(report.Skipped, UnitSkip{Unit: unit, Reason: "invalid unit name"})
 			return
 		}
-		if reason := noiseReason(unit, fragmentPath, opts.IncludeAll); reason != "" {
+		if reason := scopeSkipReason(unit, fragmentPath, scope); reason != "" {
 			report.Skipped = append(report.Skipped, UnitSkip{Unit: unit, Reason: reason})
 			return
 		}
-		if pattern != "" && !strings.Contains(strings.ToLower(unit), pattern) {
+		if !matchesAnyPattern(unit, patterns) {
 			report.Skipped = append(report.Skipped, UnitSkip{Unit: unit, Reason: "pattern mismatch"})
 			return
 		}
@@ -259,18 +347,24 @@ func discoverUnitsOne(ctx context.Context, runner collect.Runner, server invento
 		if fragmentPath != "" {
 			cur.FragmentPath = fragmentPath
 		}
+		if description != "" {
+			cur.Description = description
+		}
+		if documentation != "" {
+			cur.Documentation = documentation
+		}
 		_ = source
 	}
 
 	for unit, meta := range enabled {
-		consider(unit, meta.State, "", meta.Path, "enabled")
+		consider(unit, meta.State, "", meta.Path, meta.Description, meta.Documentation, "enabled")
 	}
 	for unit, meta := range active {
-		consider(unit, "", meta.State, meta.Path, "running")
+		consider(unit, "", meta.State, meta.Path, meta.Description, meta.Documentation, "running")
 	}
 
 	for _, c := range seen {
-		c.Suggested = !c.AlreadyDeclared
+		c.Suggested = !c.AlreadyDeclared && operatorEligible(c.Unit, c.FragmentPath) && scope != ScopeSystem
 		if c.Suggested {
 			report.SuggestedN++
 		}
@@ -286,17 +380,35 @@ func discoverUnitsOne(ctx context.Context, runner collect.Runner, server invento
 }
 
 type unitMeta struct {
-	State string
-	Path  string
+	State         string
+	Path          string
+	Description   string
+	Documentation string
 }
 
-func noiseReason(unit, fragmentPath string, includeAll bool) string {
-	if includeAll {
+// operatorEligible is true for units we may suggest into expectedUnits (non-distro, non-noise).
+func operatorEligible(unit, fragmentPath string) bool {
+	return scopeSkipReason(unit, fragmentPath, ScopeOperator) == ""
+}
+
+func scopeSkipReason(unit, fragmentPath, scope string) string {
+	switch scope {
+	case ScopeAll:
 		return ""
+	case ScopeSystem:
+		if !isDistroUnitPath(fragmentPath) {
+			return "not a distro unit path (system scope)"
+		}
+		return ""
+	default: // operator
+		if isDistroUnitPath(fragmentPath) {
+			return "distro unit path (not /etc or custom)"
+		}
+		return noiseNameReason(unit)
 	}
-	if isDistroUnitPath(fragmentPath) {
-		return "distro unit path (not /etc or custom)"
-	}
+}
+
+func noiseNameReason(unit string) string {
 	lower := strings.ToLower(unit)
 	for _, p := range unitsNoisePrefixes {
 		if strings.HasPrefix(lower, p) {
@@ -346,34 +458,57 @@ func parseUnitsDiscoverOutput(raw string) (enabled map[string]unitMeta, active m
 	active = map[string]unitMeta{}
 	sections := splitUnitDiscoverSections(raw)
 	for _, line := range strings.Split(sections[markerUnitFiles], "\n") {
-		unit, state, path := parseUnitMetaLine(line)
+		unit, state, path, desc, doc := parseUnitMetaLine(line)
 		if unit == "" {
 			continue
 		}
-		enabled[unit] = unitMeta{State: state, Path: path}
+		enabled[unit] = unitMeta{State: state, Path: path, Description: desc, Documentation: doc}
 	}
 	for _, line := range strings.Split(sections[markerUnitActive], "\n") {
-		unit, state, path := parseUnitMetaLine(line)
+		unit, state, path, desc, doc := parseUnitMetaLine(line)
 		if unit == "" {
 			continue
 		}
-		active[unit] = unitMeta{State: state, Path: path}
+		active[unit] = unitMeta{State: state, Path: path, Description: desc, Documentation: doc}
 	}
 	return enabled, active
 }
 
-// parseUnitMetaLine accepts "unit state [fragmentPath…]" (path may be empty).
-func parseUnitMetaLine(line string) (unit, state, path string) {
+// parseUnitMetaLine accepts pipe records "unit|state|path|desc|doc" or legacy
+// "unit state [fragmentPath…]" (path may be empty; no description).
+func parseUnitMetaLine(line string) (unit, state, path, desc, doc string) {
+	line = strings.TrimSpace(line)
+	if line == "" {
+		return "", "", "", "", ""
+	}
+	if strings.Contains(line, "|") {
+		parts := strings.SplitN(line, "|", 5)
+		if len(parts) < 2 {
+			return "", "", "", "", ""
+		}
+		unit = strings.TrimSpace(parts[0])
+		state = strings.TrimSpace(parts[1])
+		if len(parts) >= 3 {
+			path = strings.TrimSpace(parts[2])
+		}
+		if len(parts) >= 4 {
+			desc = strings.TrimSpace(parts[3])
+		}
+		if len(parts) >= 5 {
+			doc = strings.TrimSpace(parts[4])
+		}
+		return unit, state, path, desc, doc
+	}
 	fields := strings.Fields(line)
 	if len(fields) < 2 {
-		return "", "", ""
+		return "", "", "", "", ""
 	}
 	unit = fields[0]
 	state = fields[1]
 	if len(fields) >= 3 {
 		path = strings.Join(fields[2:], " ")
 	}
-	return unit, state, path
+	return unit, state, path, "", ""
 }
 
 func splitUnitDiscoverSections(raw string) map[string]string {
@@ -409,10 +544,15 @@ func splitUnitDiscoverSections(raw string) map[string]string {
 	return out
 }
 
-func buildUnitsDraft(reports []UnitHostReport, now time.Time) *UnitsDraft {
+func buildUnitsDraft(reports []UnitHostReport, scope string, now time.Time) *UnitsDraft {
+	kind := "fleetloom.discovered-units"
+	if scope == ScopeSystem {
+		kind = "fleetloom.observed-units"
+	}
 	draft := &UnitsDraft{
 		Version:     1,
-		Kind:        "fleetloom.discovered-units",
+		Kind:        kind,
+		Scope:       scope,
 		CollectedAt: now,
 		Hosts:       make([]UnitsDraftHost, 0, len(reports)),
 	}
@@ -444,7 +584,7 @@ func summarizeUnitsResult(r *UnitsResult) string {
 	if r == nil || len(r.Hosts) == 0 {
 		return "No hosts probed for systemd units."
 	}
-	var suggested, declared, unreachable int
+	var suggested, declared, unreachable, observed int
 	for _, h := range r.Hosts {
 		if !h.Reachable {
 			unreachable++
@@ -452,18 +592,27 @@ func summarizeUnitsResult(r *UnitsResult) string {
 		}
 		suggested += h.SuggestedN
 		declared += h.DeclaredN
+		observed += len(h.Candidates)
 	}
 	parts := []string{
 		fmt.Sprintf("Probed %d host(s)", len(r.Hosts)),
 	}
+	if r.Scope != "" {
+		parts = append(parts, "scope="+r.Scope)
+	}
 	if unreachable > 0 {
 		parts = append(parts, fmt.Sprintf("%d unreachable", unreachable))
 	}
-	parts = append(parts, fmt.Sprintf("%d suggested new unit(s)", suggested))
-	if declared > 0 {
-		parts = append(parts, fmt.Sprintf("%d already declared", declared))
+	if r.Scope == ScopeSystem {
+		parts = append(parts, fmt.Sprintf("%d observed unit(s)", observed))
+		parts = append(parts, "observation only (not for --apply / expectedUnits)")
+	} else {
+		parts = append(parts, fmt.Sprintf("%d suggested new unit(s)", suggested))
+		if declared > 0 {
+			parts = append(parts, fmt.Sprintf("%d already declared", declared))
+		}
+		parts = append(parts, "review before --apply (discovery does not create drift by itself)")
 	}
-	parts = append(parts, "review before --apply (discovery does not create drift by itself)")
 	return strings.Join(parts, "; ") + "."
 }
 
@@ -475,6 +624,9 @@ func ApplyUnitsSuggestions(inv *inventory.Inventory, result *UnitsResult) ([]App
 	}
 	if result == nil {
 		return nil, fmt.Errorf("units result is nil")
+	}
+	if strings.EqualFold(strings.TrimSpace(result.Scope), ScopeSystem) {
+		return nil, fmt.Errorf("--apply is not allowed with --scope system (observation only; declare operator units instead)")
 	}
 	byID := make(map[string]int, len(inv.Servers))
 	for i, s := range inv.Servers {
