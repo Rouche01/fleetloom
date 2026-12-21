@@ -74,14 +74,14 @@ func formatRelative(d time.Duration) string {
 
 // ScriptResult is the remote script plus which containers/units were included or skipped.
 type ScriptResult struct {
-	Script          string
-	Since           time.Duration
-	Selected        []string
-	Skipped         []string // invalid container names or over MaxContainers
-	SelectedUnits   []string
-	SkippedUnits    []string // invalid unit names or over MaxUnits
-	Truncated       bool     // true when some valid container names were dropped for the cap
-	TruncatedUnits  bool     // true when some valid unit names were dropped for the cap
+	Script         string
+	Since          time.Duration
+	Selected       []string
+	Skipped        []string // invalid container names or over MaxContainers
+	SelectedUnits  []string
+	SkippedUnits   []string // invalid unit names or over MaxUnits
+	Truncated      bool     // true when some valid container names were dropped for the cap
+	TruncatedUnits bool     // true when some valid unit names were dropped for the cap
 }
 
 // BuildScript builds a fail-soft diagnose pull script.

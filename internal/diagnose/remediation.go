@@ -11,10 +11,10 @@ import (
 
 // finding IDs that warrant copy-pasteable systemctl restart advice.
 var restartFindingIDs = map[string]string{
-	"unit-active-silent":   "unit active but silent in diagnose window",
-	"inventory-log-match":  "inventory-declared log prefix/hint matched",
-	"unit-failed":          "systemd unit failure in logs",
-	"conn-reset":           "connection reset / network fetch errors",
+	"unit-active-silent":  "unit active but silent in diagnose window",
+	"inventory-log-match": "inventory-declared log prefix/hint matched",
+	"unit-failed":         "systemd unit failure in logs",
+	"conn-reset":          "connection reset / network fetch errors",
 }
 
 // RemediationActions builds advisory restart-unit actions from diagnose findings

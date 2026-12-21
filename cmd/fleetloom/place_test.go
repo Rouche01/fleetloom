@@ -130,8 +130,8 @@ func TestBuildWorkloadRequestRuntime(t *testing.T) {
 	t.Parallel()
 
 	req, err := buildWorkloadRequest(placeBuildInput{
-		Name:    "relay-os-worker",
-		Runtime: "systemd",
+		Name:     "relay-os-worker",
+		Runtime:  "systemd",
 		MinRAMMB: 512,
 	})
 	if err != nil {

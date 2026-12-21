@@ -281,12 +281,12 @@ func TestFleetSummaryIncludesUnitDrift(t *testing.T) {
 	summary := summarize.Fleet(model.FleetSnapshot{
 		Hosts: []model.HostFacts{
 			{
-				ServerID:      "home",
-				Name:          "Home",
-				Reachable:     true,
-				CPUCores:      4,
-				Load1:         0.1,
-				MemoryAvailMB: 8000,
+				ServerID:        "home",
+				Name:            "Home",
+				Reachable:       true,
+				CPUCores:        4,
+				Load1:           0.1,
+				MemoryAvailMB:   8000,
 				DiskUsedPercent: 20,
 			},
 		},

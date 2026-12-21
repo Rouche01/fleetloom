@@ -387,13 +387,13 @@ func inventoryLogFindings(in MatchInput, matched []bool) []Finding {
 		return nil
 	}
 	type invAgg struct {
-		unit       string
-		prefix     string
-		count      int
+		unit        string
+		prefix      string
+		count       int
 		first, last time.Time
-		approx     bool
-		sources    map[string]struct{}
-		samples    []string
+		approx      bool
+		sources     map[string]struct{}
+		samples     []string
 	}
 	// Aggregate per unit+prefix so titles stay readable.
 	byKey := map[string]*invAgg{}

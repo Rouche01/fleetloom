@@ -45,8 +45,8 @@ type UnitCandidate struct {
 	Unit            string `json:"unit"`
 	UnitFileState   string `json:"unitFileState,omitempty"`
 	ActiveState     string `json:"activeState,omitempty"`
-	FragmentPath    string `json:"fragmentPath,omitempty"` // systemctl show FragmentPath
-	Description     string `json:"description,omitempty"`  // systemctl show Description
+	FragmentPath    string `json:"fragmentPath,omitempty"`  // systemctl show FragmentPath
+	Description     string `json:"description,omitempty"`   // systemctl show Description
 	Documentation   string `json:"documentation,omitempty"` // first Documentation= URL/path
 	AlreadyDeclared bool   `json:"alreadyDeclared"`
 	Suggested       bool   `json:"suggested"` // new + operator-eligible → --apply

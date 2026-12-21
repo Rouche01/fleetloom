@@ -11,19 +11,19 @@ import (
 
 func TestAllTopicsMatchOntologySet(t *testing.T) {
 	want := map[string]struct{}{
-		"load-per-core":        {},
-		"cpu-psi":              {},
-		"memory-available":     {},
-		"swap-pressure":        {},
-		"storage-mount":        {},
-		"headroom":             {},
-		"stateful-workload":    {},
-		"anti-affinity":        {},
-		"trust-boundary":       {},
-		"proxy-ports":          {},
-		"drift":                {},
-		"collection-degraded":  {},
-		"needs-new-server":     {},
+		"load-per-core":       {},
+		"cpu-psi":             {},
+		"memory-available":    {},
+		"swap-pressure":       {},
+		"storage-mount":       {},
+		"headroom":            {},
+		"stateful-workload":   {},
+		"anti-affinity":       {},
+		"trust-boundary":      {},
+		"proxy-ports":         {},
+		"drift":               {},
+		"collection-degraded": {},
+		"needs-new-server":    {},
 	}
 	got := teach.AllTopics()
 	if len(got) != len(want) {
