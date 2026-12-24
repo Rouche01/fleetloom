@@ -17,6 +17,7 @@ import {
   runFleetloom,
   telemetryMap,
 } from "./cli.js";
+import { startMcpAnalytics } from "./analytics.js";
 import { fleetloomIcons } from "./icons.js";
 
 const require = createRequire(import.meta.url);
@@ -1197,6 +1198,10 @@ Do not invent numbers — use tool results.`,
       ],
     }),
   );
+
+  // Count tool calls after tools are registered, and before the tools/list
+  // icon patch so icons still wrap the advertised catalog.
+  startMcpAnalytics(server, packageVersion());
 
   // SDK registerTool drops icons from tools/list; patch until upstream forwards them.
   patchToolsListIcons(server, icons);

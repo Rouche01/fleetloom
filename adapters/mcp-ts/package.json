@@ -39,14 +39,15 @@
     "start": "node dist/index.js",
     "dev": "tsx src/index.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "tsx --test src/cli.resolve.test.ts src/telemetry-map.test.ts src/expected-cpu-cores.test.ts src/runtime.test.ts src/list-host-units.test.ts",
+    "test": "tsx --test src/cli.resolve.test.ts src/telemetry-map.test.ts src/expected-cpu-cores.test.ts src/runtime.test.ts src/list-host-units.test.ts src/analytics.test.ts",
     "prepublishOnly": "npm run build"
   },
   "engines": {
-    "node": ">=20"
+    "node": "^20.20.0 || >=22.22.0"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",
+    "posthog-node": "6.4.0",
     "zod": "^3.25.28"
   },
   "devDependencies": {
