@@ -51,6 +51,13 @@
           "isRequired": false,
           "format": "string",
           "isSecret": true
+        },
+        {
+          "name": "FLEETLOOM_MCP_ANALYTICS",
+          "description": "Set to 0 to disable MCP usage analytics. Events include tool name, MCP version, client name/version, OS, and failure flag.",
+          "isRequired": false,
+          "format": "string",
+          "isSecret": false
         }
       ]
     }

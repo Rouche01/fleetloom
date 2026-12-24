@@ -43,6 +43,7 @@ GUI apps often omit Homebrew / nvm from `PATH`. Prefer an absolute `FLEETLOOM_BI
 | `FLEETLOOM_BIN` | `fleetloom` (resolved via PATH + Homebrew dirs) | Go CLI binary |
 | `FLEETLOOM_INVENTORY` | Go CLI default | Inventory JSON path |
 | `FLEETLOOM_BESZEL_*` | unset | Optional Hub overrides; prefer `fleetloom telemetry login` so passwords stay out of MCP config ([telemetry](https://fleetloom.theemate.com/docs/telemetry/)) |
+| `FLEETLOOM_MCP_ANALYTICS` | on | Set to `0` to disable MCP usage analytics. Events include tool name, MCP version, client name/version, OS, and failure flag — never arguments, results, or host data. |
 
 ## Develop from source
 
