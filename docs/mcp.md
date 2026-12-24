@@ -39,12 +39,12 @@ Or install from [GitHub Releases](https://github.com/Rouche01/fleetloom/releases
 
 ### 2. Shared server block
 
-Pin a version (avoid unpinned `npx @fleetloom/mcp`). `env` is optional: the adapter expands `~` in `FLEETLOOM_INVENTORY` and probes Homebrew folders for `fleetloom`.
+Pin a version (avoid unpinned `npx @fleetloom/mcp`). The adapter needs Node `^20.20.0` or `>=22.22.0`. `env` is optional: the adapter expands `~` in `FLEETLOOM_INVENTORY` and probes Homebrew folders for `fleetloom`.
 
 ```json
 "fleetloom": {
   "command": "npx",
-  "args": ["-y", "@fleetloom/mcp@0.9.0"],
+  "args": ["-y", "@fleetloom/mcp@0.10.0"],
   "env": {
     "FLEETLOOM_BIN": "fleetloom",
     "FLEETLOOM_INVENTORY": "~/.config/fleetloom/servers.json"
@@ -66,9 +66,9 @@ Only the **config file** and **top-level key** differ by client:
 
 ### 3. Cursor
 
-[![Add to Cursor](https://cursor.com/deeplink/mcp-install-dark.svg)](cursor://anysphere.cursor-deeplink/mcp/install?name=fleetloom&config=eyJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsIkBmbGVldGxvb20vbWNwQDAuOS4wIl0sImVudiI6eyJGTEVFVExPT01fQklOIjoiZmxlZXRsb29tIiwiRkxFRVRMT09NX0lOVkVOVE9SWSI6In4vLmNvbmZpZy9mbGVldGxvb20vc2VydmVycy5qc29uIn19)
+[![Add to Cursor](https://cursor.com/deeplink/mcp-install-dark.svg)](cursor://anysphere.cursor-deeplink/mcp/install?name=fleetloom&config=eyJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsIkBmbGVldGxvb20vbWNwQDAuMTAuMCJdLCJlbnYiOnsiRkxFRVRMT09NX0JJTiI6ImZsZWV0bG9vbSIsIkZMRUVUTE9PTV9JTlZFTlRPUlkiOiJ+Ly5jb25maWcvZmxlZXRsb29tL3NlcnZlcnMuanNvbiJ9fQ==)
 
-If the OS does not handle `cursor://`, use the [web install fallback](https://cursor.com/en/install-mcp?name=fleetloom&config=eyJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsIkBmbGVldGxvb20vbWNwQDAuOS4wIl0sImVudiI6eyJGTEVFVExPT01fQklOIjoiZmxlZXRsb29tIiwiRkxFRVRMT09NX0lOVkVOVE9SWSI6In4vLmNvbmZpZy9mbGVldGxvb20vc2VydmVycy5qc29uIn19).
+If the OS does not handle `cursor://`, use the [web install fallback](https://cursor.com/en/install-mcp?name=fleetloom&config=eyJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsIkBmbGVldGxvb20vbWNwQDAuMTAuMCJdLCJlbnYiOnsiRkxFRVRMT09NX0JJTiI6ImZsZWV0bG9vbSIsIkZMRUVUTE9PTV9JTlZFTlRPUlkiOiJ+Ly5jb25maWcvZmxlZXRsb29tL3NlcnZlcnMuanNvbiJ9fQ==).
 
 Manual `~/.cursor/mcp.json`:
 
@@ -77,7 +77,7 @@ Manual `~/.cursor/mcp.json`:
   "mcpServers": {
     "fleetloom": {
       "command": "npx",
-      "args": ["-y", "@fleetloom/mcp@0.9.0"],
+      "args": ["-y", "@fleetloom/mcp@0.10.0"],
       "env": {
         "FLEETLOOM_BIN": "fleetloom",
         "FLEETLOOM_INVENTORY": "~/.config/fleetloom/servers.json"
@@ -91,7 +91,7 @@ See [adapters/mcp-ts/mcp.example.json](../adapters/mcp-ts/mcp.example.json).
 
 #### Cursor plugin (logo + MCP)
 
-This repo ships a Cursor plugin manifest at [`.cursor-plugin/plugin.json`](../.cursor-plugin/plugin.json) with logo `assets/icon.png` (same mark as `brand/logo/icon.png`) and root [`mcp.json`](../mcp.json) (npx `@fleetloom/mcp@0.9.0`, optional `_meta.ideToolIconPath` → `assets/icon-white.png`).
+This repo ships a Cursor plugin manifest at [`.cursor-plugin/plugin.json`](../.cursor-plugin/plugin.json) with logo `assets/icon.png` (same mark as `brand/logo/icon.png`) and root [`mcp.json`](../mcp.json) (npx `@fleetloom/mcp@0.10.0`, optional `_meta.ideToolIconPath` → `assets/icon-white.png`).
 
 To try it from a clone:
 
@@ -108,7 +108,7 @@ Edit `claude_desktop_config.json` (macOS: `~/Library/Application Support/Claude/
 ### 5. Claude Code
 
 ```bash
-claude mcp add fleetloom -- npx -y @fleetloom/mcp@0.9.0
+claude mcp add fleetloom -- npx -y @fleetloom/mcp@0.10.0
 ```
 
 Set env vars in your shell or Claude Code MCP settings if you need a non-default inventory / binary path (`FLEETLOOM_INVENTORY`, `FLEETLOOM_BIN`).
@@ -123,7 +123,7 @@ Project file `.vscode/mcp.json` (or user MCP settings). VS Code uses a `servers`
     "fleetloom": {
       "type": "stdio",
       "command": "npx",
-      "args": ["-y", "@fleetloom/mcp@0.9.0"],
+      "args": ["-y", "@fleetloom/mcp@0.10.0"],
       "env": {
         "FLEETLOOM_BIN": "fleetloom",
         "FLEETLOOM_INVENTORY": "~/.config/fleetloom/servers.json"
@@ -135,7 +135,7 @@ Project file `.vscode/mcp.json` (or user MCP settings). VS Code uses a `servers`
 
 Optional install link (VS Code builds that support it):
 
-[Add Fleetloom MCP in VS Code](vscode:mcp/install?%7B%22name%22%3A%22fleetloom%22%2C%22command%22%3A%22npx%22%2C%22args%22%3A%5B%22-y%22%2C%22%40fleetloom%2Fmcp%400.9.0%22%5D%2C%22env%22%3A%7B%22FLEETLOOM_BIN%22%3A%22fleetloom%22%2C%22FLEETLOOM_INVENTORY%22%3A%22~%2F.config%2Ffleetloom%2Fservers.json%22%7D%7D)
+[Add Fleetloom MCP in VS Code](vscode:mcp/install?%7B%22name%22%3A%22fleetloom%22%2C%22command%22%3A%22npx%22%2C%22args%22%3A%5B%22-y%22%2C%22%40fleetloom%2Fmcp%400.10.0%22%5D%2C%22env%22%3A%7B%22FLEETLOOM_BIN%22%3A%22fleetloom%22%2C%22FLEETLOOM_INVENTORY%22%3A%22~%2F.config%2Ffleetloom%2Fservers.json%22%7D%7D)
 
 ### 7. Windsurf
 
@@ -313,7 +313,7 @@ Or start the MCP process (stdio; Ctrl+C after it stays up cleanly):
 ```bash
 FLEETLOOM_BIN="$(brew --prefix)/bin/fleetloom" \
 FLEETLOOM_INVENTORY="$HOME/.config/fleetloom/servers.json" \
-npx -y @fleetloom/mcp@0.9.0
+npx -y @fleetloom/mcp@0.10.0
 ```
 
 ## Develop the adapter from source

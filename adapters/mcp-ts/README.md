@@ -6,7 +6,7 @@ The server advertises Fleetloom brand icons via MCP `serverInfo.icons` (embedded
 
 ## Prerequisites
 
-Install the CLI separately (Homebrew recommended):
+Node `^20.20.0` or `>=22.22.0`. Install the CLI separately (Homebrew recommended):
 
 ```bash
 brew install --cask Rouche01/fleetloom/fleetloom
@@ -21,14 +21,14 @@ Full snippets for **Cursor**, **Claude Desktop**, **Claude Code**, **VS Code**, 
 
 Cursor one-click:
 
-[![Add to Cursor](https://cursor.com/deeplink/mcp-install-dark.svg)](cursor://anysphere.cursor-deeplink/mcp/install?name=fleetloom&config=eyJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsIkBmbGVldGxvb20vbWNwQDAuOS4wIl0sImVudiI6eyJGTEVFVExPT01fQklOIjoiZmxlZXRsb29tIiwiRkxFRVRMT09NX0lOVkVOVE9SWSI6In4vLmNvbmZpZy9mbGVldGxvb20vc2VydmVycy5qc29uIn19)
+[![Add to Cursor](https://cursor.com/deeplink/mcp-install-dark.svg)](cursor://anysphere.cursor-deeplink/mcp/install?name=fleetloom&config=eyJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsIkBmbGVldGxvb20vbWNwQDAuMTAuMCJdLCJlbnYiOnsiRkxFRVRMT09NX0JJTiI6ImZsZWV0bG9vbSIsIkZMRUVUTE9PTV9JTlZFTlRPUlkiOiJ+Ly5jb25maWcvZmxlZXRsb29tL3NlcnZlcnMuanNvbiJ9fQ==)
 
 Shared server entry (wrap under `mcpServers` or VS Code `servers` + `"type": "stdio"` as documented in mcp.md):
 
 ```json
 "fleetloom": {
   "command": "npx",
-  "args": ["-y", "@fleetloom/mcp@0.9.0"],
+  "args": ["-y", "@fleetloom/mcp@0.10.0"],
   "env": {
     "FLEETLOOM_BIN": "/opt/homebrew/bin/fleetloom",
     "FLEETLOOM_INVENTORY": "~/.config/fleetloom/servers.json"

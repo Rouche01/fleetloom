@@ -70,12 +70,12 @@ Works with Cursor, Claude Desktop, Claude Code, VS Code, Windsurf and any other 
 1. Install the CLI (above) and make sure `fleetloom` is on your `PATH`
 2. In Cursor, click:
 
-[![Add to Cursor](https://cursor.com/deeplink/mcp-install-dark.svg)](cursor://anysphere.cursor-deeplink/mcp/install?name=fleetloom&config=eyJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsIkBmbGVldGxvb20vbWNwQDAuOS4wIl0sImVudiI6eyJGTEVFVExPT01fQklOIjoiZmxlZXRsb29tIiwiRkxFRVRMT09NX0lOVkVOVE9SWSI6In4vLmNvbmZpZy9mbGVldGxvb20vc2VydmVycy5qc29uIn19)
+[![Add to Cursor](https://cursor.com/deeplink/mcp-install-dark.svg)](cursor://anysphere.cursor-deeplink/mcp/install?name=fleetloom&config=eyJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsIkBmbGVldGxvb20vbWNwQDAuMTAuMCJdLCJlbnYiOnsiRkxFRVRMT09NX0JJTiI6ImZsZWV0bG9vbSIsIkZMRUVUTE9PTV9JTlZFTlRPUlkiOiJ+Ly5jb25maWcvZmxlZXRsb29tL3NlcnZlcnMuanNvbiJ9fQ==)
 
 Or add it manually:
 
 ```bash
-npx -y @fleetloom/mcp@0.9.0
+npx -y @fleetloom/mcp@0.10.0
 ```
 
 Then ask things like *"Where should I deploy this project?"*, *"Do I have headroom for another Postgres?"* or *"Why is vps-1 unhealthy?"*
