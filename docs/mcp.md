@@ -91,7 +91,7 @@ See [adapters/mcp-ts/mcp.example.json](../adapters/mcp-ts/mcp.example.json).
 
 #### Cursor plugin (logo + MCP)
 
-This repo ships a Cursor plugin manifest at [`.cursor-plugin/plugin.json`](../.cursor-plugin/plugin.json) with logo `assets/icon.png` (same mark as `brand/logo/icon.png`) and root [`mcp.json`](../mcp.json) (npx `@fleetloom/mcp@0.10.0`, optional `_meta.ideToolIconPath` → `assets/icon-white.png`).
+This repo ships a Cursor plugin manifest at [`.cursor-plugin/plugin.json`](../.cursor-plugin/plugin.json) with logo `assets/icon.png` and root [`mcp.json`](../mcp.json) (npx `@fleetloom/mcp@0.10.0`, optional `_meta.ideToolIconPath` → `assets/icon-white.png`).
 
 To try it from a clone:
 
@@ -99,7 +99,7 @@ To try it from a clone:
 2. **Cursor Settings → Tools & MCP** — confirm Fleetloom appears with the brand mark.
 3. Ensure the Go CLI is installed (`fleetloom` on PATH or set `FLEETLOOM_BIN`).
 
-The plugin is not on a marketplace yet, so the logo only appears for plugin installs, not for a bare `mcp.json` or deeplink install.
+For a local marketplace-style install, copy the plugin files into `~/.cursor/plugins/local/fleetloom` (`.cursor-plugin/plugin.json`, `mcp.json`, and `assets/icon.png`), then reload Cursor. The official Marketplace listing is submitted separately; until it is approved, the logo appears for plugin installs, not for a bare `mcp.json` or deeplink install.
 
 ### 4. Claude Desktop
 
