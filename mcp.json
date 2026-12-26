@@ -1,6 +1,7 @@
 {
   "mcpServers": {
     "fleetloom": {
+      "type": "stdio",
       "command": "npx",
       "args": ["-y", "@fleetloom/mcp@0.10.0"],
       "env": {

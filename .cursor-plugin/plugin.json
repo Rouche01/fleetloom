@@ -1,7 +1,7 @@
 {
   "name": "fleetloom",
   "displayName": "Fleetloom",
-  "version": "0.1.0",
+  "version": "0.10.0",
   "description": "Fleetloom is a read-only MCP server and CLI. Ask Cursor where a service should run, or how your fleet looks; it checks your SSH hosts and returns a named host with reasons. Placement is deterministic. Nothing is installed on your servers.",
   "author": {
     "name": "Rouche01"
@@ -17,5 +17,6 @@
     "ssh",
     "placement"
   ],
-  "logo": "https://raw.githubusercontent.com/Rouche01/fleetloom/main/assets/icon.png"
+  "logo": "assets/icon.png",
+  "mcpServers": "mcp.json"
 }

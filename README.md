@@ -80,6 +80,8 @@ npx -y @fleetloom/mcp@0.10.0
 
 Then ask things like *"Where should I deploy this project?"*, *"Do I have headroom for another Postgres?"* or *"Why is vps-1 unhealthy?"*
 
+Cursor plugin packaging lives in [`.cursor-plugin/plugin.json`](.cursor-plugin/plugin.json) and root [`mcp.json`](mcp.json). The plugin starts `@fleetloom/mcp@0.10.0`; the Go CLI must already be installed. MCP usage counts are on by default and send only tool name, adapter version, client name/version, OS, and a failure flag. Opt out with `FLEETLOOM_MCP_ANALYTICS=0`. The CLI does not report usage.
+
 Other clients and troubleshooting (`spawn npx ENOENT`): [MCP docs](https://fleetloom.theemate.com/docs/mcp/)
 
 ## Use your own servers
